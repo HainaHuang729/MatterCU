@@ -52,14 +52,15 @@ nickelsim run examples/configs/la3ni2o7_lswt.yaml
 nickelsim validate
 ```
 
-## Phase 1 Capabilities
+## Implemented Capabilities (Phase 1, Issue #1 RIXS, & Phase 2 HPC)
 
 - **Module A (`nickelsim.structure`)**: General 3D crystal & lattice engine, CIF/POSCAR/XYZ I/O, supercell transformation matrices (e.g. $\sqrt{2}\times\sqrt{2}$ Néel cells), strain/doping/vacancy tools, periodic neighbor search, optional ASE/pymatgen/spglib adapters.
-- **Module C (`nickelsim.hamiltonian`)**: Vectorized spin Hamiltonian engine supporting isotropic Heisenberg, XXZ, anisotropic exchange tensors, Dzyaloshinskii–Moriya interaction, single-ion anisotropy, and Zeeman fields, plus damped LLG ground-state relaxation.
-- **Module D (`nickelsim.spin`)**: Spin-length-preserving Implicit Midpoint LLG ($\alpha = 0$ energy conservation $<10^{-12}$) and Stratonovich–Heun stochastic LLG with exact FDT noise, plus HDF5 checkpoint/restart.
-- **Module E (`nickelsim.montecarlo`)**: Graph-colored vectorized Metropolis Monte Carlo + microcanonical over-relaxation for Heisenberg and Ising spins, Madras–Sokal autocorrelation time $\tau_{\text{int}}$, jackknife errors, and Binder cumulant crossings.
 - **Module B (`nickelsim.electronic`)**: Wannier90 `*_hr.dat` parser/writer & Bloch evaluator, TB2J `exchange.out`/JSON parser with exact spin-convention conversion, Quantum ESPRESSO `pw.x` SCF I/O, `ModelDownfolding` (crystal field + $4t^2/U_{\text{eff}}$ validity diagnostics), and `HamiltonianBuilder`.
+- **Module C (`nickelsim.hamiltonian`)**: Vectorized spin Hamiltonian engine supporting isotropic Heisenberg, XXZ, anisotropic exchange tensors, Dzyaloshinskii–Moriya interaction, single-ion anisotropy, and Zeeman fields, plus damped LLG / Barzilai–Borwein ground-state relaxation.
+- **Module D (`nickelsim.spin`, `nickelsim.backends`)**: Spin-length-preserving Implicit Midpoint LLG ($\alpha = 0$ energy conservation $<10^{-12}$), Stratonovich–Heun stochastic LLG, HDF5 checkpoint/restart, and optional JAX XLA/GPU LLG (`JAXLLGSimulator`).
+- **Module E (`nickelsim.montecarlo`)**: Graph-colored vectorized Metropolis Monte Carlo + microcanonical over-relaxation (`NumPy` and `Numba JIT` `nogil` kernels), **Parallel Tempering** (`ParallelTemperingSimulator`), Madras–Sokal $\tau_{\text{int}}$, jackknife errors, and Binder cumulant crossings.
 - **Module F (`nickelsim.spectroscopy`, `nickelsim.rixs`)**: General $N$-sublattice Colpa Bogoliubov LSWT, Parseval-normalized FFT $S(\mathbf{q}, \omega)$, magnetic form factors, INS polarization factors, instrumental resolution convolution, and a forward quantum **RIXS** pipeline (`AtomicRIXSModel`, `ScatteringOperator`, `CollectiveResponse`, `VirtualSpectrometer`, `quantify_rixs_sensitivity`) bridging local $2p \leftrightarrow 3d$ Kramers–Heisenberg amplitudes with sublattice-resolved collective spin dynamics (including Sunny.jl / SpinW import adapters and versioned HDF5 outputs).
+- **Module G (`nickelsim.phase`)**: Automated 2D parameter–temperature `PhaseDiagramEngine` with thread/MPI parallelism, bootstrap phase-boundary uncertainties, HDF5 export, and `plot_phase_diagram`.
 
 ## License
 

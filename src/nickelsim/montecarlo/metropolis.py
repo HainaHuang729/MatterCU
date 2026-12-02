@@ -7,6 +7,12 @@ from typing import Any, Sequence
 
 import numpy as np
 
+from nickelsim.backends.numba_backend import (
+    HAS_NUMBA,
+    nb_metropolis_color_heisenberg,
+    nb_metropolis_color_ising,
+    nb_overrelax_color,
+)
 from nickelsim.constants import KB_MEV_PER_K
 from nickelsim.hamiltonian.groundstate import neel_state, normalize_to_spin_lengths
 from nickelsim.hamiltonian.spin import SpinHamiltonian
@@ -67,6 +73,7 @@ class MonteCarloSimulator:
         seed: int = 42,
         n_overrelax: int = 2,
         initial_spins: np.ndarray | None = None,
+        use_numba: bool = True,
     ) -> None:
         self.hamiltonian = hamiltonian
         self.supercell_size = tuple(int(x) for x in supercell_size)
@@ -79,6 +86,7 @@ class MonteCarloSimulator:
         self.rng = np.random.default_rng(int(seed))
         self.n_overrelax = int(n_overrelax) if spin_type == "heisenberg" else 0
         self.has_anisotropy = bool(np.any(hamiltonian.anisotropy))
+        self.use_numba = bool(use_numba and HAS_NUMBA)
 
         # Precompute staggered sign pattern for order parameter
         ref_neel = neel_state(hamiltonian, supercell_size=self.supercell_size)
@@ -186,6 +194,40 @@ class MonteCarloSimulator:
         for batch in self._color_batches:
             sites = batch["sites"]
             n_c = len(sites)
+            if self.use_numba:
+                rand_u = self.rng.random(n_c)
+                if self.spin_type == "ising":
+                    accepted_total += int(
+                        nb_metropolis_color_ising(
+                            spins_flat,
+                            sites,
+                            batch["nbr_idx"],
+                            batch["nbr_J"],
+                            batch["zeeman"],
+                            float(beta_mev_inv),
+                            rand_u,
+                        )
+                    )
+                else:
+                    rand_norm = self.rng.normal(size=(n_c, 3))
+                    accepted_total += int(
+                        nb_metropolis_color_heisenberg(
+                            spins_flat,
+                            sites,
+                            batch["nbr_idx"],
+                            batch["nbr_J"],
+                            batch["s_mag"],
+                            batch["aniso"],
+                            batch["zeeman"],
+                            self.has_anisotropy,
+                            float(beta_mev_inv),
+                            float(self._cone_sigma),
+                            rand_norm,
+                            rand_u,
+                        )
+                    )
+                continue
+
             s_old = spins_flat[sites]
             b_loc = self._batch_local_field(spins_flat, batch)
 
@@ -223,6 +265,16 @@ class MonteCarloSimulator:
         spins_flat = self.spins.reshape(self.n_sites, 3)
         for batch in self._color_batches:
             sites = batch["sites"]
+            if self.use_numba:
+                nb_overrelax_color(
+                    spins_flat,
+                    sites,
+                    batch["nbr_idx"],
+                    batch["nbr_J"],
+                    batch["s_mag"],
+                    batch["zeeman"],
+                )
+                continue
             s_old = spins_flat[sites]
             b_loc = self._batch_local_field(spins_flat, batch)
             b_sq = np.sum(b_loc * b_loc, axis=1, keepdims=True)

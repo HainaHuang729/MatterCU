@@ -61,17 +61,16 @@ def test_high_level_section7_api_and_stubs(tmp_path: Path) -> None:
     result.plot(save_path=out_png)
     assert out_png.exists() and out_png.stat().st_size > 5000
 
-    # Explicit Phase 2-4 NotImplementedError checks
-    with pytest.raises(NotImplementedError):
+    # Explicit Phase 2-4 backend / stub checks
+    with pytest.raises((ImportError, NotImplementedError)):
         ns.Simulation(model, backend="jax")
+    with pytest.raises(NotImplementedError):
+        ns.Simulation(model, backend="cuda")
 
     from nickelsim.electronic import run_edrixs_spectrum
-    from nickelsim.phase import PhaseDiagramEngine
 
     with pytest.raises(NotImplementedError):
         run_edrixs_spectrum()
-    with pytest.raises(NotImplementedError):
-        PhaseDiagramEngine().scan()
 
 
 def test_cli_info_and_validate() -> None:

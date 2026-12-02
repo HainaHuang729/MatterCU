@@ -12,6 +12,7 @@ import numpy as np
 
 from nickelsim.montecarlo.analysis import estimate_tc_binder_crossing
 from nickelsim.montecarlo.metropolis import MonteCarloScanResult
+from nickelsim.phase.diagram import PhaseDiagramResult
 from nickelsim.spectroscopy.fft_sqw import DynamicalStructureFactorResult
 from nickelsim.spectroscopy.lswt import LSWTResult
 
@@ -223,6 +224,57 @@ def plot_binder_crossings(
     ax.set_xlabel(r"$k_B T$ [meV]")
     ax.set_ylabel(r"Binder Cumulant $U_4$")
     ax.set_title(title or "Finite-Size Binder Cumulant Crossing")
+    ax.legend(frameon=True)
+
+    if created_fig:
+        fig.tight_layout()
+    if save_path is not None:
+        Path(save_path).parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path, dpi=220, bbox_inches="tight")
+    return fig, ax
+
+
+def plot_phase_diagram(
+    phase_result: PhaseDiagramResult,
+    field: str = "order_grid",
+    use_kbt: bool = True,
+    title: str | None = None,
+    ax: Any = None,
+    save_path: str | Path | None = None,
+) -> tuple[Any, Any]:
+    """Plot 2D parameter-temperature phase diagram heatmap with extracted Tc boundary."""
+    _apply_pub_style()
+    created_fig = ax is None
+    if created_fig:
+        fig, ax = plt.subplots(figsize=(6.4, 4.5))
+    else:
+        fig = ax.figure
+
+    y = phase_result.kBT_mev if use_kbt else phase_result.temperatures_K
+    x = phase_result.param_values
+    z = getattr(phase_result, field)
+    X, Y = np.meshgrid(x, y, indexing="ij")
+    mesh = ax.pcolormesh(X, Y, z, shading="auto", cmap="viridis")
+    fig.colorbar(mesh, ax=ax, label=field.replace("_", " "))
+
+    tc_vals = np.array([b.tc_kbt_mev if use_kbt else b.tc_K for b in phase_result.boundaries])
+    tc_errs = np.array([b.tc_err_kbt_mev if use_kbt else b.tc_err_K for b in phase_result.boundaries])
+    ax.errorbar(
+        x,
+        tc_vals,
+        yerr=tc_errs,
+        fmt="o-",
+        color="white",
+        ecolor="lightgray",
+        ms=4,
+        capsize=2.5,
+        lw=1.4,
+        label=r"Extracted $T_c$",
+    )
+
+    ax.set_xlabel(phase_result.param_name)
+    ax.set_ylabel(r"$k_B T$ [meV]" if use_kbt else "Temperature [K]")
+    ax.set_title(title or f"Magnetic Phase Diagram vs {phase_result.param_name}")
     ax.legend(frameon=True)
 
     if created_fig:

@@ -12,11 +12,19 @@ from nickelsim.montecarlo.metropolis import (
     MonteCarloScanResult,
     MonteCarloSimulator,
 )
+from nickelsim.montecarlo.parallel_tempering import (
+    ParallelTemperingResult,
+    ParallelTemperingSimulator,
+    geometric_temperature_ladder,
+)
 
 __all__ = [
     "MonteCarloSimulator",
     "MonteCarloResult",
     "MonteCarloScanResult",
+    "ParallelTemperingSimulator",
+    "ParallelTemperingResult",
+    "geometric_temperature_ladder",
     "integrated_autocorrelation_time",
     "blocking_error",
     "jackknife_error",

@@ -15,13 +15,13 @@
   - `VirtualSpectrometer` with soft X-ray scattering geometry, $\pi/\sigma/C_L/C_R$ polarizations, resolution convolution, and versioned HDF5 outputs.
   - Independent parameter & downfolding workflow (`nickelsim.electronic`: Wannier90 `*_hr.dat`, TB2J `exchange.out`/JSON, Quantum ESPRESSO `pw.x` I/O, `ModelDownfolding`, `HamiltonianBuilder`) and RIXS sensitivity quantification (`quantify_rixs_sensitivity`, `compare_ab_initio_vs_fitted`).
 
-- **Phase 2 — High-Performance Computing (Next)**
-  - JAX GPU-accelerated LLG & Monte Carlo backends (`backend="jax"`).
-  - Parallel Tempering (replica exchange) for frustrated and quasi-2D magnets.
-  - Automated multi-parameter phase diagram engine (`nickelsim.phase`) with MPI task parallelism.
-  - Profiling & large-scale ($>10^6$ spin) benchmarks.
+- **Phase 2 — High-Performance Computing & Phase Diagrams (`v0.3.0` — Completed)**
+  - Numba JIT (`@njit(cache=True, nogil=True)`) graph-colored Metropolis & over-relaxation kernels (`~7.7–9.1×` CPU speedup, up to `7.59M` spin updates/s) + optional JAX XLA/GPU LLG backend (`JAXLLGSimulator`).
+  - Parallel Tempering (replica exchange) Monte Carlo (`ParallelTemperingSimulator`, `geometric_temperature_ladder`) with round-trip tracking.
+  - Automated multi-parameter phase diagram solver (`PhaseDiagramEngine`, `PhaseDiagramResult` HDF5 serialization, `plot_phase_diagram`) with multi-thread (`nogil`) and `mpi4py` task parallelism.
+  - Profiling & large-scale ($65{,}536$ spins) throughput benchmarks.
 
-- **Phase 3 — Full Ab-Initio Materials Prediction**
+- **Phase 3 — Full Ab-Initio Materials Prediction (Next)**
   - End-to-end automated Quantum ESPRESSO -> Wannier90 -> TB2J -> Phonopy cluster workflows (`nickelsim.electronic`).
   - Full Kramers–Heisenberg RIXS cross-section interface via external EDRIXS for multi-orbital / itinerant / bimagnon regimes.
   - Pressure/strain-coupled structure-to-exchange workflows for $\text{La}_3\text{Ni}_2\text{O}_7$, $\text{La}_4\text{Ni}_3\text{O}_{10}$, $R\text{NiO}_2$, $\alpha\text{-Fe}_2\text{O}_3$, and $\text{EuAl}_4$.

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Sequence
 
 import numpy as np
+from scipy.integrate import trapezoid
 
 from nickelsim.rixs.operator import ScatteringOperator
 from nickelsim.rixs.response import CollectiveResponse, contract_rixs_response
@@ -251,7 +252,7 @@ class VirtualSpectrometer:
         if self.normalization == "max" and np.max(total_intensity) > 0:
             total_intensity /= float(np.max(total_intensity))
         elif self.normalization == "area":
-            area = float(np.sum(np.trapz(total_intensity, w_grid, axis=1)))
+            area = float(np.sum(trapezoid(total_intensity, w_grid, axis=1)))
             if area > 0:
                 total_intensity /= area
 

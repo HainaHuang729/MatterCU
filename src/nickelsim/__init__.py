@@ -33,11 +33,15 @@ from nickelsim.montecarlo import (
     MonteCarloResult,
     MonteCarloScanResult,
     MonteCarloSimulator,
+    ParallelTemperingResult,
+    ParallelTemperingSimulator,
     binder_cumulant,
     estimate_tc_binder_crossing,
+    geometric_temperature_ladder,
     integrated_autocorrelation_time,
     jackknife_error,
 )
+from nickelsim.phase import PhaseBoundaryPoint, PhaseDiagramEngine, PhaseDiagramResult
 from nickelsim.rixs import (
     AtomicRIXSModel,
     CollectiveResponse,
@@ -110,6 +114,12 @@ __all__ = [
     "MonteCarloSimulator",
     "MonteCarloResult",
     "MonteCarloScanResult",
+    "ParallelTemperingSimulator",
+    "ParallelTemperingResult",
+    "geometric_temperature_ladder",
+    "PhaseDiagramEngine",
+    "PhaseDiagramResult",
+    "PhaseBoundaryPoint",
     "integrated_autocorrelation_time",
     "jackknife_error",
     "binder_cumulant",

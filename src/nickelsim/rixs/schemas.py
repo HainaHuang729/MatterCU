@@ -9,6 +9,7 @@ from typing import Any, Literal
 
 import h5py
 import numpy as np
+from scipy.integrate import trapezoid
 
 from nickelsim.constants import validate_data_category
 
@@ -156,7 +157,7 @@ class RIXSSpectrum:
 
     def integrated_intensity(self) -> np.ndarray:
         """Integrate I(q, omega) over energy loss [meV * intensity_units] per q."""
-        return np.trapz(self.intensity, self.omega_loss_mev, axis=1)
+        return trapezoid(self.intensity, self.omega_loss_mev, axis=1)
 
     def to_hdf5(self, path: str | Path) -> None:
         """Write versioned RIXSSpectrum and full provenance metadata to HDF5."""

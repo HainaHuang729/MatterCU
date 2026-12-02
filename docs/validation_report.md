@@ -62,3 +62,15 @@ Measured directly by `pytest tests/test_electronic_and_sensitivity.py -v` (5/5 p
   - RMS peak-energy discrepancy: **`71.97 meV`** (max **`92.0 meV`**, signed shift `-68.36 meV`, reflecting DFT+U/TB2J $J_1 = 30.0\ \text{meV}$ vs fitted $63.6\ \text{meV}$).
   - Mean relative integrated-weight discrepancy: **`4.44%`**.
   - Sensitivity Jacobians: $\max(\partial E_{\mathrm{peak}}/\partial j_{\mathrm{scale}}) = 80.0\ \text{meV}$, $\max|\partial I_{\mathrm{int}}/\partial \zeta_{3d}| = 0.111\ \text{eV}^{-1}$.
+
+## 8. Phase 2 HPC Backends, Parallel Tempering, & Automated Phase Diagrams
+
+Measured directly by `pytest tests/test_phase2_hpc.py -v` (4/4 passed) and `.venv/bin/python benchmarks/benchmark_phase2_hpc.py` (`fig7_phase2_hpc_and_phase_diagram.png`):
+
+- **Numba JIT vs NumPy Heisenberg MC throughput** (measured across $L \in \{16, 32, 64, 128, 256\}$):
+  - $L = 16$ ($256$ spins): NumPy `0.562M` vs Numba `5.128M` updates/s (**`9.13×`**)
+  - $L = 64$ ($4{,}096$ spins): NumPy `0.695M` vs Numba `6.081M` updates/s (**`8.75×`**)
+  - $L = 128$ ($16{,}384$ spins): NumPy `0.985M` vs Numba `7.593M` updates/s (**`7.71×`**)
+  - $L = 256$ ($65{,}536$ spins): NumPy `0.840M` vs Numba `6.588M` updates/s (**`7.84×`**)
+- **Parallel Tempering 2D Ising Onsager $T_c$**: replica swap acceptance `> 0.15`, round trips $\ge 1$, Binder crossing matches `2.2692` within `< 3%`.
+- **2D Easy-Axis Heisenberg AFM Phase Diagram ($12 \times 12$, $J_1 = 10\ \text{meV}$)**: $k_B T_c$ increases monotonically with anisotropy from `7.17 ± 0.27 meV` ($83.3\ \text{K}$) at $|K_z|/J_1 = 0.02$ to `11.18 ± 0.32 meV` ($129.7\ \text{K}$) at $|K_z|/J_1 = 1.50$.
