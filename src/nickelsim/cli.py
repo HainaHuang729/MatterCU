@@ -50,6 +50,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Allow clearly tagged synthetic fallback parameters if DFT/cRPA outputs are absent.",
     )
 
+    doc_p = sub.add_parser(
+        "doctor",
+        help="Inspect NickelSim unified platform dependencies, plugin registry, and capability matrix.",
+    )
+    doc_p.add_argument("--json", action="store_true", help="Output doctor report as JSON.")
+
     args = parser.parse_args(argv)
 
     if args.command == "info":
@@ -107,6 +113,17 @@ def main(argv: list[str] | None = None) -> int:
             f"{result.material} [{result.edge}] | data_category={result.provenance_report['data_category']}"
         )
         print(f"Outputs: {h5_path}, {csv_paths['slice_csv']}, {png_path}, {rep_path}")
+        return 0
+
+    if args.command == "doctor":
+        import json
+        from nickelsim.platform.registry import format_doctor_report, run_platform_doctor
+
+        rep = run_platform_doctor()
+        if args.json:
+            print(json.dumps(rep, indent=2))
+        else:
+            print(format_doctor_report(rep))
         return 0
 
     return 1

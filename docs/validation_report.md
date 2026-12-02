@@ -343,3 +343,23 @@ Implemented in [`joint_inversion.py`](../src/nickelsim/rixs/joint_inversion.py),
 
 ### 17.4 Second-nickelate transferability (`NdNiO2`)
 - Verified via `run_ndnio2_transferability_blind_check` (`nio6_3d9_ct` parameterized with CUHK CHPC QE + Wannier90 crystal field `[1.8024, 1.5408, 1.5408, 0.0, 1.4654]` eV, `37 meV` FWHM virtual CCD, $\sigma$ polarization): Mode C auxiliary constraints reduced $dd$-window RMSE from **`1.0958` to `0.1966`**, reduced peak error from **`100.0 meV` to `0.0 meV`**, achieved **`100%`** 95%-interval coverage, and improved Poisson log-likelihood from **`-55,610.2` to `-8,776.4`**, while explicitly flagging unsupported channels (`nd_5d_itinerant_hybridization_continuum`, `collective_magnon_channel_not_in_single_site`).
+
+---
+
+<a id="issue4-m0-m2"></a>
+
+## 18. Unified platform contracts, plugin registry & multi-observable cross-prediction (Issue #4 M0 & M2)
+
+Audited in [`platform_architecture_audit.md`](platform_architecture_audit.md), implemented in [`src/nickelsim/platform/`](../src/nickelsim/platform/__init__.py), tested in [`tests/test_issue4_platform_observables.py`](../tests/test_issue4_platform_observables.py), and archived via [`benchmarks/run_issue4_m0_m2_platform_benchmark.py`](../benchmarks/run_issue4_m0_m2_platform_benchmark.py) ([JSON archive](../benchmarks/results/issue4_m0_m2_platform_benchmark.json) · [Figure 16](../benchmarks/results/fig16_issue4_multi_observable_platform.png)):
+
+### 18.1 M0 unified contracts, registry & `nickelsim doctor`
+- Implemented `MaterialState`, `HamiltonianSpec`, `ExperimentSpec`, `ObservableResult`, and `ProvenanceRecord` (with `assert_blind_for(target_technique)` anti-leakage guard), plus `PluginRegistry` (`solver=9`, `observable=5`, `instrument=2`, `inference=4`) and `nickelsim doctor [--json]` reporting explicit **Implemented / Planned / Unverified** capability boundaries.
+
+### 18.2 M2 distinct physics-grounded observable models
+- **Core-Level $2p$ XPS (`XPSSpectrumModel`, sudden approximation into $2p^5 3d^n$)**: distinct final-state Fock space (`2p^5 3d^9` / `2p^5 3d^{10}\underline{L}` for $d^9$, dim `120`; dim `1140` for $d^8$) satisfying the exact photoemission sum rule **`sum_f |<f|c_{2p}|i>|^2 = 6.000000000000`**, $2p_{3/2}$–$2p_{1/2}$ SOC splitting **`17.40 eV`** ($\approx \frac{3}{2}\zeta_{2p}$), and Zaanen–Sawatzky–Allen main-line vs CT-satellite sensitivity (`3.60 eV` at $\Delta_{\text{CT}}=2.5$ eV $\to$ `2.80 eV` at $\Delta_{\text{CT}}=4.5$ eV for $F^0_{dp}=6.8$ eV).
+- **Two-Magnon & Phonon Raman (`RamanSpectrumModel`)**: Fleury–Loudon $B_{1g}$ vs $A_{1g}$ BZ vertices on `LSWTSolver` magnon dispersion ($J_1 = 58$ meV) show bare pair peak at `230.0 meV` ($\approx 4 J_1$) redshifting via Elliott–Thorpe magnon–magnon ladder vertex to **`156.0 meV`** ($\approx 2.69 J_1$), `A1g` selection-rule suppression (`ratio = 2.72e-5` vs `B1g`), and exact harmonic phonon Stokes/anti-Stokes detailed balance ratio (`0.2582414`, diff `0.0` at `300 K`, `35 meV`).
+- **Inelastic Neutron Scattering (`INSSpectrumModel`)**: LSWT transverse magnetic projector $(\delta_{\alpha\beta} - \hat{q}_\alpha\hat{q}_\beta)$ + Ni²⁺ magnetic form factor + Bose detailed balance matches zone-boundary magnon energy (`116.0 meV` at $J_1=58$ meV).
+
+### 18.3 Cross-observable blind prediction (anti-leakage enforced)
+- **Transfer A (XPS + Raman $B_{1g}$ + XAS $\to$ Blind INS & Blind RIXS)**: without touching target INS or RIXS, blind INS $Q=(0.5,0,0)$ peak error dropped from `22.46 meV` to **`2.04 meV`** (`RMSE 0.01525 -> 0.00352`) and blind RIXS $dd$ peak error dropped from `60.0 meV` to **`0.0 meV`** (`RMSE 1.5119 -> 0.0968`).
+- **Transfer B (INS + XAS + XRD $\to$ Blind Raman $B_{1g}$ & Blind XPS)**: blind Raman $B_{1g}$ peak error dropped from `32.67 meV` to **`2.04 meV`** (`RMSE 0.00844 -> 0.00068`) and blind XPS $2p$ RMSE dropped from `0.0167` to **`0.0061`**.

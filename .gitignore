@@ -31,6 +31,8 @@ examples/output/
 !benchmarks/results/fig14_issue3_m4_emulator.png
 !benchmarks/results/issue3_m5_joint_inversion_benchmark.json
 !benchmarks/results/fig15_issue3_m5_joint_inversion.png
+!benchmarks/results/issue4_m0_m2_platform_benchmark.json
+!benchmarks/results/fig16_issue4_multi_observable_platform.png
 
 # OS / Editor
 .DS_Store
