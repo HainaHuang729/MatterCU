@@ -21,6 +21,11 @@ from nickelsim.rixs.schemas import (
     ScatteringAmplitudeTensor,
     UnsupportedOperatorChannelError,
 )
+from nickelsim.rixs.sensitivity import (
+    SensitivityResult,
+    compare_ab_initio_vs_fitted,
+    quantify_rixs_sensitivity,
+)
 from nickelsim.rixs.spectrometer import (
     HBAR_C_EV_ANG,
     RIXSGeometry,
@@ -49,4 +54,7 @@ __all__ = [
     "RIXSGeometry",
     "geometry_for_inplane_q",
     "VirtualSpectrometer",
+    "SensitivityResult",
+    "quantify_rixs_sensitivity",
+    "compare_ab_initio_vs_fitted",
 ]

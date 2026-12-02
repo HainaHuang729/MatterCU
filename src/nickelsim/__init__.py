@@ -7,6 +7,17 @@ from nickelsim.constants import (
     MU_B_MEV_PER_T,
     VALID_DATA_CATEGORIES,
 )
+from nickelsim.electronic import (
+    HamiltonianBuilder,
+    MissingMicroscopicParameterError,
+    ModelDownfolding,
+    TB2JData,
+    Wannier90Hamiltonian,
+    generate_qe_scf_input,
+    parse_qe_scf_output,
+    parse_tb2j_exchange,
+    parse_wannier90_hr,
+)
 from nickelsim.hamiltonian import (
     ExchangeBond,
     HubbardModel,
@@ -35,10 +46,13 @@ from nickelsim.rixs import (
     RIXSSpectrum,
     ScatteringAmplitudeTensor,
     ScatteringOperator,
+    SensitivityResult,
     UnsupportedOperatorChannelError,
     VirtualSpectrometer,
+    compare_ab_initio_vs_fitted,
     contract_rixs_response,
     geometry_for_inplane_q,
+    quantify_rixs_sensitivity,
 )
 from nickelsim.spectroscopy import (
     DynamicalStructureFactorResult,
@@ -114,4 +128,16 @@ __all__ = [
     "CollectiveResponseTensor",
     "RIXSSpectrum",
     "UnsupportedOperatorChannelError",
+    "SensitivityResult",
+    "quantify_rixs_sensitivity",
+    "compare_ab_initio_vs_fitted",
+    "Wannier90Hamiltonian",
+    "TB2JData",
+    "ModelDownfolding",
+    "HamiltonianBuilder",
+    "MissingMicroscopicParameterError",
+    "parse_wannier90_hr",
+    "parse_tb2j_exchange",
+    "generate_qe_scf_input",
+    "parse_qe_scf_output",
 ]

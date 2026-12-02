@@ -586,7 +586,7 @@ class SpinHamiltonian:
         for sc_a, (_, orig_a) in enumerate(sc_info):
             new_aniso[sc_a] = self.anisotropy[orig_a]
 
-        return SpinHamiltonian(
+        out_ham = SpinHamiltonian(
             material=sc_mat,
             bonds=new_bonds,
             anisotropy=new_aniso,
@@ -595,3 +595,7 @@ class SpinHamiltonian:
             reference=self.metadata.get("reference", ""),
             model_notes=self.metadata.get("notes", ""),
         )
+        for extra_key in ("parameter_source", "downfolding_diagnostics"):
+            if extra_key in self.metadata:
+                out_ham.metadata[extra_key] = self.metadata[extra_key]
+        return out_ham

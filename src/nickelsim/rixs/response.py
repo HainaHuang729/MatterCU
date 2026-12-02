@@ -38,7 +38,14 @@ class CollectiveResponse:
         s_sub = bose[:, :, None, None, None, None] * np.einsum("qkma,qknb->qkmnab", v_sub, v_sub.conj())
 
         meta = dict(lswt_result.metadata)
-        meta.setdefault("parameter_source", "fitted_model" if meta.get("data_category") == "published_experiment" else "analytical_benchmark")
+        if "parameter_source" not in meta:
+            cat = meta.get("data_category")
+            if cat == "dft_computed":
+                meta["parameter_source"] = "ab_initio"
+            elif cat == "published_experiment":
+                meta["parameter_source"] = "fitted_model"
+            else:
+                meta["parameter_source"] = "analytical_benchmark"
         return CollectiveResponseTensor(
             q_rlu=lswt_result.q_rlu,
             energies_mev=lswt_result.energies_mev,

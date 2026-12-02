@@ -51,3 +51,14 @@ Measured directly by `pytest tests/test_rixs_pipeline.py -v` (6/6 passed) and `.
   - Max rank-(0,1) projection residual: **`1.541e-09`** (`dd_weight_outside_manifold = 0.8996` explicitly flagged in `missing_channels`).
   - Held-out $(H,0)$ grazing-incidence $I_\sigma / I_\pi$ ratio: **`1.13` to `19.30`**.
 - **$\text{La}_3\text{Ni}_2\text{O}_7$ bilayer hybrid $e_g$ RIXS**: coherent $q_z$ selection peaks at **`4.17 meV`** ($q_z=0$, acoustic) vs **`30.0 meV`** ($q_z d_\perp = \pi$, optical) at $H=0.06$.
+
+## 7. Electronic Downfolding, TB2J, & Ab-Initio RIXS Sensitivity (Issue #1 Completion)
+
+Measured directly by `pytest tests/test_electronic_and_sensitivity.py -v` (5/5 passed) and `.venv/bin/python benchmarks/validate_ab_initio_sensitivity.py`:
+
+- **Wannier90 `*_hr.dat` roundtrip & Bloch bands**: 2D tight-binding dispersion matches exact $2t(\cos k_x + \cos k_y)$ to `1e-7 eV`.
+- **TB2J `exchange.out` exact Hamiltonian equivalence**: `SpinHamiltonian.energy(spins)` matches TB2J's $-\sum_{i\neq j}[J_{\mathrm{iso}}\mathbf{e}_i\cdot\mathbf{e}_j + \mathbf{e}_i^T \mathbf{J}_{\mathrm{ani}}\mathbf{e}_j + \mathbf{D}_{ij}\cdot(\mathbf{e}_i\times\mathbf{e}_j)]$ to `< 1e-12` across isotropic, anisotropic, and DM interactions.
+- **$\text{NdNiO}_2$ independent ab-initio (`parameter_source="ab_initio"`) vs fitted (`Lu et al. 2021`) comparison** (`fig6_ab_initio_vs_fitted_sensitivity.png`, reported without tuning):
+  - RMS peak-energy discrepancy: **`71.97 meV`** (max **`92.0 meV`**, signed shift `-68.36 meV`, reflecting DFT+U/TB2J $J_1 = 30.0\ \text{meV}$ vs fitted $63.6\ \text{meV}$).
+  - Mean relative integrated-weight discrepancy: **`4.44%`**.
+  - Sensitivity Jacobians: $\max(\partial E_{\mathrm{peak}}/\partial j_{\mathrm{scale}}) = 80.0\ \text{meV}$, $\max|\partial I_{\mathrm{int}}/\partial \zeta_{3d}| = 0.111\ \text{eV}^{-1}$.

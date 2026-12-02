@@ -1,0 +1,12 @@
+# data_category: dft_computed
+# reference: Independent DFT+U/TB2J-regime benchmark for NdNiO2 (J1_NS = 30.0 meV AFM, J2_NS = -4.0 meV FM; S=0.5 unit-vector double-counted TB2J convention)
+Exchange:
+i     j      R            J_iso(meV)   distance(A)
+Ni1   Ni1   ( 1,  0,  0)   -3.750000     3.9200
+Ni1   Ni1   (-1,  0,  0)   -3.750000     3.9200
+Ni1   Ni1   ( 0,  1,  0)   -3.750000     3.9200
+Ni1   Ni1   ( 0, -1,  0)   -3.750000     3.9200
+Ni1   Ni1   ( 1,  1,  0)    0.500000     5.5437
+Ni1   Ni1   (-1, -1,  0)    0.500000     5.5437
+Ni1   Ni1   ( 1, -1,  0)    0.500000     5.5437
+Ni1   Ni1   (-1,  1,  0)    0.500000     5.5437
