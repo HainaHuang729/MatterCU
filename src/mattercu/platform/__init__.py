@@ -1,6 +1,6 @@
 """Unified CU-Suite-inspired platform layer: contracts, plugin registry, doctor, and multi-observable engines."""
 
-from mattercu.platform.contracts import (
+from mattercu.contracts.records import (
     EvaluationClass,
     ExperimentSpec,
     HamiltonianSpec,

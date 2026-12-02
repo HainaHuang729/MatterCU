@@ -8,23 +8,26 @@ This document audits MatterCU's (`src/mattercu/`, formerly `NickelSim`) existing
 
 ```mermaid
 flowchart TB
-    Discovery["Discovery (screening, phase)"] --> Inference["Inference (uncertainty, sample_constraints, joint_inversion)"]
-    Discovery --> Emulator["Emulator (backends, gpu_backend, emulator)"]
+    Discovery["Discovery (phase, screening, discovery)"] --> Inference["Inference (inference, uncertainty)"]
+    Discovery --> Emulator["Emulator (emulator, backends)"]
     Inference --> Spectroscopy["Spectroscopy (rixs, lswt, scattering, platform.observables)"]
-    Spectroscopy --> Quantum["Quantum (hamiltonian, cluster_multiplet, schur_embedding, bilayer_embedding, differentiable)"]
+    Spectroscopy --> Quantum["Quantum (quantum, hamiltonian)"]
     Spectroscopy --> Dynamics["Dynamics (spin, montecarlo)"]
     Quantum --> Electronic["Electronic (qe, wannier90, tb2j, phonopy, abinitio_params)"]
     Dynamics --> Quantum
-    Electronic --> Structure["Structure (crystal, materials, strain, symmetry)"]
-    Contracts["Platform Core (platform.contracts, platform.registry)"] -. cross-cutting .-> Spectroscopy
-    Contracts -. cross-cutting .-> Inference
-    Contracts -. cross-cutting .-> Discovery
+    Electronic --> Structure["Structure (crystal, presets, io)"]
+    Contracts["Contracts (contracts, platform.registry)"] -. acyclic foundation .-> Structure
+    Contracts -. acyclic foundation .-> Quantum
+    Contracts -. acyclic foundation .-> Spectroscopy
+    Contracts -. acyclic foundation .-> Inference
+    Contracts -. acyclic foundation .-> Discovery
 ```
 
-### Dependency Rules
-1. **Acyclic upward dependencies**: `structure -> electronic -> hamiltonian/spin/montecarlo -> spectroscopy/rixs/platform.observables -> uncertainty/joint_inversion/emulator -> phase/screening/platform.materials_discovery`.
-2. **Cross-cutting contracts without circular imports**: `mattercu.platform.contracts` (`MaterialState`, `HamiltonianSpec`, `ExperimentSpec`, `ObservableResult`, `ProvenanceRecord`) depends only on stdlib + `numpy` + `constants`/`prediction_config`. Deprecated `nickelsim.*` imports alias `mattercu.*` with zero physics divergence.
-3. **External GPL isolation**: `qe.py`, `wannier90.py`, `edrixs_interface.py` communicate solely via input/output files and subprocesses; no GPL library is linked or vendored into BSD-3-Clause code.
+### Dependency Rules (Enforced by CI in `tests/test_issue7_architecture_boundaries.py`)
+1. **Acyclic upward dependencies**: `contracts/constants -> structure -> electronic -> hamiltonian/quantum/spin/montecarlo -> spectroscopy/rixs/platform.observables -> backends/inference/emulator -> discovery/workflows/cli`. Zero top-level `electronic <-> rixs` cycle (`run_edrixs_spectrum` in `mattercu.electronic` loads lazily via PEP 562 `__getattr__`).
+2. **PEP 562 lazy package facades**: `mattercu`, `mattercu.rixs`, `mattercu.contracts`, `mattercu.quantum`, `mattercu.inference`, `mattercu.emulator`, `mattercu.backends`, `mattercu.discovery`, and legacy `nickelsim` resolve exports lazily (`import mattercu` never eagerly loads `matplotlib`, `joint_inversion`, `emulator`, or `workflows`).
+3. **Pure compatibility stubs**: legacy `mattercu.rixs.<moved>` submodules (`atomic`, `cluster_multiplet`, `schur_embedding`, `bilayer_embedding`, `prediction_config`, `schemas`, `differentiable`, `sample_constraints`, `joint_inversion`, `emulator`, `gpu_backend`) and `mattercu.platform.contracts` are `< 40`-line PEP 562 re-export shims.
+4. **External GPL isolation**: `qe.py`, `wannier90.py`, `edrixs_interface.py` communicate solely via input/output files and subprocesses; no GPL library is linked or vendored into BSD-3-Clause code.
 
 ---
 
@@ -61,8 +64,7 @@ flowchart TB
 
 ---
 
-## 4. M5 Ecosystem Modularity Evidence Decision (Single Monorepo vs Multi-Repo Split)
-Based on Issues #2, #3, #4, and #5 evidence:
-- All 8 architectural layers (`Structure -> Electronic -> Quantum/Dynamics -> Spectroscopy -> Inference -> Emulator -> Discovery`) execute cleanly with zero circular imports and optional external isolation (`jax`, `edrixs`, `phonopy`).
-- Splitting `platform` or solvers into separate repositories prematurely would weaken atomic cross-layer provenance enforcement (`ProvenanceRecord`) and complicate editable HPC deployments on CHPC.
-- **Decision**: Retain the **single-repository modular monorepo (`MatterCU`)** under strict acyclic DAG rules and reassess external core extraction only after `v1.0.0`.
+## 4. M5 / Issue #7 Ecosystem Modularity & Split-Threshold Decision
+Based on Issues #2–#7 evidence:
+- All 8 architectural layers (`contracts -> structure -> electronic -> quantum/dynamics -> spectroscopy/rixs -> backends/inference/emulator -> discovery`) are now cleanly separated in-repo with CI import-boundary tests and PEP 562 lazy facades.
+- **Objective Thresholds for Future Multi-Repo Extraction (Not Prematurely Split Now)**: Extract a dedicated repository only when any of the following concrete triggers occurs: (a) native compiled C++/CUDA/Rust extension kernels with independent build toolchains, (b) 100 MB–GB pre-trained weights or public beamline archives, or (c) direct library linking to GPL solvers requiring license separation. Until then, retain the **single-repository modular monorepo (`MatterCU`)**.

@@ -22,10 +22,16 @@
    # Old (deprecated; emits DeprecationWarning, supported until v1.0.0)
    import nickelsim as ns
 
-   # New canonical import
+   # New canonical import (PEP 562 lazy top-level facade + decoupled domain packages)
    import mattercu as mc
+   from mattercu.contracts import MaterialState, PredictionConfig
+   from mattercu.quantum import NiOClusterRIXSModel, FeshbachSchurSolver
+   from mattercu.inference import DifferentiableRIXSModel, run_joint_inversion
+   from mattercu.emulator import MultiFidelityRIXSEmulator
+   from mattercu.backends import BatchRIXSExecutor
+   from mattercu.discovery import run_inverse_materials_design
    ```
-   Backward-compatible aliases such as `tb2j_to_nickelsim_matrix` (`tb2j_to_mattercu_matrix` is the canonical alias) and serialized CIF tags (`_nickelsim_spin`, `_nickelsim_g_factor`, `_nickelsim_magnetic`, `_nickelsim_ion_type`) continue to parse without changes.
+   All legacy `mattercu.rixs.<moved>` and `nickelsim.rixs.<moved>` paths remain supported via thin PEP 562 compatibility shims, alongside `tb2j_to_nickelsim_matrix` (`tb2j_to_mattercu_matrix` is the canonical alias) and serialized CIF tags (`_nickelsim_spin`, `_nickelsim_g_factor`, `_nickelsim_magnetic`, `_nickelsim_ion_type`).
 4. **Update CLI commands & Slurm scripts**:
    ```bash
    mattercu info

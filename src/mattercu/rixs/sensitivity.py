@@ -7,7 +7,7 @@ from typing import Any, Callable
 
 import numpy as np
 
-from mattercu.rixs.schemas import RIXSSpectrum
+from mattercu.contracts.schemas import RIXSSpectrum
 
 
 @dataclass

@@ -6,8 +6,8 @@ from typing import Sequence
 
 import numpy as np
 
-from mattercu.rixs.atomic import AtomicRIXSModel
-from mattercu.rixs.schemas import ScatteringAmplitudeTensor
+from mattercu.quantum.atomic import AtomicRIXSModel
+from mattercu.contracts.schemas import ScatteringAmplitudeTensor
 
 
 class ScatteringOperator:

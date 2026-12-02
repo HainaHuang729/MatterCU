@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from mattercu.rixs.prediction_config import (
+from mattercu.contracts.prediction_config import (
     ParameterSpec,
     PredictionConfig,
     ProvenanceViolationError,

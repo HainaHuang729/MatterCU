@@ -7,20 +7,18 @@ import json
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, Sequence
+from typing import Any, Literal, Sequence
 
 import numpy as np
 
+from mattercu.contracts.prediction_config import ParameterSpec
 from mattercu.electronic.downfolding import (
     MissingMicroscopicParameterError,
     ModelDownfolding,
 )
 from mattercu.electronic.qe import parse_qe_scf_output
 from mattercu.electronic.wannier90 import Wannier90Hamiltonian, parse_wannier90_hr
-from mattercu.rixs.atomic import D_ORBITALS
-
-if TYPE_CHECKING:
-    from mattercu.rixs.prediction_config import ParameterSpec
+from mattercu.quantum.atomic import D_ORBITALS
 
 DoubleCountingScheme = Literal["FLL", "AMF", "none"]
 VALID_DC_SCHEMES: tuple[str, ...] = ("FLL", "AMF", "none")
@@ -364,8 +362,6 @@ def assemble_ab_initio_rixs_parameters(
     are missing and `dry_run=False`. When `dry_run=True`, explicitly marks synthetic
     fallback values with `is_assumption=True` and warns against mistaking them for DFT outputs.
     """
-    from mattercu.rixs.prediction_config import ParameterSpec
-
     ref = get_atomic_edge_reference(edge)
     wd = Path(workdir) if workdir is not None else None
 

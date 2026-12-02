@@ -16,11 +16,11 @@ from scipy.optimize import least_squares
 
 from mattercu.constants import KB_MEV_PER_K
 from mattercu.hamiltonian.spin import SpinHamiltonian
-from mattercu.rixs.atomic import AtomicRIXSModel
-from mattercu.rixs.cluster_multiplet import NiOClusterRIXSModel
+from mattercu.quantum.atomic import AtomicRIXSModel
+from mattercu.quantum.cluster_multiplet import NiOClusterRIXSModel
 from mattercu.rixs.evaluation import FrozenExperimentalBenchmark
 from mattercu.rixs.operator import ScatteringOperator
-from mattercu.rixs.prediction_config import ProvenanceViolationError
+from mattercu.contracts.prediction_config import ProvenanceViolationError
 from mattercu.rixs.response import CollectiveResponse
 from mattercu.rixs.spectrometer import RIXSGeometry, VirtualSpectrometer
 from mattercu.spectroscopy.kpath import KPath

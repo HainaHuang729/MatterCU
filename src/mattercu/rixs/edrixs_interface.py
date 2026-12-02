@@ -14,13 +14,13 @@ import h5py
 import numpy as np
 
 from mattercu.constants import validate_data_category
-from mattercu.rixs.atomic import (
+from mattercu.quantum.atomic import (
     D_ORBITALS,
     AtomicRIXSModel,
     _spin_orbit_matrix,
     angular_momentum_d,
 )
-from mattercu.rixs.schemas import RIXSSpectrum, validate_parameter_source
+from mattercu.contracts.schemas import RIXSSpectrum, validate_parameter_source
 from mattercu.rixs.spectrometer import RIXSGeometry
 
 if TYPE_CHECKING:

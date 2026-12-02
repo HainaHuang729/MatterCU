@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
         return 0
 
     if args.command == "predict-rixs":
-        from mattercu.rixs.prediction_config import PredictionConfig
+        from mattercu.contracts.prediction_config import PredictionConfig
         from mattercu.rixs.predictor import UnifiedRIXSPredictor
 
         cfg = PredictionConfig.from_yaml(Path(args.config))

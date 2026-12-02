@@ -15,8 +15,8 @@ from scipy.signal import find_peaks
 
 from mattercu.hamiltonian.groundstate import neel_state
 from mattercu.hamiltonian.spin import ExchangeBond, SpinHamiltonian
-from mattercu.rixs.atomic import AtomicRIXSModel
-from mattercu.rixs.cluster_multiplet import NiOClusterRIXSModel
+from mattercu.quantum.atomic import AtomicRIXSModel
+from mattercu.quantum.cluster_multiplet import NiOClusterRIXSModel
 from mattercu.rixs.edrixs_interface import (
     HAS_EDRIXS,
     EDRIXSConfig,
@@ -27,19 +27,19 @@ from mattercu.rixs.literature_library import (
     calibrate_from_reference_material,
 )
 from mattercu.rixs.operator import ScatteringOperator
-from mattercu.rixs.prediction_config import (
+from mattercu.contracts.prediction_config import (
     ParameterSpec,
     PredictionConfig,
     validate_prediction_config,
 )
 from mattercu.rixs.response import CollectiveResponse, contract_rixs_response
-from mattercu.rixs.sample_constraints import (
+from mattercu.inference.sample_constraints import (
     SampleConstraintResult,
     SampleObservable,
     SampleObservations,
     constrain_parameters_from_sample,
 )
-from mattercu.rixs.schemas import RIXSSpectrum
+from mattercu.contracts.schemas import RIXSSpectrum
 from mattercu.rixs.spectrometer import (
     RIXSGeometry,
     VirtualSpectrometer,

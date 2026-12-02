@@ -15,7 +15,7 @@ import numpy as np
 from mattercu.electronic.tb2j import TB2JData, parse_tb2j_exchange, tb2j_to_nickelsim_matrix
 from mattercu.electronic.wannier90 import Wannier90Hamiltonian
 from mattercu.hamiltonian.spin import ExchangeBond, SpinHamiltonian
-from mattercu.rixs.atomic import AtomicRIXSModel, D_ORBITALS
+from mattercu.quantum.atomic import AtomicRIXSModel, D_ORBITALS
 from mattercu.structure.crystal import Material
 
 

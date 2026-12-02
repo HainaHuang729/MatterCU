@@ -109,15 +109,19 @@ if not any(getattr(f, "_nickelsim_mattercu_alias_finder", False) for f in sys.me
 __version__ = _mattercu.__version__
 __all__ = list(_mattercu.__all__)
 
-for _sym in __all__:
-    if _sym != "__version__":
-        globals()[_sym] = getattr(_mattercu, _sym)
-
 
 def __getattr__(name: str) -> Any:
-    if hasattr(_mattercu, name):
-        return getattr(_mattercu, name)
+    if name in _mattercu.__all__ or hasattr(_mattercu, name):
+        val = getattr(_mattercu, name)
+        globals()[name] = val
+        return val
     try:
-        return importlib.import_module(f"nickelsim.{name}")
+        mod = importlib.import_module(f"nickelsim.{name}")
+        globals()[name] = mod
+        return mod
     except ModuleNotFoundError as exc:
         raise AttributeError(f"module 'nickelsim' has no attribute '{name}'") from exc
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))

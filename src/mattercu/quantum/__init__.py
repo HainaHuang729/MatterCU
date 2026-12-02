@@ -1,0 +1,62 @@
+"""Layer 2 — Many-body quantum Hamiltonians, cluster multiplets, Schur & Krylov embedding solvers."""
+
+from __future__ import annotations
+
+import importlib
+from typing import Any
+
+_LAZY_MAP: dict[str, tuple[str, str]] = {
+    # Atomic & multiplet ED
+    "AtomicRIXSModel": ("mattercu.quantum.atomic", "AtomicRIXSModel"),
+    "D_ORBITALS": ("mattercu.quantum.atomic", "D_ORBITALS"),
+    "angular_momentum_d": ("mattercu.quantum.atomic", "angular_momentum_d"),
+    "angular_momentum_p": ("mattercu.quantum.atomic", "angular_momentum_p"),
+    "dipole_transition_dp": ("mattercu.quantum.atomic", "dipole_transition_dp"),
+    "spin_matrices_half": ("mattercu.quantum.atomic", "spin_matrices_half"),
+    "VALID_CLUSTER_MODELS": ("mattercu.quantum.cluster_multiplet", "VALID_CLUSTER_MODELS"),
+    "NiOClusterRIXSModel": ("mattercu.quantum.cluster_multiplet", "NiOClusterRIXSModel"),
+    "gaunt_ck": ("mattercu.quantum.cluster_multiplet", "gaunt_ck"),
+    "slater_2p3d_1d1p_matrix": ("mattercu.quantum.cluster_multiplet", "slater_2p3d_1d1p_matrix"),
+    "slater_3d_2hole_matrix": ("mattercu.quantum.cluster_multiplet", "slater_3d_2hole_matrix"),
+    "wigner_3j": ("mattercu.quantum.cluster_multiplet", "wigner_3j"),
+    # Schur & Krylov embedding
+    "BlockLanczosBath": ("mattercu.quantum.schur_embedding", "BlockLanczosBath"),
+    "DirectLanczosRIXSSolver": ("mattercu.quantum.schur_embedding", "DirectLanczosRIXSSolver"),
+    "FeshbachSchurSolver": ("mattercu.quantum.schur_embedding", "FeshbachSchurSolver"),
+    "HilbertPartition": ("mattercu.quantum.schur_embedding", "HilbertPartition"),
+    "ProjectionLeakageReport": ("mattercu.quantum.schur_embedding", "ProjectionLeakageReport"),
+    "SchurSelfEnergyResult": ("mattercu.quantum.schur_embedding", "SchurSelfEnergyResult"),
+    "benchmark_schur_vs_dense": ("mattercu.quantum.schur_embedding", "benchmark_schur_vs_dense"),
+    "partition_from_cluster_model": ("mattercu.quantum.schur_embedding", "partition_from_cluster_model"),
+    # Bilayer embedding
+    "BilayerEmbeddingConfig": ("mattercu.quantum.bilayer_embedding", "BilayerEmbeddingConfig"),
+    "BilayerEmbeddingModel": ("mattercu.quantum.bilayer_embedding", "BilayerEmbeddingModel"),
+    "run_la3ni2o7_1p6ev_ablation": ("mattercu.quantum.bilayer_embedding", "run_la3ni2o7_1p6ev_ablation"),
+    # Hubbard / spin Hamiltonians (re-exported cleanly)
+    "ExchangeBond": ("mattercu.hamiltonian", "ExchangeBond"),
+    "HubbardEDResult": ("mattercu.hamiltonian", "HubbardEDResult"),
+    "HubbardModel": ("mattercu.hamiltonian", "HubbardModel"),
+    "MultiOrbitalHubbardModel": ("mattercu.hamiltonian", "MultiOrbitalHubbardModel"),
+    "SpinHamiltonian": ("mattercu.hamiltonian", "SpinHamiltonian"),
+}
+
+_SUBMODULES = frozenset({"atomic", "cluster_multiplet", "schur_embedding", "bilayer_embedding"})
+
+__all__ = list(_LAZY_MAP.keys())
+
+
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_MAP:
+        mod_path, attr = _LAZY_MAP[name]
+        val = getattr(importlib.import_module(mod_path), attr)
+        globals()[name] = val
+        return val
+    if name in _SUBMODULES:
+        mod = importlib.import_module(f"{__name__}.{name}")
+        globals()[name] = mod
+        return mod
+    raise AttributeError(f"module '{__name__}' has no attribute '{name}'")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__) | _SUBMODULES)

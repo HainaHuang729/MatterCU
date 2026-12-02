@@ -19,8 +19,8 @@ from mattercu.platform.observables import (
     RamanSpectrumModel,
     XPSSpectrumModel,
 )
-from mattercu.rixs.cluster_multiplet import NiOClusterRIXSModel
-from mattercu.rixs.spectrometer import RIXSGeometry
+from mattercu.quantum.cluster_multiplet import NiOClusterRIXSModel
+from mattercu.contracts.geometry import RIXSGeometry
 from mattercu.screening.candidates import CandidateGenerator
 from mattercu.screening.pipeline import (
     CandidateEvaluation,

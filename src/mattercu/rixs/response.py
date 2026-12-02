@@ -10,7 +10,7 @@ import h5py
 import numpy as np
 
 from mattercu.constants import HBAR_MEV_PS
-from mattercu.rixs.schemas import (
+from mattercu.contracts.schemas import (
     CollectiveResponseTensor,
     ScatteringAmplitudeTensor,
     UnsupportedOperatorChannelError,

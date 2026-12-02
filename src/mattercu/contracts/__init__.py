@@ -1,0 +1,68 @@
+"""Layer 0 — Unified data contracts, configuration validation, provenance, and geometry."""
+
+from __future__ import annotations
+
+import importlib
+from typing import Any
+
+_LAZY_MAP: dict[str, tuple[str, str]] = {
+    # Geometry
+    "HBAR_C_EV_ANG": ("mattercu.contracts.geometry", "HBAR_C_EV_ANG"),
+    "RIXSGeometry": ("mattercu.contracts.geometry", "RIXSGeometry"),
+    # Prediction configs
+    "AB_INITIO_ALLOWED_ORIGINS": ("mattercu.contracts.prediction_config", "AB_INITIO_ALLOWED_ORIGINS"),
+    "LITERATURE_ORIGINS": ("mattercu.contracts.prediction_config", "LITERATURE_ORIGINS"),
+    "SAMPLE_ORIGINS": ("mattercu.contracts.prediction_config", "SAMPLE_ORIGINS"),
+    "VALID_PARAMETER_ORIGINS": ("mattercu.contracts.prediction_config", "VALID_PARAMETER_ORIGINS"),
+    "VALID_PREDICTION_MODES": ("mattercu.contracts.prediction_config", "VALID_PREDICTION_MODES"),
+    "ChannelConfig": ("mattercu.contracts.prediction_config", "ChannelConfig"),
+    "GeometryConfig": ("mattercu.contracts.prediction_config", "GeometryConfig"),
+    "InstrumentConfig": ("mattercu.contracts.prediction_config", "InstrumentConfig"),
+    "LiteratureConstraintConfig": ("mattercu.contracts.prediction_config", "LiteratureConstraintConfig"),
+    "ParameterOrigin": ("mattercu.contracts.prediction_config", "ParameterOrigin"),
+    "ParameterSpec": ("mattercu.contracts.prediction_config", "ParameterSpec"),
+    "PredictionConfig": ("mattercu.contracts.prediction_config", "PredictionConfig"),
+    "PredictionMode": ("mattercu.contracts.prediction_config", "PredictionMode"),
+    "ProvenanceViolationError": ("mattercu.contracts.prediction_config", "ProvenanceViolationError"),
+    "SampleObservationConfig": ("mattercu.contracts.prediction_config", "SampleObservationConfig"),
+    "UncertaintyConfig": ("mattercu.contracts.prediction_config", "UncertaintyConfig"),
+    "validate_prediction_config": ("mattercu.contracts.prediction_config", "validate_prediction_config"),
+    # Platform records
+    "EvaluationClass": ("mattercu.contracts.records", "EvaluationClass"),
+    "ExperimentSpec": ("mattercu.contracts.records", "ExperimentSpec"),
+    "HamiltonianSpec": ("mattercu.contracts.records", "HamiltonianSpec"),
+    "MaterialState": ("mattercu.contracts.records", "MaterialState"),
+    "ModelFamilyKind": ("mattercu.contracts.records", "ModelFamilyKind"),
+    "ObservableResult": ("mattercu.contracts.records", "ObservableResult"),
+    "ProvenanceRecord": ("mattercu.contracts.records", "ProvenanceRecord"),
+    "TechniqueKind": ("mattercu.contracts.records", "TechniqueKind"),
+    # Tensor schemas
+    "SCHEMA_VERSION": ("mattercu.contracts.schemas", "SCHEMA_VERSION"),
+    "CollectiveResponseTensor": ("mattercu.contracts.schemas", "CollectiveResponseTensor"),
+    "LocalBasisSpec": ("mattercu.contracts.schemas", "LocalBasisSpec"),
+    "RIXSSpectrum": ("mattercu.contracts.schemas", "RIXSSpectrum"),
+    "ScatteringAmplitudeTensor": ("mattercu.contracts.schemas", "ScatteringAmplitudeTensor"),
+    "UnsupportedOperatorChannelError": ("mattercu.contracts.schemas", "UnsupportedOperatorChannelError"),
+    "validate_parameter_source": ("mattercu.contracts.schemas", "validate_parameter_source"),
+}
+
+_SUBMODULES = frozenset({"geometry", "prediction_config", "records", "schemas"})
+
+__all__ = list(_LAZY_MAP.keys())
+
+
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_MAP:
+        mod_path, attr = _LAZY_MAP[name]
+        val = getattr(importlib.import_module(mod_path), attr)
+        globals()[name] = val
+        return val
+    if name in _SUBMODULES:
+        mod = importlib.import_module(f"{__name__}.{name}")
+        globals()[name] = mod
+        return mod
+    raise AttributeError(f"module '{__name__}' has no attribute '{name}'")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__) | _SUBMODULES)

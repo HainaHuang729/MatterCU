@@ -119,6 +119,10 @@ Across six isolated native holdouts, the final emulator had **6.67 meV peak MAE*
 - **Issue #6 P0**: Corrected Chen et al. (2024) DOI (`10.1038/s41467-024-53863-5`), relabeled `NdNiO2` `U_dd_ev=5.0 eV` honestly as `explicit_assumption`, added `strict_physics=True` guards (forbidding `dry_run`, silent `0.75*HF` Slater/pressure proxies, and `0.35`/`0.15` peak rescaling), removed the `24`-sample UQ ceiling (`max_mc_samples=256`, MCSE early-stop), and upgraded full-spectrum missing/extra peak & $\chi^2$ evaluation.
 - **Issue #8**: Added `srcuo2()`/`slco()` presets, zero-dependency `.xlsx`/JSON adapter (`rxis` schema + anti-leakage Mode A block, zero private raw files stored in repo), sub-second CPU `CuL3QScanModel`, and `CuL3VirtualSpectrometerInverter` separating single-magnon DHO/LSWT dispersion from explicitly tagged phenomenological high-energy continuum residuals (`0.211 -> 0.005` window RMSE). [Validation §20](docs/validation_report.md#issue6-issue8) · [Figure 18](benchmarks/results/fig18_issue8_cu_l3_qscan.png)
 
+## Issue #7 · In-repo modular domain layering & PEP 562 lazy facades
+
+- **Acyclic 8-layer package layout** ([architecture audit](docs/platform_architecture_audit.md)): canonical packages `mattercu.contracts`, `mattercu.structure`, `mattercu.electronic`, `mattercu.quantum`, `mattercu.inference`, `mattercu.emulator`, `mattercu.backends`, `mattercu.rixs`, `mattercu.discovery`, plus PEP 562 lazy root/submodule facades (zero eager loading of heavy solvers/plotting on `import mattercu`, zero `electronic <-> rixs` cycle) and CI AST boundary checks ([`tests/test_issue7_architecture_boundaries.py`](tests/test_issue7_architecture_boundaries.py)). Legacy `mattercu.rixs.<moved>` and `nickelsim.*` paths remain identical via thin re-export shims.
+
 **Explicitly Remaining / Unverified**: Live CHPC `La3Ni2O7` / `SrCuO2` Mode A DFT+$U$+`hp.x`+Wannier runs (`#2`/`#8`), full-orbital `Ni2O11` Quanty reproduction (`#6`), and native internal DMFT / ARPES solvers (`Planned` via external interfaces).
 
 ## License

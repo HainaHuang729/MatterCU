@@ -10,20 +10,20 @@ from scipy.integrate import trapezoid
 
 from mattercu.constants import KB_MEV_PER_K
 from mattercu.hamiltonian.spin import SpinHamiltonian
-from mattercu.platform.contracts import (
+from mattercu.contracts.records import (
     ExperimentSpec,
     HamiltonianSpec,
     MaterialState,
     ObservableResult,
     ProvenanceRecord,
 )
-from mattercu.rixs.atomic import (
+from mattercu.quantum.atomic import (
     _spin_orbit_matrix,
     angular_momentum_d,
     angular_momentum_p,
     spin_matrices_half,
 )
-from mattercu.rixs.cluster_multiplet import (
+from mattercu.quantum.cluster_multiplet import (
     NiOClusterRIXSModel,
     _apply_dd_coulomb,
     _apply_one_body,
@@ -31,7 +31,7 @@ from mattercu.rixs.cluster_multiplet import (
     slater_2p3d_4index_tensors,
     slater_3d_4index_tensor,
 )
-from mattercu.rixs.joint_inversion import (
+from mattercu.inference.joint_inversion import (
     AuxiliaryProbeMeasurement,
     JointInversionPrior,
     VirtualDetectorConfig,
@@ -39,7 +39,7 @@ from mattercu.rixs.joint_inversion import (
     evaluate_multi_window_rixs,
     run_joint_inversion,
 )
-from mattercu.rixs.spectrometer import RIXSGeometry
+from mattercu.contracts.geometry import RIXSGeometry
 from mattercu.spectroscopy.kpath import KPath
 from mattercu.spectroscopy.lswt import LSWTSolver
 from mattercu.spectroscopy.scattering import (

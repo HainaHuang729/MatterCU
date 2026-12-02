@@ -67,12 +67,20 @@ from mattercu.electronic.workflow import (
     AbInitioWorkflowResult,
     SlurmConfig,
 )
-from mattercu.rixs.edrixs_interface import run_edrixs_spectrum
 
 
 def import_tb2j_exchange(*args: Any, **kwargs: Any) -> TB2JData:
     """Alias for `parse_tb2j_exchange`."""
     return parse_tb2j_exchange(*args, **kwargs)
+
+
+def __getattr__(name: str) -> Any:
+    if name == "run_edrixs_spectrum":
+        from mattercu.rixs.edrixs_interface import run_edrixs_spectrum
+
+        globals()[name] = run_edrixs_spectrum
+        return run_edrixs_spectrum
+    raise AttributeError(f"module '{__name__}' has no attribute '{name}'")
 
 
 __all__ = [
