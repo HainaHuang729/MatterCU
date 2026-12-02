@@ -31,8 +31,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "info":
         print(f"NickelSim v{ns.__version__}")
-        print("Phase 1 Active Modules: structure, hamiltonian, spin (LLG), montecarlo (CPU), spectroscopy (LSWT/FFT/INS)")
-        print("Phase 2-4 Scheduled: jax/cuda GPU, electronic (QE/Wannier90/TB2J/EDRIXS), phase, screening, uncertainty")
+        print(
+            "Active Modules: structure, electronic (QE/Wannier90/TB2J/Phonopy/EOS), hamiltonian (Spin/Hubbard ED), "
+            "spin (LLG/JAX), montecarlo (Numba/PT), spectroscopy (LSWT/FFT/INS/Altermagnet), rixs (EDRIXS), "
+            "phase, screening, uncertainty"
+        )
         print(f"Constants: k_B={ns.KB_MEV_PER_K} meV/K, hbar={ns.HBAR_MEV_PS} meV*ps, mu_B={ns.MU_B_MEV_PER_T} meV/T")
         return 0
 

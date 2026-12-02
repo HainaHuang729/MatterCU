@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nickelsim"
-version = "0.1.0"
+version = "0.5.0"
 description = "Open-source computational platform for strongly correlated quantum materials, spin dynamics, Monte Carlo thermodynamics, and INS/RIXS spectroscopy."
 readme = "README.md"
 license = {text = "BSD-3-Clause"}

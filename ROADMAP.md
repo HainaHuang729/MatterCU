@@ -27,7 +27,7 @@
   - External EDRIXS full Kramers–Heisenberg RIXS interface (`EDRIXSConfig`, `build_edrixs_hopping_matrix`, `export_edrixs_inputs`, `parse_edrixs_output`, `run_edrixs_spectrum`).
   - Pressure/strain-coupled structure-to-exchange workflows (`BirchMurnaghanEOS`, `apply_epitaxial_biaxial_strain`, `bond_geometry_with_bridging_oxygen`, `AbInitioCouplingTable`, `HarrisonSuperexchangeModel`, `PressureStrainWorkflow`) and altermagnetic chiral magnon splitting (`altermagnetic_magnon_chirality`).
 
-- **Phase 4 — Materials Discovery & UQ**
-  - High-throughput screening workflows (`nickelsim.screening`).
-  - Gaussian Process surrogates, Bayesian optimization, MCMC / SBI parameter inference, and sensitivity analysis (`nickelsim.uncertainty`).
-  - Optional quantum many-body / Hubbard interfaces.
+- **Phase 4 — Materials Discovery, UQ, & Quantum Many-Body ED (`v0.5.0` — Completed)**
+  - High-throughput screening workflows (`nickelsim.screening`: `CandidateGenerator` for rare-earth substitutions, oxygen vacancies, pressure/strain grids, multilayer presets; `MaterialsScreener` with structural/phonon/LSWT filters, Pareto non-dominated ranking, propagated uncertainties, explicit model limitations, and experimental recommendations).
+  - Pure NumPy/SciPy AI & UQ (`nickelsim.uncertainty`: ARD Matérn-5/2 & RBF `GaussianProcessSurrogate`, `BayesianOptimizer`, `AffineInvariantMCMC` with split-$\hat{R}$, `SimulationBasedInference` via rejection ABC + local-linear regression, `sobol_sensitivity_analysis`, and `propagate_parameter_uncertainty`).
+  - Fermionic small-cluster Exact Diagonalization (`nickelsim.hamiltonian.hubbard`: `HubbardModel` single/extended/bilayer ED up to $n_{\text{sites}} \le 8$ with exploratory pair-binding diagnostics + `MultiOrbitalHubbardModel` rotationally invariant Kanamori multiplet and bilayer $e_g$ dimer ED), alongside explicit external solver guards for thermodynamic DMFT/DMRG limits.

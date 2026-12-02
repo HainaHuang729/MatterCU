@@ -38,6 +38,7 @@ from nickelsim.electronic import (
 )
 from nickelsim.hamiltonian import (
     ExchangeBond,
+    HubbardEDResult,
     HubbardModel,
     MultiOrbitalHubbardModel,
     SpinHamiltonian,
@@ -99,11 +100,35 @@ from nickelsim.spectroscopy import (
     rixs_sqw_approximation,
     square_2d_path,
 )
+from nickelsim.screening import (
+    CandidateEvaluation,
+    CandidateGenerator,
+    CandidateMaterial,
+    MaterialsScreener,
+    ScreeningCriteria,
+    ScreeningResult,
+    pareto_non_dominated_ranks,
+)
 from nickelsim.spin import LLGSimulator, SpinDynamicsResult
 from nickelsim.structure import Crystal, Material, Site
+from nickelsim.uncertainty import (
+    AffineInvariantMCMC,
+    BayesianOptimizationResult,
+    BayesianOptimizer,
+    GaussianProcessSurrogate,
+    MCMCResult,
+    PropagationResult,
+    SBIResult,
+    SimulationBasedInference,
+    SobolResult,
+    SurrogateUQ,
+    infer_hamiltonian_parameters,
+    propagate_parameter_uncertainty,
+    sobol_sensitivity_analysis,
+)
 from nickelsim.workflows import Simulation, SimulationResult, run_from_yaml
 
-__version__ = "0.1.0"
+__version__ = "0.5.0"
 
 __all__ = [
     "__version__",
@@ -117,6 +142,7 @@ __all__ = [
     "Site",
     "ExchangeBond",
     "SpinHamiltonian",
+    "HubbardEDResult",
     "HubbardModel",
     "MultiOrbitalHubbardModel",
     "ferromagnetic_state",
@@ -204,4 +230,24 @@ __all__ = [
     "AbInitioCouplingTable",
     "HarrisonSuperexchangeModel",
     "PressureStrainWorkflow",
+    "CandidateMaterial",
+    "CandidateGenerator",
+    "ScreeningCriteria",
+    "CandidateEvaluation",
+    "ScreeningResult",
+    "MaterialsScreener",
+    "pareto_non_dominated_ranks",
+    "SurrogateUQ",
+    "GaussianProcessSurrogate",
+    "BayesianOptimizationResult",
+    "BayesianOptimizer",
+    "MCMCResult",
+    "AffineInvariantMCMC",
+    "infer_hamiltonian_parameters",
+    "SBIResult",
+    "SimulationBasedInference",
+    "SobolResult",
+    "sobol_sensitivity_analysis",
+    "PropagationResult",
+    "propagate_parameter_uncertainty",
 ]

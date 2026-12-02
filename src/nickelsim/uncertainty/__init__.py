@@ -1,12 +1,43 @@
-"""Module I: Uncertainty Quantification & Surrogate Modeling (Phase 4)."""
+"""Module I: AI Surrogates, Bayesian Inference, and Uncertainty Quantification."""
 
 from __future__ import annotations
 
-from typing import Any
+from nickelsim.uncertainty.gp import (
+    BayesianOptimizationResult,
+    BayesianOptimizer,
+    GaussianProcessSurrogate,
+)
+from nickelsim.uncertainty.inference import (
+    AffineInvariantMCMC,
+    MCMCResult,
+    SBIResult,
+    SimulationBasedInference,
+    compute_split_rhat,
+    infer_hamiltonian_parameters,
+)
+from nickelsim.uncertainty.sensitivity import (
+    PropagationResult,
+    SobolResult,
+    propagate_parameter_uncertainty,
+    sobol_sensitivity_analysis,
+)
 
+# Backwards-compatible facade alias for Phase 1 docstring imports
+SurrogateUQ = GaussianProcessSurrogate
 
-class SurrogateUQ:
-    """Gaussian Process, Bayesian optimization, and MCMC parameter inference (scheduled for Phase 4)."""
-
-    def fit(self, *args: Any, **kwargs: Any) -> Any:
-        raise NotImplementedError("Uncertainty quantification & surrogate models are scheduled for Phase 4.")
+__all__ = [
+    "SurrogateUQ",
+    "GaussianProcessSurrogate",
+    "BayesianOptimizationResult",
+    "BayesianOptimizer",
+    "MCMCResult",
+    "AffineInvariantMCMC",
+    "compute_split_rhat",
+    "infer_hamiltonian_parameters",
+    "SBIResult",
+    "SimulationBasedInference",
+    "SobolResult",
+    "sobol_sensitivity_analysis",
+    "PropagationResult",
+    "propagate_parameter_uncertainty",
+]

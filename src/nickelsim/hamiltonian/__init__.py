@@ -1,6 +1,6 @@
 """Module C: Hamiltonian Engine."""
 
-from nickelsim.hamiltonian.electronic_stub import HubbardModel, MultiOrbitalHubbardModel
+from nickelsim.hamiltonian.hubbard import HubbardEDResult, HubbardModel, MultiOrbitalHubbardModel
 from nickelsim.hamiltonian.groundstate import (
     ferromagnetic_state,
     neel_state,
@@ -22,6 +22,7 @@ __all__ = [
     "random_spins",
     "normalize_to_spin_lengths",
     "relax_ground_state",
+    "HubbardEDResult",
     "HubbardModel",
     "MultiOrbitalHubbardModel",
 ]

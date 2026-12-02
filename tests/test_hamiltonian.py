@@ -67,9 +67,13 @@ def test_cubic_3d_isotropic_bonds_and_energy() -> None:
 def test_hubbard_stubs_raise_not_implemented() -> None:
     import pytest
 
-    h = ns.HubbardModel(t=0.4, U=3.2)
+    h = ns.HubbardModel(t=0.4, U=3.2, n_sites=2)
+    ed_res = h.solve()
+    assert ed_res.ground_state_energy < 0.0
     with pytest.raises(NotImplementedError):
-        h.solve()
-    mh = ns.MultiOrbitalHubbardModel(U=4.0, JH=0.6)
+        h.solve(backend="dmft")
+    mh = ns.MultiOrbitalHubbardModel(U=4.0, JH=0.6, n_sites=1)
+    mh_res = mh.solve()
+    assert mh_res.hilbert_dim == 4
     with pytest.raises(NotImplementedError):
-        mh.solve()
+        ns.MultiOrbitalHubbardModel(U=4.0, JH=0.6, n_sites=4).solve()

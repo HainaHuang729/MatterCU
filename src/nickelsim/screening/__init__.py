@@ -1,12 +1,22 @@
-"""Module H: High-Throughput Materials Screening (Phase 4)."""
+"""Module H: High-Throughput Materials Screening & Candidate Generation."""
 
 from __future__ import annotations
 
-from typing import Any
+from nickelsim.screening.candidates import CandidateGenerator, CandidateMaterial
+from nickelsim.screening.pipeline import (
+    CandidateEvaluation,
+    MaterialsScreener,
+    ScreeningCriteria,
+    ScreeningResult,
+    pareto_non_dominated_ranks,
+)
 
-
-class MaterialsScreener:
-    """High-throughput candidate structure and magnetic property screener (scheduled for Phase 4)."""
-
-    def screen(self, *args: Any, **kwargs: Any) -> Any:
-        raise NotImplementedError("High-throughput MaterialsScreener is scheduled for Phase 4.")
+__all__ = [
+    "CandidateMaterial",
+    "CandidateGenerator",
+    "ScreeningCriteria",
+    "CandidateEvaluation",
+    "ScreeningResult",
+    "MaterialsScreener",
+    "pareto_non_dominated_ranks",
+]
