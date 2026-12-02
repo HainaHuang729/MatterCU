@@ -211,3 +211,63 @@ For the cap-2 control, exact Schur agrees with the dense resonant cut to **1.310
 The experimental 1.6 eV feature serves as a reference for a frozen sensitivity study. The observed distances depend on which resolved peak is selected. They do not establish a common orbital assignment across variants. The bath couplings are illustrative, and the 0.1–0.3 eV discrepancy scale in Issue #3 is a research target. The 1.59 eV field variant alone cannot establish predictive accuracy. [Figure 12](../benchmarks/results/fig12_issue3_schur_embedding.png) · [Benchmark script](../benchmarks/run_issue3_schur_embedding_benchmark.py)
 
 To regenerate the JSON and figure, run `python benchmarks/run_issue3_schur_embedding_benchmark.py` from an editable installation. The script records source hashes, package versions, thread settings, raw spectra and convergence diagnostics. The 29 Issue #3 tests also check deflation, complex polarizations, the pure-$Q$ transition, thermal weights and Fock-space restriction.
+
+<a id="issue3-m3"></a>
+
+## 15. Differentiable RIXS and batched execution (Issue #3 M3)
+
+### 15.1 Derivatives and energy conventions
+
+The forward model differentiates 23 energy and angular parameters. It obtains Hamiltonian coefficients from the fixed atomic basis and differentiates the complex intermediate resolvent implicitly. The initial and final spectral projectors enter through divided differences with analytic coincident-energy limits at $10^{-11}$ eV. Thermal normalization and both polarization vectors contribute to the Jacobian. The differentiable trace retains every representable Boltzmann weight.
+
+With the edge anchor enabled, the code subtracts the lowest intermediate energy and adds the configured edge energy. Disabling the anchor uses the raw intermediate Hamiltonian plus the configured edge. At an exactly degenerate edge, the normalized trace over the lowest manifold defines the reported edge derivative. A perturbation that splits that manifold can have distinct one-sided derivatives of the physical minimum. The diagnostics give the manifold dimension and flag an excitation gap below $10^{-6}$ eV.
+
+The archived central differences use 20 K, zero Zeeman splitting, 853.05 eV incident energy, three loss points, π incidence and an average over the two emitted polarizations. The table gives the largest absolute Jacobian error across all tested parameters and spectral bins. The displacement is in eV for energies and degrees for angles. The embedded calculation uses a cap of one planar hole. Independent tests compare both observables against dense ED across both edge conventions and check an exactly degenerate spherical multiplet, including full-manifold exclusion. [Benchmark inputs and per-parameter errors](../benchmarks/results/issue3_m3_ad_gpu_benchmark.json)
+
+| Model | RIXS, $h=10^{-4}$ | RIXS, $h=10^{-5}$ | RIXS, $h=10^{-6}$ | XAS, $h=10^{-5}$ |
+| --- | ---: | ---: | ---: | ---: |
+| Atomic Ni, 17 parameters | 0.000301 | 3.01e-06 | 3.33e-08 | 1.48e-09 |
+| Embedded bilayer, 6 parameters | 2.81e-05 | 2.81e-07 | 1.58e-08 | 1.39e-10 |
+
+Absolute errors decrease quadratically across the first two RIXS steps. At the smallest step, diagonalization roundoff contributes to the error. In the anchored atomic problem, monopole shifts can cancel from an observable. The archive includes the analytical and numerical derivative magnitudes so near-zero columns can be interpreted in absolute units.
+
+### 15.2 Identifiability, calibration and probe selection
+
+For the atomic model the whitened RIXS Jacobian over $10Dq$, $\zeta_{3d}$, $\Gamma$ and the edge energy has singular values **5,361.7, 2,840.6, 1,801.8, 929.3**. The likelihood Fisher condition number is **33.29**, with all four parameter coordinates expressed in eV. A bounded synthetic linewidth fit in literature-constrained mode recovers **0.260000 eV** from 0.35 eV. Mode A rejects that fit before evaluating the forward model. For the correlated two-dimensional Gaussian HMC check, Philox seed 79 gives 99.09% acceptance, maximum split R-hat **1.004** and minimum autocorrelation ESS **577.5** across three chains of 220 retained draws. The inverse mass is the known covariance in this reference problem. [Test fixtures](../tests/test_issue3_m3_ad_gpu.py)
+
+The design example starts with Gaussian parameter priors and one independent XAS point at 852.85 eV. Candidate measurement uncertainties and the Raman and XPS sensitivities are illustrative. Expected information gains are **2.547 nats** for the two-point XAS scan, **1.415** for the Raman crystal-field proxy and **0.027** for the XPS edge proxy. The Raman proxy gives the largest reduction in summed RIXS predictive variance (9.49 squared intensity units). Target RIXS enters this calculation only through its prediction Jacobian. [Figure 13](../benchmarks/results/fig13_issue3_m3_ad_gpu.png)
+
+### 15.3 CPU parity, throughput and restart
+
+Strict and balanced modes use dense FP64 operators. Fast uses complex64 for the intermediate contraction and float64 for thermal and loss accumulation. The fast gate checks deterministic batch members against strict spectra and falls back to strict for the batch when a tolerance is exceeded. Ensemble checkpoints save each completed spectrum, XAS, model parameters and post-draw Philox state in HDF5. An interrupted four-point sweep reproduced the uninterrupted CPU result bit for bit.
+
+On arm64 macOS with NumPy and one BLAS thread, strict agreed with the independent dense model to **1.11e-16** in RIXS and **8.33e-17** in XAS. The fast gate passed with **0 meV** peak MAE on the 25 meV loss grid, **1.07e-07** worst relative integrated-area error and **1.97e-07** worst normalized maximum error. A zero-error-tolerance regression exercises the FP64 fallback.
+
+| Distinct Hamiltonians | Wall time (s) | Complete maps/s | Traced host peak (MiB) | Analytical plan (MiB) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.0200 | 50.1 | 0.89 | 2.23 |
+| 2 | 0.0403 | 49.7 | 1.18 | 4.46 |
+| 4 | 0.0787 | 50.9 | 1.36 | 8.92 |
+| 8 | 0.1521 | 52.6 | 1.71 | 17.84 |
+| 16 | 0.2972 | 53.8 | 2.42 | 35.67 |
+| 32 | 0.6038 | 53.0 | 3.83 | 71.35 |
+
+Each map contains three incident energies and 101 loss bins. The timed calls include Hamiltonian assembly, host diagonalization, polarization contraction, spectra and allocation tracing. The analytical plan reserves space for fully populated initial states. The measured host peak uses Python allocation tracing and excludes untracked native workspace. The NumPy run has zero JIT compile time. JAX execution retains FP64 host diagonalization, transfers polarized eigenbasis operators to the selected device, and compiles the batched spectral kernel. GPU allocation metrics, when available, use the JAX allocator's device-wide high-water mark.
+
+The local suite passed 112 tests with single-threaded BLAS (`3` JAX checks and `2` external EDRIXS checks skipped because those dependencies were absent locally). Subsequently, **live GPU verification** on CUHK CHPC node `chpc-gpu038` (**`NVIDIA L40S, 46068 MiB`**, driver `580.178.04`, `jax 0.10.2`, `CudaDevice(id=0)`, `jax_enable_x64=True`, Slurm job `2423902`) passed all **`25/25`** tests in [`tests/test_issue3_m3_ad_gpu.py`](../tests/test_issue3_m3_ad_gpu.py) with **`0 skipped`** (including live batched CUDA FP64 parity, `dlpack`, mixed-precision gate, and independent `jax.jacfwd` verification) and produced the archived [Figure 13](../benchmarks/results/fig13_issue3_m3_ad_gpu.png) & [JSON benchmark](../benchmarks/results/issue3_m3_ad_gpu_benchmark.json):
+
+- **Live NVIDIA L40S Parity & Mixed-Precision Gate**: Strict CUDA FP64 matches the dense ED reference to **`2.22e-16`** in RIXS and **`2.78e-17`** in XAS; mixed precision (`fast`, `complex64` intermediate contraction + `float64` accumulation) passed with **`0 meV`** peak MAE, **`1.26e-07`** relative area error, and **`1.74e-07`** normalized maximum spectral error (`fallback_triggered=False`).
+- **Live NVIDIA L40S Strict Batch Scaling (`jax.vmap`)**:
+
+| Distinct Hamiltonians | End-to-end wall (s) | End-to-end maps/s | XLA compile (s) | Steady kernel (ms) | Traced host peak (MiB) | GPU high-water mark (MiB) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.2946 | 3.39 | 0.2377 | 5.36 | 0.86 | 36.18 |
+| 2 | 0.4076 | 4.91 | 0.3159 | 5.43 | 1.18 | 36.36 |
+| 4 | 0.5198 | 7.70 | 0.3861 | 5.29 | 1.46 | 36.72 |
+| 8 | 0.5026 | 15.92 | 0.2808 | 5.45 | 2.16 | 37.44 |
+| 16 | 0.7820 | 20.46 | 0.3899 | 7.86 | 3.55 | 38.87 |
+| 32 | 1.0728 | 29.83 | 0.2993 | 5.22 | 6.36 | 41.74 |
+
+Note that on this 60-state intermediate cluster, end-to-end wall time is dominated by host FP64 diagonalization and first-call XLA compilation (`~0.24–0.39 s`), whereas steady-state GPU kernel execution stays near **`5.22–7.86 ms`** across `B = 1..32`; hence CPU NumPy (`50–54 maps/s`) remains faster end-to-end at small matrix sizes while the GPU backend amortizes dispatch and compilation overhead as batch size or cluster size grows.
+
+Regenerate locally with `python benchmarks/run_issue3_m3_ad_gpu_benchmark.py --device cpu` or on GPU with `--device gpu`. The CHPC template requests one L40S on `chpc-gpu038`, runs the M3 tests and writes job-specific results. Its `--cpu-fallback` option permits execution on the CPU if JAX cannot see a GPU. [Benchmark script](../benchmarks/run_issue3_m3_ad_gpu_benchmark.py) · [CHPC Slurm template](../benchmarks/slurm_issue3_m3_gpu.sbatch)

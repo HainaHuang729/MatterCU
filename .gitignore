@@ -25,6 +25,8 @@ examples/output/
 !benchmarks/results/fig11_abinitio_ndnio2_e2e.png
 !benchmarks/results/issue3_m0_m2_schur_benchmark.json
 !benchmarks/results/fig12_issue3_schur_embedding.png
+!benchmarks/results/issue3_m3_ad_gpu_benchmark.json
+!benchmarks/results/fig13_issue3_m3_ad_gpu.png
 
 # OS / Editor
 .DS_Store

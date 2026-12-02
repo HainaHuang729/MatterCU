@@ -85,6 +85,12 @@ A shared Kramers–Heisenberg + collective response + UQ prediction engine suppo
 
 In the frozen La₃Ni₂O₇ sensitivity study, the resonant π peak nearest 1.60 eV moved from **1.76 eV** in the minimal bilayer to **1.67 eV** with a spin-degenerate planar O bath. Increasing the Hund integrals moved it to **1.85 eV**. These finite-cluster calculations use illustrative bath parameters and the published excitation energy as an evaluation reference. [Benchmark figure](benchmarks/results/fig12_issue3_schur_embedding.png) · [Numerical results and spectra](benchmarks/results/issue3_m0_m2_schur_benchmark.json)
 
+## Issue #3 M3 · Differentiable RIXS and batched spectra
+
+`DifferentiableRIXSModel` returns thermal XAS and RIXS Jacobians for 23 physical and geometric parameters. These support Fisher identifiability, bounded MAP fitting, preconditioned HMC and selection of independent characterization probes. `BatchRIXSExecutor` offers strict, balanced, fast and checkpointed ensemble execution across prediction Modes A/B/C. Blind Mode A rejects target-RIXS fitting.
+
+On the local arm64 CPU run (`strict` FP64 vs dense ED = `1.11e-16`), mixed precision passed with `1.97e-07` max normalized error. On **CUHK CHPC live NVIDIA L40S** (`chpc-gpu038`, `jax 0.10.2`, Slurm job `2423902`), all **`25/25`** M3 tests passed (`0 skipped`, including `jax.jacfwd` and CUDA `vmap`), strict GPU FP64 matched dense ED to **`2.22e-16`**, mixed precision passed with **`1.74e-07`** normalized max error (`0 meV` peak MAE), and steady-state batched GPU kernel execution stayed at **`5.22 ms`** (`41.74 MiB` GPU HWM, `29.83 maps/s` end-to-end) for `B = 32` Hamiltonians. Reproduce locally (`--device cpu`) or on GPU (`--device gpu`). [Validation and hardware](docs/validation_report.md#issue3-m3) · [Figure 13](benchmarks/results/fig13_issue3_m3_ad_gpu.png) · [CHPC GPU job](benchmarks/slurm_issue3_m3_gpu.sbatch)
+
 ## License
 
 BSD-3-Clause (see [LICENSE](LICENSE)). External GPL tools (Quantum ESPRESSO, Wannier90, EDRIXS) are interfaced strictly via subprocess and file I/O in Phase 3 without vendoring or linking.
