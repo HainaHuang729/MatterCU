@@ -260,6 +260,70 @@ class CollectiveResponse:
         data = _load_external_source(source)
         return cls._from_external_dict(data, "spinw")
 
+    @staticmethod
+    def from_phonopy_bands(
+        phonon_bands: Any,
+        material: Material,
+        elph_coupling_mev: float | np.ndarray | None = None,
+        temperature_k: float = 300.0,
+    ) -> CollectiveResponseTensor:
+        """Build a collective phonon RIXS response tensor from Phonopy frequencies.
+
+        Requires explicit electron-phonon coupling `elph_coupling_mev` (Ament et al. 2011
+        Franck-Condon/lattice coupling scale); refuses to fabricate zero-knowledge coupling.
+        """
+        from nickelsim.constants import KB_MEV_PER_K
+        from nickelsim.electronic.downfolding import MissingMicroscopicParameterError
+        from nickelsim.electronic.phonopy_io import THZ_TO_MEV
+
+        if elph_coupling_mev is None:
+            raise MissingMicroscopicParameterError(
+                "Collective phonon RIXS requires explicit `elph_coupling_mev` (cannot fabricate e-ph coupling)."
+            )
+        freqs_thz = np.asarray(phonon_bands.frequencies_thz, dtype=np.float64)
+        q_rlu = np.asarray(phonon_bands.q_points_rlu, dtype=np.float64)
+        energies_mev = np.maximum(freqs_thz * THZ_TO_MEV, 0.0)
+        nq, n_modes = energies_mev.shape
+        n_sub = max(material.n_magnetic, 1)
+
+        g_arr = np.asarray(elph_coupling_mev, dtype=np.float64)
+        if g_arr.ndim == 0:
+            g_sq = np.full((nq, n_modes), float(g_arr) ** 2, dtype=np.float64)
+        else:
+            g_sq = g_arr ** 2
+
+        t_k = max(float(temperature_k), 1e-6)
+        x = np.clip(energies_mev / (KB_MEV_PER_K * t_k), 1e-4, 200.0)
+        n_bose = 1.0 / np.expm1(x)
+        # Dimensionless Franck-Condon phonon cross-section weight g^2 * (n_B + 1) / w^2 capped at low w
+        w_eff = np.maximum(energies_mev, 2.0)
+        weight = g_sq * (1.0 + n_bose) / (w_eff ** 2)
+
+        s_sub = np.zeros((nq, n_modes, n_sub, n_sub, 3, 3), dtype=np.complex128)
+        eye3 = np.eye(3, dtype=np.complex128) / 3.0
+        for iq in range(nq):
+            for nu in range(n_modes):
+                if energies_mev[iq, nu] < 0.2:
+                    continue
+                for m in range(n_sub):
+                    s_sub[iq, nu, m, m] = weight[iq, nu] * eye3
+
+        return CollectiveResponseTensor(
+            q_rlu=q_rlu,
+            energies_mev=energies_mev,
+            s_sublattice=s_sub,
+            representation="mode_resolved",
+            supported_channels=("phonon",),
+            sublattice_frac_coords=material.magnetic_frac_coords() if material.n_magnetic > 0 else np.zeros((1, 3)),
+            reciprocal_lattice=material.reciprocal_lattice,
+            metadata={
+                "data_category": "dft_computed",
+                "parameter_source": "ab_initio",
+                "reference": "Phonopy harmonic dispersion + Ament e-ph coupling model",
+                "approximations": ["isotropic_scalar_elph_vertex"],
+            },
+        )
+
 
 def _load_external_source(source: str | Path | dict[str, Any]) -> dict[str, Any]:
     if isinstance(source, dict):
@@ -312,9 +376,10 @@ def contract_rixs_response(
             raise UnsupportedOperatorChannelError(
                 f"Channel '{ch}' is not supported by CollectiveResponseTensor (supported={response.supported_channels})."
             )
-        if ch not in amplitudes.operator_channels:
+        amp_key = "scalar" if ch == "phonon" else ch
+        if amp_key not in amplitudes.operator_channels:
             raise UnsupportedOperatorChannelError(
-                f"Channel '{ch}' is not present in ScatteringAmplitudeTensor (present={amplitudes.operator_channels})."
+                f"Channel '{ch}' requires operator '{amp_key}', missing from ScatteringAmplitudeTensor (present={amplitudes.operator_channels})."
             )
 
     s_sub = response.s_sublattice if q_indices is None else response.s_sublattice[list(q_indices)]
@@ -334,6 +399,10 @@ def contract_rixs_response(
         # Re sum_{m,n,a,b} conj(c_{m,a}) * S_{q,k,m,n,a,b} * c_{n,b}
         val = np.einsum("ma,qkmnab,nb->qk", c_d.conj(), s_sub, c_d)
         intensities += np.real(val)
+    if "phonon" in req:
+        c_s = amplitudes.c_scalar
+        s_tr = np.einsum("qkmnab,ab->qkmn", s_sub, np.eye(3, dtype=np.complex128))
+        intensities += np.real(np.einsum("m,qkmn,n->qk", c_s.conj(), s_tr, c_s))
 
     # Check physical non-negativity (PSD correlator contraction must be >= 0)
     max_val = max(float(np.max(intensities)), 1.0)

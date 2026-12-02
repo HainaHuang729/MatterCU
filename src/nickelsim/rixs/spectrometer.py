@@ -291,3 +291,74 @@ class VirtualSpectrometer:
             geometry_info=geom_info,
             metadata=meta,
         )
+
+
+def self_absorption_factor(
+    mu_in: np.ndarray | float,
+    mu_out: np.ndarray | float,
+    geometry: RIXSGeometry,
+) -> np.ndarray | float:
+    """Compute thick-sample soft X-ray self-absorption factor:
+        SA = 1 / [1 + (mu_out / mu_in) * (sin(theta_in) / sin(theta_out))]
+    using positive sin(theta_in) and sin(two_theta - theta_in).
+    """
+    sin_in = max(float(np.sin(np.deg2rad(geometry.theta_deg))), 1e-4)
+    sin_out = max(float(np.sin(np.deg2rad(geometry.two_theta_deg - geometry.theta_deg))), 1e-4)
+    ratio = np.asarray(mu_out, dtype=np.float64) / np.maximum(np.asarray(mu_in, dtype=np.float64), 1e-12)
+    factor = 1.0 / (1.0 + ratio * (sin_in / sin_out))
+    return float(factor) if np.ndim(mu_in) == 0 and np.ndim(mu_out) == 0 else factor
+
+
+def apply_instrument_response_2d(
+    eloss_ev: np.ndarray | Sequence[float],
+    intensity_2d: np.ndarray,
+    resolution_fwhm_mev: float = 40.0,
+    kernel: str = "gaussian",
+    detector_efficiency: np.ndarray | float | None = None,
+    self_absorption_weights: np.ndarray | None = None,
+    normalization: str = "none",
+) -> tuple[np.ndarray, dict[str, Any]]:
+    """Apply area-preserving instrumental broadening, self-absorption, and detector weighting.
+
+    Separates intrinsic/core-hole broadening (contained in `intensity_2d`) from instrumental
+    spectrometer resolution (`resolution_fwhm_mev`), returning `(convolved_2d, metadata)`.
+    """
+    el_arr = np.asarray(eloss_ev, dtype=np.float64)
+    spec = np.maximum(np.asarray(intensity_2d, dtype=np.float64), 0.0)
+    if spec.ndim != 2 or spec.shape[1] != el_arr.shape[0]:
+        raise ValueError(f"intensity_2d shape {spec.shape} incompatible with eloss_ev length {len(el_arr)}")
+
+    if self_absorption_weights is not None:
+        sa = np.asarray(self_absorption_weights, dtype=np.float64)
+        spec = spec * sa
+    if detector_efficiency is not None:
+        spec = spec * np.asarray(detector_efficiency, dtype=np.float64)
+
+    out = np.zeros_like(spec)
+    w_mev = el_arr * 1000.0
+    for i in range(spec.shape[0]):
+        conv_i = convolve_resolution(w_mev, spec[i], resolution_fwhm_mev, kernel)
+        if len(conv_i) != len(w_mev):
+            w_up = np.linspace(w_mev[0], w_mev[-1], len(conv_i))
+            conv_i = np.interp(w_mev, w_up, conv_i)
+        out[i] = np.maximum(conv_i, 0.0)
+
+    if normalization == "max":
+        mx = float(np.max(out))
+        if mx > 0:
+            out = out / mx
+    elif normalization == "area":
+        area = float(np.sum(trapezoid(out, el_arr, axis=1)))
+        if area > 0:
+            out = out / area
+    elif normalization not in ("none", "absolute"):
+        raise ValueError(f"Unsupported normalization '{normalization}'")
+
+    meta = {
+        "instrument_resolution_fwhm_mev": float(resolution_fwhm_mev),
+        "instrument_kernel": str(kernel),
+        "self_absorption_applied": bool(self_absorption_weights is not None),
+        "detector_efficiency_applied": bool(detector_efficiency is not None),
+        "normalization": str(normalization),
+    }
+    return out, meta

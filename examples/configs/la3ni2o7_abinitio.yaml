@@ -1,0 +1,40 @@
+material: La3Ni2O7
+mode: ab_initio
+edge: Ni_L3
+pressure_gpa: 0.0
+temperature_k: 20.0
+dry_run: false
+align_edge_to_target_xas: false
+reference: "Mode A blind prediction template for bilayer La3Ni2O7 Ni L3-edge RIXS"
+geometry:
+  ominc_ev: {start: 851.5, stop: 855.5, num: 9}
+  eloss_ev: {start: -0.05, stop: 2.75, num: 141}
+  pol_in: pi
+  pol_out: unpolarized
+  two_theta_deg: 150.0
+  theta_deg: 20.0
+  phi_deg: 0.0
+  q_rlu_list:
+    - [0.05, 0.0, 0.0]
+    - [0.25, 0.0, 0.0]
+    - [0.5, 0.0, 0.0]
+instrument:
+  intrinsic_broadening_mev: 20.0
+  core_hole_gamma_ev: 0.30
+  resolution_fwhm_mev: 45.0
+  resolution_kernel: gaussian
+  apply_self_absorption: true
+  normalization: max
+  absolute_cross_section_calibrated: false
+channels:
+  include_local_multiplet: true
+  local_model_type: nio6_3d8_ct
+  use_external_edrixs: false
+  include_collective_magnon: true
+  include_collective_phonon: false
+uncertainty:
+  propagate_parameter_uq: true
+  n_mc_samples: 12
+  model_discrepancy_ev: 0.10
+  model_discrepancy_rel_intensity: 0.15
+  seed: 42

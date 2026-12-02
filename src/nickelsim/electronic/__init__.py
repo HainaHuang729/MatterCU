@@ -4,6 +4,17 @@ from __future__ import annotations
 
 from typing import Any
 
+from nickelsim.electronic.abinitio_params import (
+    ATOMIC_CORE_REFERENCE_TABLE,
+    AbInitioCacheManifest,
+    AtomicEdgeReference,
+    assemble_ab_initio_rixs_parameters,
+    extract_dp_cluster_parameters_from_wannier,
+    generate_qe_hp_input,
+    get_atomic_edge_reference,
+    parse_crpa_uj,
+    parse_qe_hp_output,
+)
 from nickelsim.electronic.coupling import (
     AbInitioCouplingTable,
     BirchMurnaghanEOS,
@@ -103,4 +114,13 @@ __all__ = [
     "ModelDownfolding",
     "HamiltonianBuilder",
     "run_edrixs_spectrum",
+    "ATOMIC_CORE_REFERENCE_TABLE",
+    "AtomicEdgeReference",
+    "AbInitioCacheManifest",
+    "get_atomic_edge_reference",
+    "generate_qe_hp_input",
+    "parse_qe_hp_output",
+    "parse_crpa_uj",
+    "extract_dp_cluster_parameters_from_wannier",
+    "assemble_ab_initio_rixs_parameters",
 ]

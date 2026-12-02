@@ -27,6 +27,29 @@ def main(argv: list[str] | None = None) -> int:
     val_p = sub.add_parser("validate", help="Run analytical LSWT and conservation smoke checks.")
     val_p.add_argument("--quick", action="store_true", help="Run fast validation subset.")
 
+    pred_p = sub.add_parser(
+        "predict-rixs",
+        help="Run unified A/B/C RIXS prediction (ab_initio, literature_constrained, sample_constrained).",
+    )
+    pred_p.add_argument("config", type=str, help="Path to PredictionConfig YAML file.")
+    pred_p.add_argument(
+        "--mode",
+        choices=["ab_initio", "literature_constrained", "sample_constrained"],
+        default=None,
+        help="Override prediction mode from YAML config.",
+    )
+    pred_p.add_argument(
+        "--out-dir",
+        type=str,
+        default="rixs_prediction_output",
+        help="Directory to write HDF5, CSV, PNG, and provenance report.",
+    )
+    pred_p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Allow clearly tagged synthetic fallback parameters if DFT/cRPA outputs are absent.",
+    )
+
     args = parser.parse_args(argv)
 
     if args.command == "info":
@@ -61,6 +84,29 @@ def main(argv: list[str] | None = None) -> int:
         max_err = float(np.max(np.abs(lswt.energies_mev[:, 0] - exact)))
         print(f"2D Square AFM LSWT max residual vs analytical: {max_err:.3e} meV")
         assert max_err < 1e-8
+        return 0
+
+    if args.command == "predict-rixs":
+        from nickelsim.rixs.prediction_config import PredictionConfig
+        from nickelsim.rixs.predictor import UnifiedRIXSPredictor
+
+        cfg = PredictionConfig.from_yaml(Path(args.config))
+        if args.mode is not None:
+            cfg.mode = args.mode
+        if args.dry_run:
+            cfg.dry_run = True
+
+        result = UnifiedRIXSPredictor().predict(cfg)
+        out_dir = Path(args.out_dir)
+        h5_path = result.to_hdf5(out_dir / "rixs_prediction.h5")
+        csv_paths = result.to_csv(out_dir)
+        png_path = result.plot_2d_map(out_dir / "rixs_2d_prediction.png")
+        rep_path = result.write_report(out_dir / "rixs_provenance_report.json")
+        print(
+            f"Completed {result.mode} ({result.evaluation_class}) RIXS prediction for "
+            f"{result.material} [{result.edge}] | data_category={result.provenance_report['data_category']}"
+        )
+        print(f"Outputs: {h5_path}, {csv_paths['slice_csv']}, {png_path}, {rep_path}")
         return 0
 
     return 1

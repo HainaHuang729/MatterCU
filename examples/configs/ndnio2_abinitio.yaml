@@ -1,0 +1,65 @@
+material: NdNiO2
+mode: ab_initio
+edge: Ni_L3
+pressure_gpa: 0.0
+temperature_k: 20.0
+dry_run: false
+align_edge_to_target_xas: false
+reference: "Mode A ab-initio transferability config for infinite-layer NdNiO2 Ni L3-edge RIXS"
+parameters:
+  crystal_field_hole_diag_ev:
+    value: [1.8024, 1.5408, 1.5408, 0.0, 1.4654]
+    unit: eV
+    origin: ab_initio_dft
+    uncertainty: 0.08
+    notes: "CUHK CHPC QE 7.6 + Wannier90 5-WF Ni-3d bare crystal field"
+  U_dd_ev:
+    value: 5.0
+    unit: eV
+    origin: ab_initio_crpa
+    uncertainty: 0.5
+  F0_dp_ev:
+    value: 6.0
+    unit: eV
+    origin: explicit_assumption
+    uncertainty: 0.6
+    is_assumption: true
+    notes: "Screened core-valence monopole interaction estimate"
+  j_exch_mev:
+    value: 44.67
+    unit: meV
+    origin: ab_initio_lr
+    uncertainty: 8.0
+    notes: "CUHK CHPC TB2J 0.9.22 G-type AFM superexchange (J1^NS)"
+geometry:
+  ominc_ev: {start: 852.0, stop: 854.5, num: 6}
+  eloss_ev: {start: -0.05, stop: 2.55, num: 131}
+  pol_in: sigma
+  pol_out: unpolarized
+  two_theta_deg: 150.0
+  theta_deg: 20.0
+  phi_deg: 0.0
+  q_rlu_list:
+    - [0.1, 0.0, 0.0]
+    - [0.25, 0.0, 0.0]
+    - [0.5, 0.0, 0.0]
+instrument:
+  intrinsic_broadening_mev: 20.0
+  core_hole_gamma_ev: 0.30
+  resolution_fwhm_mev: 37.0
+  resolution_kernel: gaussian
+  apply_self_absorption: true
+  normalization: max
+  absolute_cross_section_calibrated: false
+channels:
+  include_local_multiplet: true
+  local_model_type: nio6_3d9_ct
+  use_external_edrixs: false
+  include_collective_magnon: true
+  include_collective_phonon: false
+uncertainty:
+  propagate_parameter_uq: true
+  n_mc_samples: 12
+  model_discrepancy_ev: 0.08
+  model_discrepancy_rel_intensity: 0.12
+  seed: 42

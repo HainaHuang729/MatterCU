@@ -7,6 +7,14 @@ from nickelsim.rixs.atomic import (
     dipole_transition_dp,
     spin_matrices_half,
 )
+from nickelsim.rixs.cluster_multiplet import (
+    VALID_CLUSTER_MODELS,
+    NiOClusterRIXSModel,
+    gaunt_ck,
+    slater_2p3d_1d1p_matrix,
+    slater_3d_2hole_matrix,
+    wigner_3j,
+)
 from nickelsim.rixs.edrixs_interface import (
     HAS_EDRIXS,
     EDRIXSConfig,
@@ -18,11 +26,41 @@ from nickelsim.rixs.edrixs_interface import (
     parse_edrixs_output,
     run_edrixs_spectrum,
 )
+from nickelsim.rixs.evaluation import (
+    BlindEvaluationMetrics,
+    FrozenExperimentalBenchmark,
+    compare_abc_modes,
+    evaluate_prediction_blind,
+)
+from nickelsim.rixs.literature_library import (
+    LiteratureEntry,
+    LiteratureLibrary,
+    calibrate_from_reference_material,
+)
 from nickelsim.rixs.operator import ScatteringOperator, direct_cluster_kramers_heisenberg_rixs
+from nickelsim.rixs.prediction_config import (
+    ChannelConfig,
+    GeometryConfig,
+    InstrumentConfig,
+    LiteratureConstraintConfig,
+    ParameterSpec,
+    PredictionConfig,
+    ProvenanceViolationError,
+    SampleObservationConfig,
+    UncertaintyConfig,
+    validate_prediction_config,
+)
+from nickelsim.rixs.predictor import RIXSPredictionResult, UnifiedRIXSPredictor
 from nickelsim.rixs.response import (
     CollectiveResponse,
     contract_rixs_response,
     sunny_export_julia_template,
+)
+from nickelsim.rixs.sample_constraints import (
+    SampleConstraintResult,
+    SampleObservable,
+    SampleObservations,
+    constrain_parameters_from_sample,
 )
 from nickelsim.rixs.schemas import (
     SCHEMA_VERSION,
@@ -41,7 +79,9 @@ from nickelsim.rixs.spectrometer import (
     HBAR_C_EV_ANG,
     RIXSGeometry,
     VirtualSpectrometer,
+    apply_instrument_response_2d,
     geometry_for_inplane_q,
+    self_absorption_factor,
 )
 
 __all__ = [
@@ -57,6 +97,12 @@ __all__ = [
     "angular_momentum_d",
     "spin_matrices_half",
     "AtomicRIXSModel",
+    "NiOClusterRIXSModel",
+    "VALID_CLUSTER_MODELS",
+    "wigner_3j",
+    "gaunt_ck",
+    "slater_3d_2hole_matrix",
+    "slater_2p3d_1d1p_matrix",
     "ScatteringOperator",
     "direct_cluster_kramers_heisenberg_rixs",
     "CollectiveResponse",
@@ -65,6 +111,8 @@ __all__ = [
     "RIXSGeometry",
     "geometry_for_inplane_q",
     "VirtualSpectrometer",
+    "self_absorption_factor",
+    "apply_instrument_response_2d",
     "SensitivityResult",
     "quantify_rixs_sensitivity",
     "compare_ab_initio_vs_fitted",
@@ -77,4 +125,27 @@ __all__ = [
     "export_edrixs_inputs",
     "parse_edrixs_output",
     "run_edrixs_spectrum",
+    "ParameterSpec",
+    "GeometryConfig",
+    "InstrumentConfig",
+    "ChannelConfig",
+    "UncertaintyConfig",
+    "LiteratureConstraintConfig",
+    "SampleObservationConfig",
+    "PredictionConfig",
+    "ProvenanceViolationError",
+    "validate_prediction_config",
+    "LiteratureEntry",
+    "LiteratureLibrary",
+    "calibrate_from_reference_material",
+    "SampleObservable",
+    "SampleObservations",
+    "SampleConstraintResult",
+    "constrain_parameters_from_sample",
+    "FrozenExperimentalBenchmark",
+    "BlindEvaluationMetrics",
+    "evaluate_prediction_blind",
+    "compare_abc_modes",
+    "RIXSPredictionResult",
+    "UnifiedRIXSPredictor",
 ]
