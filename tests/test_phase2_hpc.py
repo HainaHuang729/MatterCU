@@ -119,3 +119,27 @@ def test_phase_diagram_engine_linear_j_scaling_and_hdf5(tmp_path: Path) -> None:
     loaded = PhaseDiagramResult.from_hdf5(h5_p)
     assert np.allclose(loaded.order_grid, pd.order_grid)
     assert len(loaded.boundaries) == 3
+
+
+@pytest.mark.skipif(not HAS_JAX, reason="jax not installed")
+def test_jax_llg_matches_cpu_implicit_midpoint() -> None:
+    """Verify JAXLLGSimulator matches CPU Implicit-Midpoint LLG trajectory to < 1e-11."""
+    from nickelsim.backends.jax_backend import JAXLLGSimulator
+    from nickelsim.spin import LLGSimulator
+
+    ham = ns.SpinHamiltonian.heisenberg_square(J1=10.0, spin=1.0, Kz=-0.5, magnetic_cell="sqrt2")
+    rng = np.random.default_rng(7)
+    gs = ns.neel_state(ham, supercell_size=(8, 8, 1))
+    init_sp = gs + 0.15 * rng.normal(size=gs.shape)
+
+    r_cpu = LLGSimulator(ham, supercell_size=(8, 8, 1), dt_ps=0.002, damping=0.0, initial_spins=init_sp).run(
+        n_steps=100, sample_interval=5, store_trajectory=True
+    )
+    r_jax = JAXLLGSimulator(ham, supercell_size=(8, 8, 1), dt_ps=0.002, damping=0.0, initial_spins=init_sp).run(
+        n_steps=100, sample_interval=5, store_trajectory=True
+    )
+    assert r_jax.trajectory is not None and r_cpu.trajectory is not None
+    assert np.max(np.abs(r_jax.trajectory - r_cpu.trajectory)) < 1e-11
+    assert r_jax.max_spin_length_drift < 1e-12
+    rel_e = np.max(np.abs(r_jax.energies_mev - r_jax.energies_mev[0])) / abs(r_jax.energies_mev[0])
+    assert rel_e < 1e-11

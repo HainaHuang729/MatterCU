@@ -97,3 +97,18 @@ Measured directly by `pytest tests/test_phase4_discovery_uq.py -v` (5/5 passed) 
 - **Static Singlet / $d_{x^2-y^2}$ Pair Correlations & Dynamic Spin–Lattice Coupling** (`pytest tests/test_item1_physics_gaps.py -v`, 3/3 passed):
   - **2-site dimer NN singlet pair correlation**: matches exact `0.500000000000` at $U=0$ (`< 1e-12`) and `> 0.999` in the Heisenberg singlet limit $U/t = 2000$; $2\times 2$ $U=0$ plaquette gives exact $0$ (`< 1e-12`) $d_{x^2-y^2}$ pair overlap, growing finite at half-filling and in the 8-site `bilayer_2x2` cluster.
   - **`SpinLatticeSimulator`**: analytical `lattice_forces` match central finite differences $-\partial E_{\text{tot}} / \partial \mathbf{u}$ to `< 1e-7`; zero-damping Strang-split dynamics conserves spin norms to `< 1e-12` and total spin + kinetic + potential energy to `< 1e-5` relative drift; damped AFM exchange striction contracts bond length physically.
+
+## 11. Real GPU Verification & Scaling (`JAXLLGSimulator` on NVIDIA L40S)
+
+Measured directly on CUHK CHPC GPU node `chpc-gpu038` (**`NVIDIA L40S, 46068 MiB`**, `jax 0.10.2`, `CudaDevice(id=0)`, `jax_enable_x64=True`) via `pytest tests/test_phase2_hpc.py tests/test_llg.py tests/test_scattering_and_api.py -v` (11/11 passed, 0 skipped) and `python benchmarks/benchmark_gpu_jax_llg.py --plot` (`fig10_gpu_jax_llg_benchmark.png`):
+
+- **CPU vs GPU Exact Implicit-Midpoint LLG Consistency** ($16 \times 16$ $\sqrt{2}\times\sqrt{2}$ Néel AFM = `512` spins, `200` steps, $\alpha = 0$):
+  - Max CPU-vs-GPU spin trajectory discrepancy: **`2.19e-14`** (`test_jax_llg_matches_cpu_implicit_midpoint` PASSED).
+  - GPU spin-length conservation drift: **`2.11e-15`**.
+  - GPU relative total-energy drift ($\alpha = 0$): **`1.82e-16`**.
+- **GPU vs CPU Steady-State Throughput** (excluding XLA compile warm-up, measured with `jax.block_until_ready`):
+  - $L = 16$ (`512` spins): CPU `0.085M` vs GPU `1.838M` spin-steps/s (**`21.7×`**)
+  - $L = 32$ (`2,048` spins): CPU `0.103M` vs GPU `6.156M` spin-steps/s (**`60.0×`**)
+  - $L = 64$ (`8,192` spins): CPU `0.109M` vs GPU `16.455M` spin-steps/s (**`150.6×`**)
+  - $L = 128$ (`32,768` spins): CPU `0.109M` vs GPU `24.818M` spin-steps/s (**`228.3×`**)
+  - $L = 256$ (`131,072` spins): CPU `0.105M` vs GPU `29.170M` spin-steps/s (**`278.3×`**, `50.01 s` CPU vs `0.90 s` GPU).

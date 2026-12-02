@@ -7,7 +7,7 @@ import numpy as np
 try:
     from numba import njit
     HAS_NUMBA = True
-except ImportError:  # pragma: no cover - optional dependency
+except (ImportError, AttributeError):  # pragma: no cover - optional dependency / ABI mismatch
     HAS_NUMBA = False
 
     def njit(*args, **kwargs):  # type: ignore[no-redef]

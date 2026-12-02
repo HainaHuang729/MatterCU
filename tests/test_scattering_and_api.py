@@ -62,8 +62,9 @@ def test_high_level_section7_api_and_stubs(tmp_path: Path) -> None:
     assert out_png.exists() and out_png.stat().st_size > 5000
 
     # Explicit Phase 2-4 backend / stub checks
-    with pytest.raises((ImportError, NotImplementedError)):
-        ns.Simulation(model, backend="jax")
+    if not ns.backends.HAS_JAX:
+        with pytest.raises((ImportError, NotImplementedError)):
+            ns.Simulation(model, backend="jax")
     with pytest.raises(NotImplementedError):
         ns.Simulation(model, backend="cuda")
 

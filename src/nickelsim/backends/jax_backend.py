@@ -40,7 +40,7 @@ class JAXLLGSimulator:
         dt_ps: float = 0.002,
         damping: float = 0.0,
         initial_spins: np.ndarray | None = None,
-        midpoint_iters: int = 12,
+        midpoint_iters: int = 20,
     ) -> None:
         require_jax()
         jax.config.update("jax_enable_x64", True)
@@ -124,18 +124,42 @@ class JAXLLGSimulator:
         n_chunks = max(1, int(n_steps) // int(sample_interval))
         sp0 = jnp.asarray(self.spins_np, dtype=jnp.float64)
         final_j, tail_j = self._run_chunks(sp0, n_chunks, int(sample_interval))
-        tail_np = np.asarray(tail_j, dtype=np.float64)
-        full_traj = np.concatenate([self.spins_np[None, ...], tail_np], axis=0)
+        jax.block_until_ready((final_j, tail_j))
+
+        init_np = self.spins_np.copy()
         self.spins_np = np.asarray(final_j, dtype=np.float64)
 
-        times = np.arange(full_traj.shape[0], dtype=np.float64) * (self.dt_ps * sample_interval)
-        energies = np.array([self.hamiltonian.energy(frame) for frame in full_traj], dtype=np.float64)
-        mags = np.mean(full_traj, axis=(1, 2, 3))
-        max_drift = max(
-            spin_length_drift(frame, self.hamiltonian.spins_mag) for frame in full_traj
-        )
+        if store_trajectory:
+            tail_np = np.asarray(tail_j, dtype=np.float64)
+            full_traj = np.concatenate([init_np[None, ...], tail_np], axis=0)
+            times = np.arange(full_traj.shape[0], dtype=np.float64) * (self.dt_ps * sample_interval)
+            energies = np.array([self.hamiltonian.energy(frame) for frame in full_traj], dtype=np.float64)
+            mags = np.mean(full_traj, axis=(1, 2, 3))
+            max_drift = max(
+                spin_length_drift(frame, self.hamiltonian.spins_mag) for frame in full_traj
+            )
+        else:
+            times = np.array([0.0, n_chunks * sample_interval * self.dt_ps], dtype=np.float64)
+            energies = np.array(
+                [self.hamiltonian.energy(init_np), self.hamiltonian.energy(self.spins_np)],
+                dtype=np.float64,
+            )
+            mags = np.vstack([np.mean(init_np, axis=(0, 1, 2)), np.mean(self.spins_np, axis=(0, 1, 2))])
+            max_drift = max(
+                spin_length_drift(init_np, self.hamiltonian.spins_mag),
+                spin_length_drift(self.spins_np, self.hamiltonian.spins_mag),
+            )
+
+        device_platform = str(final_j.devices().pop().platform) if hasattr(final_j, "devices") else "xla"
         meta = dict(self.hamiltonian.metadata)
-        meta.update({"solver": "jax_implicit_midpoint_llg", "dt_ps": self.dt_ps, "damping": self.damping})
+        meta.update(
+            {
+                "solver": "jax_implicit_midpoint_llg",
+                "jax_platform": device_platform,
+                "dt_ps": self.dt_ps,
+                "damping": self.damping,
+            }
+        )
         return SpinDynamicsResult(
             times_ps=times,
             energies_mev=energies,
