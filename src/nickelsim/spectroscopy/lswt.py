@@ -41,6 +41,8 @@ class LSWTResult:
     s_trace: np.ndarray             # (Nq, N_sub) trace Re(sum_a S^{aa})
     kpath: KPath | None = None
     temperature_K: float = 0.0
+    v_sublattice: np.ndarray | None = None  # (Nq, N_sub, N_sub, 3) [iq, nu, m, alpha]
+    bose_factors: np.ndarray | None = None  # (Nq, N_sub)
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def broadened_spectrum(
@@ -226,8 +228,10 @@ class LSWTSolver:
 
         energies = np.zeros((nq, n), dtype=np.float64)
         s_ab = np.zeros((nq, n, 3, 3), dtype=np.complex128)
+        v_sub = np.zeros((nq, n, n, 3), dtype=np.complex128)
+        bose_all = np.ones((nq, n), dtype=np.float64)
 
-        # Precompute sqrt(S_m / 2)
+        # Precompute sqrt(S_m / 2) / sqrt(N_sub)
         pref = np.sqrt(self.spin_lengths / 2.0) / np.sqrt(n)
 
         for iq in range(nq):
@@ -238,19 +242,26 @@ class LSWTSolver:
             # Phase e^{-i 2 pi q . f_m}
             phases = np.exp(-1j * 2.0 * np.pi * (self._frac_mag @ q_arr[iq]))
 
-            # V_{alpha, nu} = sum_m pref[m] * phase[m] * (u_{m,alpha} * T_{m+n, nu} + u^*_{m,alpha} * T_{m, nu})
             T_top = T_phys[:n, :]      # (n, n)
             T_bot = T_phys[n:, :]      # (n, n)
             c_u = (pref * phases)[:, None] * self.u            # (n, 3)
             c_u_star = (pref * phases)[:, None] * self.u.conj()  # (n, 3)
 
-            V = c_u.T @ T_bot + c_u_star.T @ T_top  # (3, n)
+            # Sublattice-resolved transition amplitudes V_{nu, m, alpha}
+            # Summing over m yields V_{alpha, nu} = (c_u.T @ T_bot + c_u_star.T @ T_top)[alpha, nu]
+            v_iq = (
+                c_u[None, :, :] * T_bot.T[:, :, None]
+                + c_u_star[None, :, :] * T_top.T[:, :, None]
+            )  # (n_modes, n_sub, 3)
+            v_sub[iq] = v_iq
+            V = np.sum(v_iq, axis=1).T  # (3, n_modes)
 
             bose = np.ones(n, dtype=np.float64)
             if temperature_K > 0.0:
                 beta = 1.0 / (KB_MEV_PER_K * temperature_K)
                 safe_w = np.maximum(w_q, 1e-4)
                 bose = 1.0 + 1.0 / np.expm1(beta * safe_w)
+            bose_all[iq] = bose
 
             for nu in range(n):
                 v_nu = V[:, nu]
@@ -266,5 +277,7 @@ class LSWTSolver:
             s_trace=s_trace,
             kpath=kpath,
             temperature_K=float(temperature_K),
+            v_sublattice=v_sub,
+            bose_factors=bose_all,
             metadata=meta,
         )

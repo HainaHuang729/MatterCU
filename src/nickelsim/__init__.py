@@ -27,6 +27,19 @@ from nickelsim.montecarlo import (
     integrated_autocorrelation_time,
     jackknife_error,
 )
+from nickelsim.rixs import (
+    AtomicRIXSModel,
+    CollectiveResponse,
+    CollectiveResponseTensor,
+    RIXSGeometry,
+    RIXSSpectrum,
+    ScatteringAmplitudeTensor,
+    ScatteringOperator,
+    UnsupportedOperatorChannelError,
+    VirtualSpectrometer,
+    contract_rixs_response,
+    geometry_for_inplane_q,
+)
 from nickelsim.spectroscopy import (
     DynamicalStructureFactorResult,
     KPath,
@@ -90,4 +103,15 @@ __all__ = [
     "Simulation",
     "SimulationResult",
     "run_from_yaml",
+    "AtomicRIXSModel",
+    "ScatteringOperator",
+    "CollectiveResponse",
+    "contract_rixs_response",
+    "RIXSGeometry",
+    "VirtualSpectrometer",
+    "geometry_for_inplane_q",
+    "ScatteringAmplitudeTensor",
+    "CollectiveResponseTensor",
+    "RIXSSpectrum",
+    "UnsupportedOperatorChannelError",
 ]

@@ -38,3 +38,16 @@ Evaluated on a $12\times 12$ supercell of the $\sqrt{2}\times\sqrt{2}$ 2D square
 2. `benchmarks/results/fig2_la3ni2o7_bilayer_lswt.png`: $\text{La}_3\text{Ni}_2\text{O}_7$ bilayer $q_z d_\perp = 0$ (acoustic) vs $q_z d_\perp = \pi$ (optical) spectral weight modulation.
 3. `benchmarks/results/fig3_llg_vs_lswt_sqw.png`: Implicit-Midpoint LLG FFT $S(\mathbf{q}, \omega)$ overlaid with Colpa LSWT and energy-conservation diagnostics.
 4. `benchmarks/results/fig4_mc_binder_tc.png`: 2D Ising and 3D Heisenberg Binder cumulant crossings with jackknife error bars.
+5. `benchmarks/results/fig5_nickelate_rixs_forward.png`: Forward RIXS pipeline on $\text{NdNiO}_2$ (reproduced $(H,0)\ \pi$-pol + held-out $\sigma$-pol and $(H,H)$ predictions) and bilayer $\text{La}_3\text{Ni}_2\text{O}_7$.
+
+## 6. Forward RIXS Pipeline Validation (Issue #1, Schema `v0.2.0`)
+
+Measured directly by `pytest tests/test_rixs_pipeline.py -v` (6/6 passed) and `.venv/bin/python benchmarks/validate_rixs_pipeline.py`:
+
+- **Direct 2-site $S=1/2$ AFM dimer Kramers–Heisenberg ED vs projected `ScatteringOperator` + `CollectiveResponse` contraction**: max relative discrepancy **`2.18e-16`** across $\mathbf{q}$, local rotations, and linear/circular polarizations.
+- **Global $SO(3)$ rotation invariance** (bilayer AFM with hybrid $e_g$ orbital model): degenerate-mode summed intensity invariant to `< 1e-11`.
+- **Haverkort/Ament selection rules**: $d_{x^2-y^2}$ $z$-polarization extinction (`< 1e-12`), $d_{3z^2-r^2}$ dipole ratio `2.000`, and $3d^8$ ($S=1$) explicit quadrupole residual reporting.
+- **$\text{NdNiO}_2$ Ni $L_3$-edge (`853.0 eV`, $2\theta = 150^\circ$, FWHM `35 meV`, `parameter_source="fitted_model"`)**:
+  - Max rank-(0,1) projection residual: **`1.541e-09`** (`dd_weight_outside_manifold = 0.8996` explicitly flagged in `missing_channels`).
+  - Held-out $(H,0)$ grazing-incidence $I_\sigma / I_\pi$ ratio: **`1.13` to `19.30`**.
+- **$\text{La}_3\text{Ni}_2\text{O}_7$ bilayer hybrid $e_g$ RIXS**: coherent $q_z$ selection peaks at **`4.17 meV`** ($q_z=0$, acoustic) vs **`30.0 meV`** ($q_z d_\perp = \pi$, optical) at $H=0.06$.
