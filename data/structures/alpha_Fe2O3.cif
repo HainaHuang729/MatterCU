@@ -1,0 +1,28 @@
+# data_category: published_experiment
+# material_name: alpha-Fe2O3
+# reference: Blake et al., Z. Kristallogr. 123, 188 (1966) (hexagonal corundum R-3c magnetic Fe sublattice, d-wave altermagnet)
+data_alpha_Fe2O3
+_cell_length_a   5.0350
+_cell_length_b   5.0350
+_cell_length_c   13.7470
+_cell_angle_alpha 90.0
+_cell_angle_beta  90.0
+_cell_angle_gamma 120.0
+
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_nickelsim_spin
+_nickelsim_g_factor
+_nickelsim_magnetic
+_nickelsim_ion_type
+Fe1  Fe  0.0000  0.0000  0.3553  2.5  2.0  true   Fe3+
+Fe2  Fe  0.0000  0.0000  0.6447  2.5  2.0  true   Fe3+
+Fe3  Fe  0.0000  0.0000  0.8553  2.5  2.0  true   Fe3+
+Fe4  Fe  0.0000  0.0000  0.1447  2.5  2.0  true   Fe3+
+O1   O   0.3059  0.0000  0.2500  0.0  2.0  false  none
+O2   O   0.0000  0.3059  0.2500  0.0  2.0  false  none
+O3   O   0.6941  0.6941  0.2500  0.0  2.0  false  none

@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+title: "NickelSim: Open-Source Computational Platform for Strongly Correlated Quantum Materials"
+message: "If you use NickelSim in your research, please cite this software using the metadata below."
+type: software
+version: "0.1.0"
+date-released: "2026-12-02"
+license: BSD-3-Clause
+authors:
+  - name: "NickelSim Contributors"
+keywords:
+  - quantum materials
+  - nickelates
+  - cuprates
+  - altermagnets
+  - spin dynamics
+  - linear spin-wave theory
+  - Monte Carlo
+  - RIXS
+  - neutron scattering

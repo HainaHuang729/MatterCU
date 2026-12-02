@@ -1,0 +1,18 @@
+"""Module D: Classical & Stochastic Spin Dynamics."""
+
+from nickelsim.spin.llg import LLGSimulator, SpinDynamicsResult
+from nickelsim.spin.observables import (
+    equal_time_correlation,
+    magnetization,
+    spin_length_drift,
+    staggered_magnetization,
+)
+
+__all__ = [
+    "LLGSimulator",
+    "SpinDynamicsResult",
+    "magnetization",
+    "staggered_magnetization",
+    "spin_length_drift",
+    "equal_time_correlation",
+]

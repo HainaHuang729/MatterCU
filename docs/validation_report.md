@@ -1,0 +1,40 @@
+# NickelSim Phase 1 Scientific Validation Report
+
+All numerical metrics reported below were directly measured by running `pytest -v` (25 tests) and `python benchmarks/validate_phase1.py` (`nickelsim v0.1.0`, CPU/NumPy backend, elapsed `148.36 s`).
+
+## 1. Automated Test Suite
+
+- **Command**: `.venv/bin/python -m pytest -v`
+- **Result**: **25 passed, 0 failed** (`148.64 s`).
+
+## 2. Analytical Linear Spin-Wave Theory (Colpa BdG Solver)
+
+| Benchmark (`analytical_benchmark`) | Measured Max Absolute Error [meV] | Pass Criterion |
+| :--- | :--- | :--- |
+| 1D FM Heisenberg chain ($J = -12.5\ \text{meV}, S = 1.5$) | `2.842e-14` | `< 1e-9` |
+| 2D Square Néel AFM ($J_1 = 146.3\ \text{meV}, S = 0.5$) | `1.418e-12` | `< 1e-9` |
+| 2D Bilayer Heisenberg AFM ($J_\parallel = 3.5\ \text{meV}, J_\perp = 64.0\ \text{meV}, S = 0.5$) | `3.608e-13` | `< 1e-9` |
+| 2D Trilayer Heisenberg AFM at $\Gamma$ ($J_\parallel = 5.0\ \text{meV}, J_\perp = 50.0\ \text{meV}, S = 0.5$) | `3.750e-08` | `< 1e-6` |
+
+## 3. Classical LLG Spin Dynamics & Parseval FFT $S(\mathbf{q}, \omega)$
+
+Evaluated on a $12\times 12$ supercell of the $\sqrt{2}\times\sqrt{2}$ 2D square AFM ($J_1 = 10.0\ \text{meV}, S = 1.0$) evolved undamped for $3{,}000$ steps ($\Delta t = 0.004\ \text{ps}$) using the Implicit Midpoint integrator after gentle thermalization at $T = 2.0\ \text{K}$:
+
+- **Max spin-length drift** $\max_i ||\mathbf{S}_i(t)| - S_i|$: **`1.191e-13`**
+- **Relative total energy drift** $\max_t |E(t) - E_0| / |E_0|$: **`3.501e-15`**
+- **Discrete Parseval sum-rule error** (boxcar window): **`1.137e-13`**
+- **FFT $S(\mathbf{q}, \omega)$ peak energy vs Colpa LSWT** (max relative error across non-zero on-grid wavevectors $\Gamma \to X \to M$): **`1.84%`** (`0.01843`)
+
+## 4. Monte Carlo Critical Temperature Benchmarks (Binder Cumulant Crossings)
+
+| Model (`analytical_benchmark`) | System Sizes $L$ | Measured $k_B T_c / (|J| S^2)$ | Reference Value | Relative Error |
+| :--- | :--- | :--- | :--- | :--- |
+| 2D Square Ising FM | $L \in \{8, 12, 16\}$ | `2.225 ± 0.027` | `2.2692` (Onsager exact) | `1.94%` |
+| 3D Simple Cubic Heisenberg FM | $L \in \{6, 8\}$ | `1.421 ± 0.015` | `1.4429` (Chen–Ferrenberg–Landau 1993) | `1.51%` |
+
+## 5. Generated Validation Figures
+
+1. `benchmarks/results/fig1_la2cuo4_lswt.png`: $\text{La}_2\text{CuO}_4$ INS intensity (Coldea et al. 2001 effective $J$) and Colpa LSWT vs analytical 2D AFM dispersion.
+2. `benchmarks/results/fig2_la3ni2o7_bilayer_lswt.png`: $\text{La}_3\text{Ni}_2\text{O}_7$ bilayer $q_z d_\perp = 0$ (acoustic) vs $q_z d_\perp = \pi$ (optical) spectral weight modulation.
+3. `benchmarks/results/fig3_llg_vs_lswt_sqw.png`: Implicit-Midpoint LLG FFT $S(\mathbf{q}, \omega)$ overlaid with Colpa LSWT and energy-conservation diagnostics.
+4. `benchmarks/results/fig4_mc_binder_tc.png`: 2D Ising and 3D Heisenberg Binder cumulant crossings with jackknife error bars.

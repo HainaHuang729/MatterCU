@@ -1,0 +1,20 @@
+# NickelSim YAML configuration: La3Ni2O7 Bilayer Strong-J_perp LSWT
+# Provenance: published_experiment
+
+material:
+  cif: "../../data/structures/La3Ni2O7.cif"
+  data_category: "published_experiment"
+
+hamiltonian:
+  exchange_parameters:
+    J_parallel: 3.5   # meV
+    J_perp: 64.0      # meV
+  data_category: "published_experiment"
+  reference: "Chen et al., Nat. Commun. 15, 9597 (2024)"
+
+simulation:
+  mode: "lswt"
+  backend: "auto"
+  temperature: 100.0
+  n_per_segment: 40
+  output_plot: "examples/output/yaml_la3ni2o7_lswt.png"

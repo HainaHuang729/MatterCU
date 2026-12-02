@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+.eggs/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Scientific data & artifacts
+*.h5
+*.hdf5
+*.npz
+benchmarks/results/*.png
+benchmarks/results/*.json
+examples/output/
+!benchmarks/results/.gitkeep
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+*.swp
