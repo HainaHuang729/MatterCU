@@ -158,3 +158,56 @@ The unified A/B/C RIXS prediction platform (`ab_initio`, `literature_constrained
   - **Live CUHK CHPC `EDRIXS 0.3.0` `3d^8` Slater–Condon Cross-Check**: `NiOClusterRIXSModel("atomic_3d8")` with full $(F^0_{dd}=6.0, F^2_{dd}=9.0, F^4_{dd}=5.6, F^0_{dp}=6.8, F^2_{dp}=5.6, G^1_{dp}=4.2, G^3_{dp}=2.4)$ eV and `C4v` crystal field matches live `edrixs.ed_1v1c_py(noccu=8)` across all 45 initial states to **`1.63e-13 eV`** (`25/25` CHPC pytest pass in `8.51 s`, `HAS_EDRIXS=True`, `HAS_PHONOPY=True`).
   - `nio6_3d8_ct` ($3d^8 + 3d^9\underline{L} + 3d^{10}\underline{L}^2$) produces $S=1$ triplet ground state with ligand-hole mixing (`w_d8 = 0.883`, `w_d9L = 0.115`) and preserves integrated area across `apply_instrument_response_2d`; `bilayer_ni2o_ct` reproduces the emergent interlayer $S=0 \to S=1 \to S=2$ Landé spin ladder (`3:1` interval ratio).
 - **Modes B/C, Blind Evaluation & CLI**: `LiteratureLibrary`, MCMC `constrain_parameters_from_sample` (supporting missing probes + posterior identifiability contraction), `FrozenExperimentalBenchmark` + anti-leakage `evaluate_prediction_blind` + `compare_abc_modes`, `UnifiedRIXSPredictor` (preventing local/collective magnon double counting), and `nickelsim predict-rixs` CLI verified on [`la3ni2o7_abinitio.yaml`](../examples/configs/la3ni2o7_abinitio.yaml) and CHPC-parametrized [`ndnio2_abinitio.yaml`](../examples/configs/ndnio2_abinitio.yaml).
+
+<a id="issue3-m0-m2"></a>
+
+## 14. CU-Suite transfer, Schur parity and the La₃Ni₂O₇ 1.6 eV feature
+
+The pinned audit covers the eight Issue #3 repositories and the redirected successor to the archived emulator. The numerical reference at revision `4e67476` is the reduced Ni–apical-O–Ni dimer. Its first two fingerprints are a 0.005442597685 eV ground-to-first-excited gap and a mean ground-state apical-hole count of 0.071643579090. The published Quanty calculation includes a larger Ni₂O₁₁ orbital space. Independent reproduction of that full calculation remains open. [Frozen parameters, source pins and licenses](cu_suite_transfer_audit.md) · [Chen et al., *Nature Communications* (2024)](https://www.nature.com/articles/s41467-024-53863-5)
+
+### 14.1 Retarded resolvents and dense-ED parity
+
+With the lowest intermediate energy aligned to 853 eV, the retarded bath resolvent is $R_Q=(z-H_{QQ})^{-1}$ at $z=\omega+i\Gamma$, and the self-energy is $\Sigma_P=H_{PQ}R_QH_{QP}$. The incoming vertex $V_{iP}+H_{PQ}R_QV_{iQ}$ and outgoing row $V_{oP}^\dagger+V_{oQ}^\dagger R_QH_{QP}$ use that same retarded shift. The full amplitude also includes $V_{oQ}^\dagger R_QV_{iQ}$. The block solver includes the coupling and both dipole sources when constructing its amplitude basis. The direct solver applies the full intermediate Hamiltonian to Krylov vectors and reuses each channel batch over the incident-energy grid.
+
+The table gives the largest absolute complex amplitude error across all initial/final pairs and three incident energies. XAS and RIXS columns give the maximum absolute intensity difference between exact Schur and dense ED. The RIXS map used 157 loss samples, a 30 meV intrinsic FWHM and 10 K thermal weights. All three solvers located the same global RIXS maximum as ED at every incident energy, giving a sampled peak MAE of **0 meV**. The maximum relative area difference across solvers and clusters was **2.876 × 10⁻¹⁴**. The archive includes the grids and polarization vectors. [Numerical archive](../benchmarks/results/issue3_m0_m2_schur_benchmark.json)
+
+| Cluster | Initial / intermediate states | Exact Schur | Block Lanczos | Direct Lanczos | XAS | RIXS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ni $3d^8$ | 45 / 60 | 7.575e−14 | 7.576e−14 | 7.557e−14 | 6.023e−15 | 3.619e−14 |
+| NiO₆ CT | 190 / 120 | 5.206e−14 | 5.206e−14 | 5.176e−14 | 8.014e−15 | 5.407e−14 |
+| Minimal bilayer | 210 / 720 | 2.760e−14 | 2.770e−14 | 2.464e−14 | 6.023e−15 | 2.873e−15 |
+
+For the bilayer self-energy at (853.25+0.30i) eV, the successive block widths were **216, 141 and 27**. The Frobenius residual of the coupling solve dropped from **4.36918** to **0.541894** to **9.42510e−14**. At the third block, the orthogonality error was 8.81426e−15 and the largest entrywise self-energy error was 3.90212e−15 eV. Every archived block depth satisfied the retarded causality check.
+
+The following measurements cover a complete three-energy amplitude query on arm64 macOS with one BLAS thread. Each cell gives **wall time in ms / peak traced allocation in KiB**. The Hamiltonians, eigenbases and dense-reference eigenbasis dipoles were already available. The queries include polarization contractions and Krylov basis construction. Dense ED had the shortest query time in all three cases. Native LAPACK workspace and total process memory may exceed the traced allocations.
+
+| Cluster | Dense ED | Exact Schur | Block Lanczos | Direct Lanczos |
+| --- | ---: | ---: | ---: | ---: |
+| Atomic | 0.352 / 277 | 1.264 / 422 | 1.616 / 455 | 22.640 / 705 |
+| NiO₆ CT | 3.272 / 4,099 | 8.669 / 4,926 | 10.223 / 4,983 | 183.674 / 4,474 |
+| Minimal bilayer | 22.205 / 9,157 | 194.324 / 25,655 | 395.744 / 29,290 | 960.988 / 65,335 |
+
+### 14.2 Frozen bilayer embedding ablation
+
+The embedded dimer adds a single spin-degenerate, layer-even planar $b_{1g}$ ligand orbital. The bath cap counts planar holes. Cap 1 retains 450 initial and 1,260 intermediate states. Cap 2 retains 495 and 1,320. Its Hamiltonians and dipoles took 0.0230053 s to build, before diagonalization. Eliminating all configurations with planar holes leaves a 720-dimensional intermediate $P$ space. The self-energy, dressed vertices and direct $Q$ term recover the full response in this representation.
+
+Each row uses a simulated π-XAS resonance of **853.0 eV** on the 852.5–859.0 eV scan. Both incident polarizations use that common energy and an equal average over outgoing polarizations. Loss runs from 0 to 3 eV in 10 meV steps, with 80 meV intrinsic FWHM and 20 K thermal weights. The reported π peak is the local maximum nearest 1.60 eV in the 1.0–2.5 eV window with at least 1% window-relative prominence. The area column is the 1.2–2.0 eV fraction of total π intensity. The low-energy fraction includes the elastic line. The archive also contains both polarization maps and each polarization’s own XAS-resonant cut.
+
+| Model or perturbation | π peak (eV) | Shift from minimal (meV) | Distance to 1.60 (eV) | Window area (%) | Window π/σ | Below 0.5 eV (%) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Minimal bilayer | 1.76 | 0 | 0.16 | 6.236 | 1.242 | 90.150 |
+| Planar bath, cap 1 | 1.68 | −80 | 0.08 | 6.417 | 1.487 | 89.963 |
+| Planar bath, cap 2 | 1.67 | −90 | 0.07 | 6.389 | 1.520 | 89.993 |
+| Enhanced tetragonal field | 1.59 | −170 | 0.01 | 6.268 | 1.707 | 90.154 |
+| Hund integrals +10% | 1.85 | +90 | 0.25 | 6.140 | 1.527 | 90.130 |
+| Apical hopping and CT shift | 1.65 | −110 | 0.05 | 6.045 | 1.202 | 89.600 |
+| Core-hole screening | 1.67 | −90 | 0.07 | 6.542 | 1.627 | 89.776 |
+| Single-site NiO₆ CT | 1.35 | −410 | 0.25 | 56.621 | 2.730 | 23.303 |
+
+The four Hamiltonian perturbations are independent changes to the cap-2 control. Admitting a second planar hole shifts the simulated peak by **10 meV**, one loss bin. Increasing the Hund integrals moves it **180 meV higher** than the cap-2 control while changing the window π/σ ratio by less than 1%. Intermediate-state screening leaves the peak in the same bin and changes the ratio from 1.520 to 1.627. Moving to the single-site model changes the active orbital set as well as the number of Ni sites.
+
+For the cap-2 control, exact Schur agrees with the dense resonant cut to **1.31006e−14** in absolute intensity. Bare $P$-sector dipoles reproduce the 1.67 eV peak bin yet give a **17.9561%** integrated-area error. They also give a maximum active-channel amplitude error of **0.0847424**. Across all variants the full Schur peak difference is zero on this grid.
+
+The experimental 1.6 eV feature serves as a reference for a frozen sensitivity study. The observed distances depend on which resolved peak is selected. They do not establish a common orbital assignment across variants. The bath couplings are illustrative, and the 0.1–0.3 eV discrepancy scale in Issue #3 is a research target. The 1.59 eV field variant alone cannot establish predictive accuracy. [Figure 12](../benchmarks/results/fig12_issue3_schur_embedding.png) · [Benchmark script](../benchmarks/run_issue3_schur_embedding_benchmark.py)
+
+To regenerate the JSON and figure, run `python benchmarks/run_issue3_schur_embedding_benchmark.py` from an editable installation. The script records source hashes, package versions, thread settings, raw spectra and convergence diagnostics. The 29 Issue #3 tests also check deflation, complex polarizations, the pure-$Q$ transition, thermal weights and Fock-space restriction.

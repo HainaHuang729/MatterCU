@@ -79,6 +79,12 @@ A shared Kramers–Heisenberg + collective response + UQ prediction engine suppo
 - **Slater–Condon & Charge-Transfer Clusters (`NiOClusterRIXSModel`)**: Exact Racah/Gaunt multiplets (`atomic_3d9`, `atomic_3d8`, `nio6_3d9_ct`, `nio6_3d8_ct`, bilayer `bilayer_ni2o_ct`) verified on CUHK CHPC against live external `EDRIXS 0.3.0` $3d^8$ (`noccu=8`) to $\Delta E_{\max} = 1.63 \times 10^{-13}\text{ eV}$ across all 45 states (`25/25` CHPC `pytest` pass).
 - **Mode A / B / C Controls & Anti-Leakage**: Strict separation of blind ab-initio prediction (`ab_initio`), DOI-backed literature priors / reference calibration (`literature_constrained`), and Bayesian MCMC sample constraints from XRD/XAS/XPS/EXAFS/composition with missing-probe identifiability (`sample_constrained`), plus `evaluate_prediction_blind` & `compare_abc_modes`.
 
+## Issue #3 M0–M2 · Schur embedding and bilayer RIXS
+
+`FeshbachSchurSolver` downfolds the intermediate Hamiltonian while retaining both dipole vertices and the direct transition through the eliminated states. `DirectLanczosRIXSSolver` evaluates an incident-energy grid using sparse Hamiltonian actions. Both have FP64 dense-ED benchmarks for atomic Ni, a NiO₆ charge-transfer cluster, and a bilayer. [Source audit and frozen reference](docs/cu_suite_transfer_audit.md) · [Validation and benchmark conditions](docs/validation_report.md#issue3-m0-m2)
+
+In the frozen La₃Ni₂O₇ sensitivity study, the resonant π peak nearest 1.60 eV moved from **1.76 eV** in the minimal bilayer to **1.67 eV** with a spin-degenerate planar O bath. Increasing the Hund integrals moved it to **1.85 eV**. These finite-cluster calculations use illustrative bath parameters and the published excitation energy as an evaluation reference. [Benchmark figure](benchmarks/results/fig12_issue3_schur_embedding.png) · [Numerical results and spectra](benchmarks/results/issue3_m0_m2_schur_benchmark.json)
+
 ## License
 
 BSD-3-Clause (see [LICENSE](LICENSE)). External GPL tools (Quantum ESPRESSO, Wannier90, EDRIXS) are interfaced strictly via subprocess and file I/O in Phase 3 without vendoring or linking.

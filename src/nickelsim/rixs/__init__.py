@@ -7,6 +7,11 @@ from nickelsim.rixs.atomic import (
     dipole_transition_dp,
     spin_matrices_half,
 )
+from nickelsim.rixs.bilayer_embedding import (
+    BilayerEmbeddingConfig,
+    BilayerEmbeddingModel,
+    run_la3ni2o7_1p6ev_ablation,
+)
 from nickelsim.rixs.cluster_multiplet import (
     VALID_CLUSTER_MODELS,
     NiOClusterRIXSModel,
@@ -62,6 +67,16 @@ from nickelsim.rixs.sample_constraints import (
     SampleObservations,
     constrain_parameters_from_sample,
 )
+from nickelsim.rixs.schur_embedding import (
+    BlockLanczosBath,
+    DirectLanczosRIXSSolver,
+    FeshbachSchurSolver,
+    HilbertPartition,
+    ProjectionLeakageReport,
+    SchurSelfEnergyResult,
+    benchmark_schur_vs_dense,
+    partition_from_cluster_model,
+)
 from nickelsim.rixs.schemas import (
     SCHEMA_VERSION,
     CollectiveResponseTensor,
@@ -98,6 +113,17 @@ __all__ = [
     "spin_matrices_half",
     "AtomicRIXSModel",
     "NiOClusterRIXSModel",
+    "BilayerEmbeddingConfig",
+    "BilayerEmbeddingModel",
+    "BlockLanczosBath",
+    "DirectLanczosRIXSSolver",
+    "FeshbachSchurSolver",
+    "HilbertPartition",
+    "ProjectionLeakageReport",
+    "SchurSelfEnergyResult",
+    "benchmark_schur_vs_dense",
+    "partition_from_cluster_model",
+    "run_la3ni2o7_1p6ev_ablation",
     "VALID_CLUSTER_MODELS",
     "wigner_3j",
     "gaunt_ck",

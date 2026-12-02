@@ -23,6 +23,8 @@ examples/output/
 !benchmarks/results/.gitkeep
 !benchmarks/results/abinitio_ndnio2_chpc_summary.json
 !benchmarks/results/fig11_abinitio_ndnio2_e2e.png
+!benchmarks/results/issue3_m0_m2_schur_benchmark.json
+!benchmarks/results/fig12_issue3_schur_embedding.png
 
 # OS / Editor
 .DS_Store
