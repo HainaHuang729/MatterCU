@@ -87,7 +87,7 @@ def test_m1_prediction_config_provenance_guards_and_yaml_roundtrip(tmp_path: Pat
         mode="literature_constrained",
         parameters={"U_dd_ev": ParameterSpec(6.0, "eV", origin="target_spectrum_fit")},
     )
-    cfg_b.literature.reference_dois = ["10.1038/s41467-024-53863-x"]
+    cfg_b.literature.reference_dois = ["10.1038/s41467-024-53863-5"]
     prov_b = validate_prediction_config(cfg_b)
     assert prov_b["evaluation_class"] == "reproduction_or_calibration"
     assert prov_b["eligible_for_blind_validation"] is False

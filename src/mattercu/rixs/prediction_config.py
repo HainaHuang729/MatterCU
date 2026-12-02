@@ -190,6 +190,7 @@ class ChannelConfig:
     include_collective_phonon: bool = False
     phonon_elph_coupling_mev: float | None = None
     phonon_q_rlu_override: list[list[float]] | None = None
+    allow_heuristic_channel_scaling: bool | None = None
 
 
 @dataclass
@@ -198,6 +199,8 @@ class UncertaintyConfig:
 
     propagate_parameter_uq: bool = True
     n_mc_samples: int = 24
+    max_mc_samples: int = 256
+    mcse_tol_mev: float = 1.0
     include_structural_sensitivity: bool = False
     include_cutoff_sensitivity: bool = False
     model_discrepancy_ev: float = 0.08
@@ -243,6 +246,7 @@ class PredictionConfig:
     pressure_gpa: float = 0.0
     temperature_k: float = 300.0
     dry_run: bool = False
+    strict_physics: bool = False
     abinitio_workdir: str | None = None
     align_edge_to_target_xas: bool = False
     reference: str = ""
@@ -273,6 +277,7 @@ class PredictionConfig:
             "pressure_gpa": float(self.pressure_gpa),
             "temperature_k": float(self.temperature_k),
             "dry_run": bool(self.dry_run),
+            "strict_physics": bool(self.strict_physics),
             "abinitio_workdir": self.abinitio_workdir,
             "align_edge_to_target_xas": bool(self.align_edge_to_target_xas),
             "reference": self.reference,
@@ -301,6 +306,7 @@ class PredictionConfig:
             pressure_gpa=float(raw.get("pressure_gpa", 0.0)),
             temperature_k=float(raw.get("temperature_k", 300.0)),
             dry_run=bool(raw.get("dry_run", False)),
+            strict_physics=bool(raw.get("strict_physics", False)),
             abinitio_workdir=raw.get("abinitio_workdir"),
             align_edge_to_target_xas=bool(raw.get("align_edge_to_target_xas", False)),
             reference=str(raw.get("reference", "")),
@@ -331,6 +337,24 @@ class PredictionConfig:
 def validate_prediction_config(config: PredictionConfig) -> dict[str, Any]:
     """Validate provenance rules, parameter origins, units, and blind-prediction eligibility."""
     assumptions_used = sorted(k for k, spec in config.parameters.items() if spec.is_assumption)
+    if config.strict_physics:
+        if config.dry_run:
+            raise ProvenanceViolationError(
+                "strict_physics=True forbids dry_run=True synthetic placeholder fallback parameters."
+            )
+        if config.channels.allow_heuristic_channel_scaling is True:
+            raise ProvenanceViolationError(
+                "strict_physics=True forbids allow_heuristic_channel_scaling=True (arbitrary 35%/15% scaling)."
+            )
+        if abs(float(config.pressure_gpa)) > 1e-9 and config.structure_path is None and "bulk_modulus_gpa" not in config.parameters:
+            raise ProvenanceViolationError(
+                "strict_physics=True forbids approximate 160 GPa pressure scaling without explicit structure_path or bulk_modulus_gpa."
+            )
+        for name, spec in config.parameters.items():
+            if spec.origin == "ab_initio_crpa" and not (spec.notes or spec.version or spec.reference_doi):
+                raise ProvenanceViolationError(
+                    f"Parameter '{name}' claims origin='ab_initio_crpa' under strict_physics=True without traceable cRPA metadata (notes/version/doi)."
+                )
     if config.instrument.resolution_fwhm_mev > 0 and config.instrument.resolution_kernel not in ("gaussian", "lorentzian"):
         raise ValueError(f"Unsupported resolution_kernel '{config.instrument.resolution_kernel}'")
     if config.instrument.normalization == "absolute" and not config.instrument.absolute_cross_section_calibrated:

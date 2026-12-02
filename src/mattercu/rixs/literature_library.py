@@ -38,7 +38,7 @@ DEFAULT_LITERATURE_ENTRIES: dict[str, LiteratureEntry] = {
     "chen2024_la3ni2o7_l3": LiteratureEntry(
         entry_id="chen2024_la3ni2o7_l3",
         material="La3Ni2O7",
-        doi="10.1038/s41467-024-53863-x",
+        doi="10.1038/s41467-024-53863-5",
         phase="orthorhombic_Amam_ambient",
         temperature_k=20.0,
         pressure_gpa=0.0,
@@ -55,6 +55,11 @@ DEFAULT_LITERATURE_ENTRIES: dict[str, LiteratureEntry] = {
             "crystal_field_hole_diag_ev": {"value": [0.35, 1.45, 1.45, 0.0, 1.30], "unit": "eV", "uncertainty": 0.15},
         },
         notes="Chen et al., Nat. Commun. 15, 9597 (2024): Ni L3 RIXS on La3Ni2O7 (~70 meV spin excitations, ~1.3-2.3 eV dd).",
+        metadata={
+            "erratum_doi": "10.1038/s41467-024-54993-6",
+            "zenodo_doi": "10.5281/zenodo.13955595",
+            "source_manifest_status": "verified_doi_zenodo_api_403_automated_client_use_local_mirror",
+        },
     ),
     "lu2021_ndnio2_l3": LiteratureEntry(
         entry_id="lu2021_ndnio2_l3",
@@ -113,6 +118,25 @@ DEFAULT_LITERATURE_ENTRIES: dict[str, LiteratureEntry] = {
             "F4_dd_ev": {"value": 6.1, "unit": "eV", "uncertainty": 0.4},
         },
         notes="Reference Ni^{2+} (3d^8) octahedral ligand-field/charge-transfer Slater reduction (~0.80).",
+    ),
+    "srcuo2_cu_l3_ref": LiteratureEntry(
+        entry_id="srcuo2_cu_l3_ref",
+        material="SrCuO2",
+        doi="10.1103/PhysRevLett.104.077002",
+        phase="tetragonal_P4mmm",
+        temperature_k=32.0,
+        pressure_gpa=0.0,
+        edge="Cu_L3",
+        geometry={"two_theta_deg": 130.0, "theta_deg": 20.0, "pol_in": "sigma"},
+        resolution_fwhm_mev=104.0,
+        reported_peaks_ev=[0.30, 1.34, 1.45, 1.70],
+        parameters={
+            "U_dd_ev": {"value": 7.5, "unit": "eV", "uncertainty": 0.6},
+            "j_exch_mev": {"value": 145.0, "unit": "meV", "uncertainty": 12.0},
+            "delta_ct_ev": {"value": 2.6, "unit": "eV", "uncertainty": 0.4},
+            "crystal_field_hole_diag_ev": {"value": [1.34, 1.65, 1.65, 0.0, 1.45], "unit": "eV", "uncertainty": 0.10},
+        },
+        notes="Infinite-layer CuO2-plane Cu L3-edge RIXS benchmark prior (SrCuO2 / SLCO 3d9 scale).",
     ),
 }
 

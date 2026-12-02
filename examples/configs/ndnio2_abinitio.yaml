@@ -16,8 +16,10 @@ parameters:
   U_dd_ev:
     value: 5.0
     unit: eV
-    origin: ab_initio_crpa
+    origin: explicit_assumption
     uncertainty: 0.5
+    is_assumption: true
+    notes: "DFT+U input U=5.0 eV (not an independent cRPA calculation)"
   F0_dp_ev:
     value: 6.0
     unit: eV

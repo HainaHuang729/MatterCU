@@ -52,7 +52,7 @@ from mattercu.structure import presets
 from mattercu.structure.crystal import Material
 
 
-def _resolve_material(config: PredictionConfig) -> Material:
+def _resolve_material(config: PredictionConfig, extra_assumptions: list[str] | None = None) -> Material:
     """Resolve `Material` preset or explicit CIF/POSCAR path with optional pressure scaling."""
     if config.structure_path is not None:
         p = Path(config.structure_path)
@@ -75,13 +75,18 @@ def _resolve_material(config: PredictionConfig) -> Material:
         mat = preset_map[key]()
 
     if abs(float(config.pressure_gpa)) > 1e-9:
-        # Linear compressibility proxy delta_V/V ~ -P / B0 (B0 ~ 160 GPa for nickelates)
-        scale = float(max(1.0 - float(config.pressure_gpa) / (3.0 * 160.0), 0.90))
+        if "bulk_modulus_gpa" in config.parameters:
+            b0_gpa = float(config.parameters["bulk_modulus_gpa"].value)
+        else:
+            b0_gpa = 160.0
+            if extra_assumptions is not None:
+                extra_assumptions.append("pressure_bulk_modulus_160gpa_approx")
+        scale = float(max(1.0 - float(config.pressure_gpa) / (3.0 * b0_gpa), 0.90))
         mat = Material(
             lattice=mat.lattice * scale,
             sites=mat.sites,
             name=f"{mat.name}_{config.pressure_gpa:.1f}GPa",
-            metadata={**mat.metadata, "pressure_gpa": float(config.pressure_gpa)},
+            metadata={**mat.metadata, "pressure_gpa": float(config.pressure_gpa), "bulk_modulus_gpa": b0_gpa},
         )
     return mat
 
@@ -258,6 +263,7 @@ class UnifiedRIXSPredictor:
         sample_observations: SampleObservations | None,
     ) -> tuple[PredictionConfig, SampleConstraintResult | None]:
         from mattercu.electronic.abinitio_params import (
+            MissingMicroscopicParameterError,
             assemble_ab_initio_rixs_parameters,
             get_atomic_edge_reference,
         )
@@ -286,23 +292,46 @@ class UnifiedRIXSPredictor:
                     library=self.library,
                 )
 
-        # Fill fundamental atomic spin-orbit & Slater constants strictly from HF table if unset
+        # Fill fundamental atomic spin-orbit & core constants from HF table if unset;
+        # under strict_physics=True forbid auto-filling heuristic 0.75 * HF Slater reductions.
         ref = get_atomic_edge_reference(cfg.edge)
-        defaults_from_hf = {
-            "edge_energy_ev": (ref.atomic_edge_energy_ev, 1.5),
-            "zeta_2p_ev": (ref.zeta_2p_ev, 0.10),
-            "zeta_3d_ev": (ref.zeta_3d_ev, 0.015),
-            "core_hole_gamma_ev": (ref.core_hole_gamma_ev, 0.05),
-            "F2_dd_ev": (0.75 * ref.F2_dd_hf_ev, 0.6),
-            "F4_dd_ev": (0.75 * ref.F4_dd_hf_ev, 0.4),
-            "F2_dp_ev": (0.75 * ref.F2_dp_hf_ev, 0.5),
-            "G1_dp_ev": (0.75 * ref.G1_dp_hf_ev, 0.4),
-            "G3_dp_ev": (0.75 * ref.G3_dp_hf_ev, 0.3),
-        }
-        for pname, (val, unc) in defaults_from_hf.items():
+        if cfg.strict_physics:
+            required_slater = ("F2_dd_ev", "F4_dd_ev", "F2_dp_ev", "G1_dp_ev", "G3_dp_ev")
+            missing_slater = [k for k in required_slater if k not in cfg.parameters]
+            if missing_slater:
+                raise MissingMicroscopicParameterError(
+                    f"strict_physics=True forbids silent 0.75*HF Slater reduction fallbacks; missing {missing_slater}."
+                )
+            defaults_core = {
+                "edge_energy_ev": (ref.atomic_edge_energy_ev, 1.5, False, ""),
+                "zeta_2p_ev": (ref.zeta_2p_ev, 0.10, False, ""),
+                "zeta_3d_ev": (ref.zeta_3d_ev, 0.015, False, ""),
+                "core_hole_gamma_ev": (ref.core_hole_gamma_ev, 0.05, False, ""),
+            }
+        else:
+            hf_note = "Unverified 0.75 atomic HF Slater reduction fallback (disabled in strict_physics)"
+            defaults_core = {
+                "edge_energy_ev": (ref.atomic_edge_energy_ev, 1.5, False, ""),
+                "zeta_2p_ev": (ref.zeta_2p_ev, 0.10, False, ""),
+                "zeta_3d_ev": (ref.zeta_3d_ev, 0.015, False, ""),
+                "core_hole_gamma_ev": (ref.core_hole_gamma_ev, 0.05, False, ""),
+                "F2_dd_ev": (0.75 * ref.F2_dd_hf_ev, 0.6, True, hf_note),
+                "F4_dd_ev": (0.75 * ref.F4_dd_hf_ev, 0.4, True, hf_note),
+                "F2_dp_ev": (0.75 * ref.F2_dp_hf_ev, 0.5, True, hf_note),
+                "G1_dp_ev": (0.75 * ref.G1_dp_hf_ev, 0.4, True, hf_note),
+                "G3_dp_ev": (0.75 * ref.G3_dp_hf_ev, 0.3, True, hf_note),
+            }
+        for pname, (val, unc, is_assump, pnote) in defaults_core.items():
             cfg.parameters.setdefault(
                 pname,
-                ParameterSpec(value=val, unit="eV", origin="atomic_hartree_fock", uncertainty=unc),
+                ParameterSpec(
+                    value=val,
+                    unit="eV",
+                    origin="atomic_hartree_fock",
+                    uncertainty=unc,
+                    is_assumption=is_assump,
+                    notes=pnote,
+                ),
             )
 
         sample_res: SampleConstraintResult | None = None
@@ -366,7 +395,13 @@ class UnifiedRIXSPredictor:
         """Execute unified physics core for Mode A, B, or C and return structured prediction + UQ."""
         cfg, sample_res = self._prepare_parameters(config, sample_observations)
         prov = validate_prediction_config(cfg)
-        mat = _resolve_material(cfg)
+        extra_assumptions: list[str] = list(prov["assumptions_used"])
+        mat = _resolve_material(cfg, extra_assumptions=extra_assumptions)
+        use_heuristic_scaling = (
+            (not cfg.strict_physics)
+            if cfg.channels.allow_heuristic_channel_scaling is None
+            else bool(cfg.channels.allow_heuristic_channel_scaling)
+        )
 
         ominc = np.asarray(cfg.geometry.ominc_ev, dtype=np.float64)
         eloss = np.asarray(cfg.geometry.eloss_ev, dtype=np.float64)
@@ -518,10 +553,14 @@ class UnifiedRIXSPredictor:
                 # Weight along incident energy via local L3 resonance Lorentzian profile
                 mag_slice_at_res = np.where(eloss >= -0.02, q_scan.intensity[len(q_eval) // 2], 0.0)
                 if np.max(mag_slice_at_res) > 0 and np.max(rixs_local) > 0:
-                    # Physical spin-flip spectral scale normalized coherently against XAS resonance
                     res_prof = xas_intrinsic / max(float(np.max(xas_intrinsic)), 1e-12)
-                    scale_m = 0.35 * float(np.max(rixs_local)) / max(float(np.max(mag_slice_at_res)), 1e-12)
-                    rixs_magnon = res_prof[:, None] * (scale_m * mag_slice_at_res)[None, :]
+                    if use_heuristic_scaling:
+                        scale_m = 0.35 * float(np.max(rixs_local)) / max(float(np.max(mag_slice_at_res)), 1e-12)
+                        rixs_magnon = res_prof[:, None] * (scale_m * mag_slice_at_res)[None, :]
+                        extra_assumptions.append("heuristic_35pct_magnon_channel_scaling")
+                    else:
+                        rixs_magnon = res_prof[:, None] * mag_slice_at_res[None, :]
+                        missing_channels.append("collective_to_local_absolute_ratio_uncalibrated")
                 elif np.max(mag_slice_at_res) > 0:
                     res_prof = xas_intrinsic / max(float(np.max(xas_intrinsic)), 1e-12)
                     rixs_magnon = res_prof[:, None] * mag_slice_at_res[None, :]
@@ -542,7 +581,7 @@ class UnifiedRIXSPredictor:
                 )
                 # Broaden zone-averaged phonon response onto eloss_ev
                 w_ph = resp_ph.energies_mev[0] / 1000.0
-                wt_ph = np.real(np.einsum("mnab->mn", resp_ph.s_sublattice[0, :, :, :, :, :])) if False else np.real(
+                wt_ph = np.real(
                     np.trace(np.sum(resp_ph.s_sublattice[0], axis=(1, 2)), axis1=-2, axis2=-1)
                 )
                 hw = max(0.5 * float(cfg.instrument.intrinsic_broadening_mev) / 1000.0, 0.005)
@@ -551,8 +590,9 @@ class UnifiedRIXSPredictor:
                     if wp > 1e-3:
                         ph_prof += wt * (hw / np.pi) / ((eloss - wp) ** 2 + hw ** 2)
                 res_prof = xas_intrinsic / max(float(np.max(xas_intrinsic)), 1e-12)
-                if np.max(ph_prof) > 0 and np.max(rixs_local) > 0:
+                if np.max(ph_prof) > 0 and np.max(rixs_local) > 0 and use_heuristic_scaling:
                     ph_prof = ph_prof * (0.15 * float(np.max(rixs_local)) / float(np.max(ph_prof)))
+                    extra_assumptions.append("heuristic_15pct_phonon_channel_scaling")
                 rixs_phonon = res_prof[:, None] * ph_prof[None, :]
             else:
                 missing_channels.append("collective_phonon (missing Phonopy bands or elph_coupling_mev)")
@@ -624,11 +664,14 @@ class UnifiedRIXSPredictor:
             k for k, v in cfg.parameters.items()
             if isinstance(v.value, (int, float)) and v.uncertainty > 0.0 and k not in ("edge_energy_ev", "scf_total_energy_ry")
         ]
+        n_mc_executed = 0
+        converged_mcse = False
+        peak_mcse_mev = 0.0
         if cfg.uncertainty.propagate_parameter_uq and scalar_unc_params:
-            n_samp = min(max(int(cfg.uncertainty.n_mc_samples), 4), 24)
-            # Fast single-energy evaluation helper on cluster model
+            n_budget = min(max(int(cfg.uncertainty.n_mc_samples), 4), max(int(cfg.uncertainty.max_mc_samples), 4))
+            mcse_tol = float(cfg.uncertainty.mcse_tol_mev)
             base_max_raw = max(float(np.max(rixs_intrinsic)), 1e-12)
-            for _ in range(n_samp):
+            for idx_mc in range(n_budget):
                 ov: dict[str, Any] = {}
                 for pname in scalar_unc_params:
                     spec = cfg.parameters[pname]
@@ -658,6 +701,17 @@ class UnifiedRIXSPredictor:
                     arr = arr / base_max_raw
                 uq_slices.append(arr)
                 uq_peaks.append(float(eloss[int(np.argmax(arr))]))
+                n_mc_executed = idx_mc + 1
+                if n_mc_executed >= 24 and mcse_tol > 0.0:
+                    mc_only = np.asarray(uq_peaks[1:], dtype=np.float64)
+                    cur_mcse = float(np.std(mc_only, ddof=1) / np.sqrt(len(mc_only)) * 1000.0)
+                    if cur_mcse <= mcse_tol:
+                        converged_mcse = True
+                        break
+
+        if len(uq_peaks) > 2:
+            mc_arr = np.asarray(uq_peaks[1:], dtype=np.float64)
+            peak_mcse_mev = float(np.std(mc_arr, ddof=1) / np.sqrt(len(mc_arr)) * 1000.0)
 
         stack = np.vstack(uq_slices)
         uq_bands = {
@@ -666,8 +720,12 @@ class UnifiedRIXSPredictor:
             "low_95": np.percentile(stack, 2.5, axis=0),
             "high_95": np.percentile(stack, 97.5, axis=0),
             "peak_std_mev": float(np.std(uq_peaks) * 1000.0),
+            "peak_mcse_mev": peak_mcse_mev,
+            "n_mc_executed": int(n_mc_executed),
+            "converged_mcse": bool(converged_mcse),
         }
 
+        prov["assumptions_used"] = sorted(set(extra_assumptions))
         tot_i = max(float(np.sum(rixs_intrinsic)), 1e-15)
         channel_breakdown = {
             "local_multiplet_fraction": float(np.sum(rixs_local) / tot_i),
@@ -675,6 +733,8 @@ class UnifiedRIXSPredictor:
             "collective_phonon_fraction": float(np.sum(rixs_phonon) / tot_i),
             "exclude_local_gs_manifold_dim": int(excl_dim),
             "double_counting_avoided": bool(cfg.channels.include_collective_magnon and excl_dim > 0),
+            "heuristic_channel_scaling": bool(use_heuristic_scaling),
+            "strict_physics": bool(cfg.strict_physics),
         }
 
         model_discrepancy = {

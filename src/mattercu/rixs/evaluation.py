@@ -25,8 +25,13 @@ class FrozenExperimentalBenchmark:
     resonance_energy_ev: float | None = None
     eloss_ev: np.ndarray | None = None
     intensity: np.ndarray | None = None
+    intensity_err: np.ndarray | None = None
     already_instrument_broadened: bool = True
+    q_rlu: list[float] | None = None
+    pol_in: str | None = None
+    temperature_k: float | None = None
     notes: str = ""
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not self.already_instrument_broadened:
@@ -38,6 +43,8 @@ class FrozenExperimentalBenchmark:
             self.eloss_ev = np.asarray(self.eloss_ev, dtype=np.float64)
         if self.intensity is not None:
             self.intensity = np.asarray(self.intensity, dtype=np.float64)
+        if self.intensity_err is not None:
+            self.intensity_err = np.asarray(self.intensity_err, dtype=np.float64)
 
     @classmethod
     def from_literature_entry(cls, entry_id: str) -> FrozenExperimentalBenchmark:
@@ -70,11 +77,18 @@ class BlindEvaluationMetrics:
     coverage_68: float | None
     coverage_95: float | None
     notes: str = ""
+    peak_error_mev_rms: float | None = None
+    matched_peaks: list[dict[str, float]] = field(default_factory=list)
+    missing_peaks_ev: list[float] = field(default_factory=list)
+    extra_peaks_ev: list[float] = field(default_factory=list)
+    weighted_chi2_red: float | None = None
+    full_spectrum_residual_max: float | None = None
 
 
 def evaluate_prediction_blind(
     result: Any,
     benchmark: FrozenExperimentalBenchmark,
+    peak_match_tol_ev: float = 0.25,
 ) -> BlindEvaluationMetrics:
     """Evaluate peak accuracy, spectral shape, resonance offset, and UQ coverage against a frozen dataset.
 
@@ -94,12 +108,50 @@ def evaluate_prediction_blind(
     pred_areas = [float(p["area"]) for p in result.peak_table]
 
     exp_peaks = np.asarray(benchmark.peak_positions_ev, dtype=np.float64)
-    if pred_peaks_ev:
-        errs_ev = [float(np.min(np.abs(np.asarray(pred_peaks_ev) - ep))) for ep in exp_peaks]
+    matched_peaks: list[dict[str, float]] = []
+    missing_peaks_ev: list[float] = []
+    extra_peaks_ev: list[float] = []
+    if pred_peaks_ev and len(exp_peaks) > 0:
+        # 1-to-1 closest-pair greedy assignment inside peak_match_tol_ev so missing & extra peaks are isolated
+        pairs: list[tuple[float, int, int]] = []
+        for ie, ep in enumerate(exp_peaks):
+            for ip, pp in enumerate(pred_peaks_ev):
+                pairs.append((abs(pp - float(ep)), ie, ip))
+        pairs.sort(key=lambda t: t[0])
+        used_e: set[int] = set()
+        used_p: set[int] = set()
+        errs_ev = [float("nan")] * len(exp_peaks)
+        for dist, ie, ip in pairs:
+            if ie in used_e or ip in used_p or dist > float(peak_match_tol_ev):
+                continue
+            used_e.add(ie)
+            used_p.add(ip)
+            errs_ev[ie] = dist
+            matched_peaks.append(
+                {
+                    "exp_ev": float(exp_peaks[ie]),
+                    "pred_ev": float(pred_peaks_ev[ip]),
+                    "abs_err_mev": float(dist * 1000.0),
+                }
+            )
+        missing_peaks_ev = [float(exp_peaks[ie]) for ie in range(len(exp_peaks)) if ie not in used_e]
+        extra_peaks_ev = [float(pred_peaks_ev[ip]) for ip in range(len(pred_peaks_ev)) if ip not in used_p]
+        valid_errs = [e for e in errs_ev if not np.isnan(e)]
+        if valid_errs:
+            peak_err_mev_mean = float(np.mean(valid_errs) * 1000.0)
+            peak_err_mev_rms = float(np.sqrt(np.mean(np.square(valid_errs))) * 1000.0)
+            peak_err_mev_max = float(np.max(valid_errs) * 1000.0)
+        else:
+            peak_err_mev_mean = float("nan")
+            peak_err_mev_rms = float("nan")
+            peak_err_mev_max = float("nan")
     else:
         errs_ev = [float("nan")] * len(exp_peaks)
-    peak_err_mev_mean = float(np.nanmean(errs_ev) * 1000.0)
-    peak_err_mev_max = float(np.nanmax(errs_ev) * 1000.0)
+        missing_peaks_ev = [float(x) for x in exp_peaks]
+        extra_peaks_ev = [float(x) for x in pred_peaks_ev]
+        peak_err_mev_mean = float("nan")
+        peak_err_mev_rms = float("nan")
+        peak_err_mev_max = float("nan")
 
     rel_area_err: float | None = None
     if benchmark.relative_peak_areas is not None and pred_areas:
@@ -123,6 +175,8 @@ def evaluate_prediction_blind(
     shape_cos: float | None = None
     cov_68: float | None = None
     cov_95: float | None = None
+    weighted_chi2_red: float | None = None
+    full_spec_res_max: float | None = None
 
     slice_keys = sorted(result.fixed_ein_slices.keys())
     if benchmark.eloss_ev is not None and benchmark.intensity is not None and slice_keys:
@@ -130,10 +184,16 @@ def evaluate_prediction_blind(
         pred_slice = np.interp(benchmark.eloss_ev, result.eloss_ev, result.fixed_ein_slices[res_key])
         ref = benchmark.intensity
         p_norm = pred_slice / max(float(np.max(pred_slice)), 1e-12)
-        r_norm = ref / max(float(np.max(ref)), 1e-12)
+        r_max = max(float(np.max(ref)), 1e-12)
+        r_norm = ref / r_max
+        res_arr = np.abs(p_norm - r_norm)
         shape_rmse = float(np.sqrt(np.mean((p_norm - r_norm) ** 2)))
+        full_spec_res_max = float(np.max(res_arr))
         denom = float(np.linalg.norm(p_norm) * np.linalg.norm(r_norm))
         shape_cos = float(np.dot(p_norm, r_norm) / max(denom, 1e-12))
+        if benchmark.intensity_err is not None and len(benchmark.intensity_err) == len(ref):
+            err_norm = np.maximum(benchmark.intensity_err / r_max, 1e-6)
+            weighted_chi2_red = float(np.mean(((p_norm - r_norm) / err_norm) ** 2))
 
         low68 = np.interp(benchmark.eloss_ev, result.eloss_ev, result.uq_bands["low_68"])
         high68 = np.interp(benchmark.eloss_ev, result.eloss_ev, result.uq_bands["high_68"])
@@ -165,6 +225,12 @@ def evaluate_prediction_blind(
         coverage_68=cov_68,
         coverage_95=cov_95,
         notes=note,
+        peak_error_mev_rms=peak_err_mev_rms,
+        matched_peaks=matched_peaks,
+        missing_peaks_ev=missing_peaks_ev,
+        extra_peaks_ev=extra_peaks_ev,
+        weighted_chi2_red=weighted_chi2_red,
+        full_spectrum_residual_max=full_spec_res_max,
     )
 
 
