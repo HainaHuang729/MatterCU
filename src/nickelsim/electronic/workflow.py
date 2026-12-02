@@ -89,6 +89,7 @@ class AbInitioWorkflowConfig:
     run_phonopy: bool = False
     phonopy_supercell: tuple[int, int, int] = (2, 2, 1)
     phonopy_displacement_ang: float = 0.01
+    exclude_bands: str | None = None
     slurm: SlurmConfig | None = None
 
 
@@ -106,6 +107,27 @@ class AbInitioWorkflowResult:
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
+def _count_excluded_bands(exclude_bands: str | None) -> int:
+    """Count total excluded band indices in a Wannier90 `exclude_bands` specification."""
+    if not exclude_bands:
+        return 0
+    count = 0
+    for token in exclude_bands.split(","):
+        part = token.strip()
+        if not part:
+            continue
+        if "-" in part:
+            lo_s, hi_s = part.split("-", 1)
+            lo, hi = int(lo_s.strip()), int(hi_s.strip())
+            if hi < lo:
+                raise ValueError(f"Invalid exclude_bands range '{part}'")
+            count += hi - lo + 1
+        else:
+            int(part)
+            count += 1
+    return count
+
+
 class AbInitioPipeline:
     """Orchestrate QE -> Wannier90 -> TB2J -> Phonopy directories, scripts, and parsing."""
 
@@ -117,8 +139,17 @@ class AbInitioPipeline:
         """Create staged directory layout, input decks, and execution scripts."""
         root = Path(workdir)
         root.mkdir(parents=True, exist_ok=True)
+        (root / "tmp").mkdir(exist_ok=True)
+        (root / "pseudo").mkdir(exist_ok=True)
         cfg = self.config
         created: dict[str, Path] = {}
+
+        cif_root = root / f"{cfg.prefix}.cif"
+        self.material.to_cif(cif_root)
+        created["cif"] = cif_root
+        poscar_root = root / "POSCAR"
+        self.material.to_poscar(poscar_root)
+        created["poscar"] = poscar_root
 
         if cfg.run_vc_relax:
             d_rel = root / "01_vc_relax"
@@ -137,6 +168,8 @@ class AbInitioPipeline:
                     hubbard_u=cfg.hubbard_u,
                     spin_polarized=cfg.spin_polarized,
                     starting_magnetization=cfg.starting_magnetization,
+                    outdir="../tmp",
+                    pseudo_dir="../pseudo",
                 ),
                 encoding="utf-8",
             )
@@ -144,6 +177,7 @@ class AbInitioPipeline:
 
         d_scf = root / "02_scf"
         d_scf.mkdir(exist_ok=True)
+        self.material.to_cif(d_scf / f"{cfg.prefix}.cif")
         scf_in = d_scf / "scf.in"
         scf_in.write_text(
             generate_qe_scf_input(
@@ -156,6 +190,8 @@ class AbInitioPipeline:
                 hubbard_u=cfg.hubbard_u,
                 spin_polarized=cfg.spin_polarized,
                 starting_magnetization=cfg.starting_magnetization,
+                outdir="../tmp",
+                pseudo_dir="../pseudo",
             ),
             encoding="utf-8",
         )
@@ -176,6 +212,8 @@ class AbInitioPipeline:
                 hubbard_u=cfg.hubbard_u,
                 spin_polarized=cfg.spin_polarized,
                 starting_magnetization=cfg.starting_magnetization,
+                outdir="../tmp",
+                pseudo_dir="../pseudo",
             ),
             encoding="utf-8",
         )
@@ -183,43 +221,116 @@ class AbInitioPipeline:
 
         d_wan = root / "04_wannier90"
         d_wan.mkdir(exist_ok=True)
-        win_path = d_wan / f"{cfg.prefix}.win"
-        win_path.write_text(
-            generate_wannier90_win(
-                self.material,
-                seedname=cfg.prefix,
-                num_wann=cfg.num_wann,
-                num_bands=cfg.num_bands,
-                projections=cfg.projections,
-                mp_grid=cfg.nscf_kgrid,
-                dis_win_min=cfg.dis_win_min,
-                dis_win_max=cfg.dis_win_max,
-                dis_froz_min=cfg.dis_froz_min,
-                dis_froz_max=cfg.dis_froz_max,
-            ),
-            encoding="utf-8",
-        )
-        created["wannier_win"] = win_path
-
-        pw2wan_path = d_wan / "pw2wan.in"
-        spin_comp = "up" if cfg.spin_polarized else "none"
-        pw2wan_path.write_text(
-            generate_pw2wannier90_input(cfg.prefix, cfg.prefix, spin_component=spin_comp),
-            encoding="utf-8",
-        )
-        created["pw2wan_in"] = pw2wan_path
+        win_num_bands = int(cfg.num_bands) - _count_excluded_bands(cfg.exclude_bands)
+        if win_num_bands < int(cfg.num_wann):
+            raise ValueError(
+                f"After excluding {cfg.exclude_bands!r}, remaining num_bands={win_num_bands} < num_wann={cfg.num_wann}."
+            )
+        if cfg.spin_polarized:
+            win_up_path = d_wan / f"{cfg.prefix}_up.win"
+            win_up_path.write_text(
+                generate_wannier90_win(
+                    self.material,
+                    seedname=f"{cfg.prefix}_up",
+                    num_wann=cfg.num_wann,
+                    num_bands=win_num_bands,
+                    projections=cfg.projections,
+                    mp_grid=cfg.nscf_kgrid,
+                    dis_win_min=cfg.dis_win_min,
+                    dis_win_max=cfg.dis_win_max,
+                    dis_froz_min=cfg.dis_froz_min,
+                    dis_froz_max=cfg.dis_froz_max,
+                    exclude_bands=cfg.exclude_bands,
+                ),
+                encoding="utf-8",
+            )
+            win_dn_path = d_wan / f"{cfg.prefix}_dn.win"
+            win_dn_path.write_text(
+                generate_wannier90_win(
+                    self.material,
+                    seedname=f"{cfg.prefix}_dn",
+                    num_wann=cfg.num_wann,
+                    num_bands=win_num_bands,
+                    projections=cfg.projections,
+                    mp_grid=cfg.nscf_kgrid,
+                    dis_win_min=cfg.dis_win_min,
+                    dis_win_max=cfg.dis_win_max,
+                    dis_froz_min=cfg.dis_froz_min,
+                    dis_froz_max=cfg.dis_froz_max,
+                    exclude_bands=cfg.exclude_bands,
+                ),
+                encoding="utf-8",
+            )
+            pw2wan_up = d_wan / "pw2wan_up.in"
+            pw2wan_up.write_text(
+                generate_pw2wannier90_input(
+                    cfg.prefix, f"{cfg.prefix}_up", spin_component="up", outdir="../tmp"
+                ),
+                encoding="utf-8",
+            )
+            pw2wan_dn = d_wan / "pw2wan_dn.in"
+            pw2wan_dn.write_text(
+                generate_pw2wannier90_input(
+                    cfg.prefix, f"{cfg.prefix}_dn", spin_component="down", outdir="../tmp"
+                ),
+                encoding="utf-8",
+            )
+            created["wannier_win"] = win_up_path
+            created["wannier_win_dn"] = win_dn_path
+            created["pw2wan_in"] = pw2wan_up
+            created["pw2wan_dn_in"] = pw2wan_dn
+            tb2j_up = f"../04_wannier90/{cfg.prefix}_up"
+            tb2j_dn = f"../04_wannier90/{cfg.prefix}_dn"
+        else:
+            win_path = d_wan / f"{cfg.prefix}.win"
+            win_path.write_text(
+                generate_wannier90_win(
+                    self.material,
+                    seedname=cfg.prefix,
+                    num_wann=cfg.num_wann,
+                    num_bands=win_num_bands,
+                    projections=cfg.projections,
+                    mp_grid=cfg.nscf_kgrid,
+                    dis_win_min=cfg.dis_win_min,
+                    dis_win_max=cfg.dis_win_max,
+                    dis_froz_min=cfg.dis_froz_min,
+                    dis_froz_max=cfg.dis_froz_max,
+                    exclude_bands=cfg.exclude_bands,
+                ),
+                encoding="utf-8",
+            )
+            pw2wan_path = d_wan / "pw2wan.in"
+            pw2wan_path.write_text(
+                generate_pw2wannier90_input(
+                    cfg.prefix, cfg.prefix, spin_component="none", outdir="../tmp"
+                ),
+                encoding="utf-8",
+            )
+            created["wannier_win"] = win_path
+            created["pw2wan_in"] = pw2wan_path
+            tb2j_up = f"../04_wannier90/{cfg.prefix}"
+            tb2j_dn = f"../04_wannier90/{cfg.prefix}"
 
         d_tb2j = root / "05_tb2j"
         d_tb2j.mkdir(exist_ok=True)
-        efermi_flag = f"--efermi {cfg.tb2j_efermi_ev:.6f}" if cfg.tb2j_efermi_ev is not None else ""
+        mag_elements = " ".join(dict.fromkeys(s.species for s in self.material.magnetic_sites))
+        elem_flag = f"--elements {mag_elements}" if mag_elements else ""
+        if cfg.tb2j_efermi_ev is not None:
+            efermi_setup = f"EFERMI={cfg.tb2j_efermi_ev:.6f}"
+        else:
+            efermi_setup = (
+                "EFERMI=$(grep -i 'Fermi energy' ../02_scf/scf.out | tail -n 1 | "
+                "awk '{for(i=1;i<=NF;i++) if($i~/^-?[0-9]+\\.[0-9]+$/) v=$i} END{print v}')"
+            )
         tb2j_sh = d_tb2j / "run_tb2j.sh"
         tb2j_sh.write_text(
             "\n".join(
                 [
                     "#!/bin/bash",
                     "set -euo pipefail",
-                    f"wann2J.py --posfile ../02_scf/{cfg.prefix}.cif --prefix_up {cfg.prefix} "
-                    f"--prefix_down {cfg.prefix} {efermi_flag} --rcut {cfg.tb2j_rcut_ang:.2f} "
+                    efermi_setup,
+                    f'wann2J.py --posfile ../POSCAR --prefix_up {tb2j_up} '
+                    f'--prefix_down {tb2j_dn} {elem_flag} --efermi "${{EFERMI}}" --rcut {cfg.tb2j_rcut_ang:.2f} '
                     f"--kmesh {cfg.nscf_kgrid[0]} {cfg.nscf_kgrid[1]} {cfg.nscf_kgrid[2]}",
                     "",
                 ]
@@ -252,7 +363,21 @@ class AbInitioPipeline:
             [
                 "(cd 02_scf && ${MPIRUN} pw.x -in scf.in > scf.out)",
                 "(cd 03_nscf && ${MPIRUN} pw.x -in nscf.in > nscf.out)",
-                f"(cd 04_wannier90 && wannier90.x -pp {cfg.prefix} && ${{MPIRUN}} pw2wannier90.x -in pw2wan.in > pw2wan.out && wannier90.x {cfg.prefix})",
+            ]
+        )
+        if cfg.spin_polarized:
+            run_lines.extend(
+                [
+                    f"(cd 04_wannier90 && wannier90.x -pp {cfg.prefix}_up && ${{MPIRUN}} pw2wannier90.x -in pw2wan_up.in > pw2wan_up.out && wannier90.x {cfg.prefix}_up)",
+                    f"(cd 04_wannier90 && wannier90.x -pp {cfg.prefix}_dn && ${{MPIRUN}} pw2wannier90.x -in pw2wan_dn.in > pw2wan_dn.out && wannier90.x {cfg.prefix}_dn)",
+                ]
+            )
+        else:
+            run_lines.append(
+                f"(cd 04_wannier90 && wannier90.x -pp {cfg.prefix} && ${{MPIRUN}} pw2wannier90.x -in pw2wan.in > pw2wan.out && wannier90.x {cfg.prefix})"
+            )
+        run_lines.extend(
+            [
                 "(cd 05_tb2j && bash run_tb2j.sh)",
                 "",
             ]

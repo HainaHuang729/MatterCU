@@ -170,14 +170,28 @@ def parse_tb2j_exchange(
             continue
 
         # Parse primary bond row:
-        # Format: "Ni1   Ni2   ( 1,  0,  0)   -16.5000   3.9200" (or space-separated R without parens)
-        m_paren = re.match(
+        # Format 1 (TB2J v0.9.x): "   Ni1   Ni1   (  1,   0,   0)  -16.5000   ( 3.920,  0.000,  0.000)  3.920"
+        # Format 2 (simplified):  "Ni1   Ni2   ( 1,  0,  0)   -16.5000   3.9200"
+        m_vec = re.match(
             r"^(\S+)\s+(\S+)\s+\(([^)]+)\)\s+([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)"
-            r"(?:\s+([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?))?",
+            r"\s+\(([^)]+)\)\s+([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)",
             raw,
         )
-        if m_paren:
-            lbl_a, lbl_b, r_str, j_str, dist_str = m_paren.groups()
+        m_paren = (
+            None
+            if m_vec
+            else re.match(
+                r"^(\S+)\s+(\S+)\s+\(([^)]+)\)\s+([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)"
+                r"(?:\s+([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?))?",
+                raw,
+            )
+        )
+        match = m_vec or m_paren
+        if match:
+            if m_vec:
+                lbl_a, lbl_b, r_str, j_str, _vec_str, dist_str = m_vec.groups()
+            else:
+                lbl_a, lbl_b, r_str, j_str, dist_str = m_paren.groups()  # type: ignore[union-attr]
             sub_a = _resolve_site_index(lbl_a, site_label_to_sublattice)
             sub_b = _resolve_site_index(lbl_b, site_label_to_sublattice)
             dR = _parse_tuple_ints(r_str)
@@ -186,14 +200,19 @@ def parse_tb2j_exchange(
             dmi = np.zeros(3, dtype=np.float64)
             j_ani = np.zeros((3, 3), dtype=np.float64)
 
-            # Look ahead for optional DMI / J_ani sub-lines
+            # Look ahead for optional J_iso / DMI / J_ani / Combined J tensor sub-lines
             j = i + 1
             while j < len(lines):
                 nxt = lines[j].strip()
-                if nxt.startswith("DMI:"):
+                if not nxt or nxt.startswith("---") or nxt.startswith("==="):
+                    break
+                if nxt.startswith("J_iso:") or nxt.startswith("dJ/dx:") or nxt.startswith("d2J/dx2:"):
+                    j += 1
+                    continue
+                if "DMI:" in nxt and not nxt.startswith("[Debug!]") and not nxt.startswith("[Experimental!]"):
                     dmi = _parse_tuple_floats(nxt.split("DMI:", 1)[1], 3)
                     j += 1
-                elif nxt.startswith("J_ani:"):
+                elif "J_ani:" in nxt:
                     mat_vals: list[float] = []
                     rest = nxt.split("J_ani:", 1)[1].strip()
                     if rest:
@@ -207,6 +226,9 @@ def parse_tb2j_exchange(
                         j += 1
                     if len(mat_vals) == 9:
                         j_ani = np.array(mat_vals, dtype=np.float64).reshape(3, 3)
+                elif nxt.startswith("Combined J tensor"):
+                    # Skip the 3-row combined matrix so next iteration moves to the next separator/bond
+                    j += 4
                 else:
                     break
 

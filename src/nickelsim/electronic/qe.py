@@ -36,58 +36,98 @@ _ATOMIC_MASSES: dict[str, float] = {
 }
 
 
-def _validate_pseudopotentials(material: Material, pseudopotentials: dict[str, str]) -> list[str]:
-    unique_species = list(dict.fromkeys(s.species for s in material.sites))
-    for sp in unique_species:
-        if sp not in pseudopotentials:
+def _resolve_qe_species(
+    material: Material,
+    pseudopotentials: dict[str, str],
+    starting_magnetization: dict[str, float] | None = None,
+) -> tuple[list[str], list[str], dict[str, str]]:
+    """Resolve QE species tags (per-element or per-site-label for AFM) and validate UPFs."""
+    site_tags: list[str] = []
+    tag_to_element: dict[str, str] = {}
+    for s in material.sites:
+        tag = s.label if (starting_magnetization and s.label in starting_magnetization) else s.species
+        site_tags.append(tag)
+        tag_to_element.setdefault(tag, s.species)
+
+    unique_tags = list(dict.fromkeys(site_tags))
+    for tag in unique_tags:
+        elem = tag_to_element[tag]
+        if tag not in pseudopotentials and elem not in pseudopotentials:
             raise ValueError(
-                f"Missing pseudopotential filename for species '{sp}' in `pseudopotentials`."
+                f"Missing pseudopotential filename for species '{elem}' (tag '{tag}') in `pseudopotentials`."
             )
-    return unique_species
+    return unique_tags, site_tags, tag_to_element
 
 
 def _format_pw_cards(
     material: Material,
-    unique_species: Sequence[str],
+    unique_tags: Sequence[str],
+    site_tags: Sequence[str],
+    tag_to_element: dict[str, str],
     pseudopotentials: dict[str, str],
-    hubbard_u: dict[str, float] | None = None,
 ) -> list[str]:
     lines = ["ATOMIC_SPECIES"]
-    for sp in unique_species:
-        mass = _ATOMIC_MASSES.get(sp, 50.0)
-        lines.append(f"  {sp:<4s} {mass:8.4f} {pseudopotentials[sp]}")
+    for tag in unique_tags:
+        elem = tag_to_element[tag]
+        mass = _ATOMIC_MASSES.get(elem, 50.0)
+        upf = pseudopotentials.get(tag) or pseudopotentials[elem]
+        lines.append(f"  {tag:<4s} {mass:8.4f} {upf}")
 
     lines.append("CELL_PARAMETERS angstrom")
     for row in material.lattice:
         lines.append(f"  {row[0]:16.10f} {row[1]:16.10f} {row[2]:16.10f}")
 
     lines.append("ATOMIC_POSITIONS crystal")
-    for s in material.sites:
+    for tag, s in zip(site_tags, material.sites):
         fx, fy, fz = s.frac_coords
-        lines.append(f"  {s.species:<4s} {fx:14.10f} {fy:14.10f} {fz:14.10f}")
+        lines.append(f"  {tag:<4s} {fx:14.10f} {fy:14.10f} {fz:14.10f}")
+    return lines
 
-    if hubbard_u:
-        lines.append("HUBBARD (ortho-atomic)")
-        for orbital_key, u_val in hubbard_u.items():
-            lines.append(f"  U {orbital_key} {float(u_val):.4f}")
+
+def _format_hubbard_card(
+    hubbard_u: dict[str, float] | None,
+    unique_tags: Sequence[str],
+    tag_to_element: dict[str, str],
+) -> list[str]:
+    if not hubbard_u:
+        return []
+    lines = ["HUBBARD (ortho-atomic)"]
+    for orbital_key, u_val in hubbard_u.items():
+        if "-" in orbital_key:
+            sp_part, orb_part = orbital_key.split("-", 1)
+            matching_tags = (
+                [sp_part]
+                if sp_part in unique_tags
+                else [t for t in unique_tags if tag_to_element[t] == sp_part]
+            )
+            if matching_tags:
+                for tag in matching_tags:
+                    lines.append(f"  U {tag}-{orb_part} {float(u_val):.4f}")
+                continue
+        lines.append(f"  U {orbital_key} {float(u_val):.4f}")
     return lines
 
 
 def _format_system_magnetization(
     material: Material,
-    unique_species: Sequence[str],
+    unique_tags: Sequence[str],
+    site_tags: Sequence[str],
+    tag_to_element: dict[str, str],
     spin_polarized: bool,
     starting_magnetization: dict[str, float] | None,
 ) -> list[str]:
     if not spin_polarized:
         return []
     lines: list[str] = []
-    for idx, sp in enumerate(unique_species, start=1):
-        mag = (
-            float(starting_magnetization[sp])
-            if (starting_magnetization and sp in starting_magnetization)
-            else (0.5 if any(s.species == sp and s.magnetic for s in material.sites) else 0.0)
-        )
+    for idx, tag in enumerate(unique_tags, start=1):
+        elem = tag_to_element[tag]
+        if starting_magnetization and tag in starting_magnetization:
+            mag = float(starting_magnetization[tag])
+        elif starting_magnetization and elem in starting_magnetization:
+            mag = float(starting_magnetization[elem])
+        else:
+            has_mag = any(st == tag and s.magnetic for st, s in zip(site_tags, material.sites))
+            mag = 0.5 if has_mag else 0.0
         lines.append(f"  starting_magnetization({idx}) = {mag:.4f},")
     return lines
 
@@ -102,47 +142,50 @@ def generate_qe_scf_input(
     hubbard_u: dict[str, float] | None = None,
     spin_polarized: bool = True,
     starting_magnetization: dict[str, float] | None = None,
+    outdir: str = "./tmp",
+    pseudo_dir: str = "./pseudo",
 ) -> str:
     """Generate a Quantum ESPRESSO `pw.x` SCF input script from `Material`.
 
     Requires explicit `pseudopotentials` mapping for every chemical species present;
     never guesses missing pseudopotential filenames or Hubbard U values.
     """
-    unique_species = _validate_pseudopotentials(material, pseudopotentials)
+    unique_tags, site_tags, tag_to_element = _resolve_qe_species(
+        material, pseudopotentials, starting_magnetization if spin_polarized else None
+    )
     nspin = 2 if spin_polarized else 1
     lines = [
         "&CONTROL",
         "  calculation = 'scf',",
         f"  prefix = '{prefix}',",
-        "  outdir = './tmp',",
-        "  pseudo_dir = './pseudo',",
+        f"  outdir = '{outdir}',",
+        f"  pseudo_dir = '{pseudo_dir}',",
         "  tprnfor = .true.,",
         "  tstress = .true.,",
         "/",
         "&SYSTEM",
         "  ibrav = 0,",
         f"  nat = {len(material.sites)},",
-        f"  ntyp = {len(unique_species)},",
+        f"  ntyp = {len(unique_tags)},",
         f"  ecutwfc = {float(ecutwfc_ry):.2f},",
         f"  ecutrho = {float(ecutrho_ry):.2f},",
         "  occupations = 'smearing',",
         "  smearing = 'mv',",
         "  degauss = 0.01,",
         f"  nspin = {nspin},",
-        *_format_system_magnetization(material, unique_species, spin_polarized, starting_magnetization),
+        *_format_system_magnetization(
+            material, unique_tags, site_tags, tag_to_element, spin_polarized, starting_magnetization
+        ),
         "/",
         "&ELECTRONS",
         "  conv_thr = 1.0d-9,",
         "  mixing_beta = 0.3,",
         "/",
-        *_format_pw_cards(material, unique_species, pseudopotentials, hubbard_u=None),
+        *_format_pw_cards(material, unique_tags, site_tags, tag_to_element, pseudopotentials),
         "K_POINTS automatic",
         f"  {int(kgrid[0])} {int(kgrid[1])} {int(kgrid[2])} 0 0 0",
+        *_format_hubbard_card(hubbard_u, unique_tags, tag_to_element),
     ]
-    if hubbard_u:
-        lines.append("HUBBARD (ortho-atomic)")
-        for orbital_key, u_val in hubbard_u.items():
-            lines.append(f"  U {orbital_key} {float(u_val):.4f}")
     return "\n".join(lines) + "\n"
 
 
@@ -161,17 +204,21 @@ def generate_qe_vc_relax_input(
     etot_conv_thr: float = 1e-5,
     forc_conv_thr: float = 1e-4,
     press_conv_thr_kbar: float = 0.5,
+    outdir: str = "./tmp",
+    pseudo_dir: str = "./pseudo",
 ) -> str:
     """Generate a Quantum ESPRESSO `pw.x` variable-cell relaxation (`vc-relax`) input."""
-    unique_species = _validate_pseudopotentials(material, pseudopotentials)
+    unique_tags, site_tags, tag_to_element = _resolve_qe_species(
+        material, pseudopotentials, starting_magnetization if spin_polarized else None
+    )
     nspin = 2 if spin_polarized else 1
     press_kbar = float(press_gpa) * 10.0
     lines = [
         "&CONTROL",
         "  calculation = 'vc-relax',",
         f"  prefix = '{prefix}',",
-        "  outdir = './tmp',",
-        "  pseudo_dir = './pseudo',",
+        f"  outdir = '{outdir}',",
+        f"  pseudo_dir = '{pseudo_dir}',",
         "  tprnfor = .true.,",
         "  tstress = .true.,",
         f"  etot_conv_thr = {float(etot_conv_thr):.3e},",
@@ -180,14 +227,16 @@ def generate_qe_vc_relax_input(
         "&SYSTEM",
         "  ibrav = 0,",
         f"  nat = {len(material.sites)},",
-        f"  ntyp = {len(unique_species)},",
+        f"  ntyp = {len(unique_tags)},",
         f"  ecutwfc = {float(ecutwfc_ry):.2f},",
         f"  ecutrho = {float(ecutrho_ry):.2f},",
         "  occupations = 'smearing',",
         "  smearing = 'mv',",
         "  degauss = 0.01,",
         f"  nspin = {nspin},",
-        *_format_system_magnetization(material, unique_species, spin_polarized, starting_magnetization),
+        *_format_system_magnetization(
+            material, unique_tags, site_tags, tag_to_element, spin_polarized, starting_magnetization
+        ),
         "/",
         "&ELECTRONS",
         "  conv_thr = 1.0d-9,",
@@ -202,14 +251,11 @@ def generate_qe_vc_relax_input(
         f"  press_conv_thr = {float(press_conv_thr_kbar):.4f},",
         f"  cell_dofree = '{cell_dofree}',",
         "/",
-        *_format_pw_cards(material, unique_species, pseudopotentials, hubbard_u=None),
+        *_format_pw_cards(material, unique_tags, site_tags, tag_to_element, pseudopotentials),
         "K_POINTS automatic",
         f"  {int(kgrid[0])} {int(kgrid[1])} {int(kgrid[2])} 0 0 0",
+        *_format_hubbard_card(hubbard_u, unique_tags, tag_to_element),
     ]
-    if hubbard_u:
-        lines.append("HUBBARD (ortho-atomic)")
-        for orbital_key, u_val in hubbard_u.items():
-            lines.append(f"  U {orbital_key} {float(u_val):.4f}")
     return "\n".join(lines) + "\n"
 
 
@@ -224,9 +270,13 @@ def generate_qe_nscf_input(
     hubbard_u: dict[str, float] | None = None,
     spin_polarized: bool = True,
     starting_magnetization: dict[str, float] | None = None,
+    outdir: str = "./tmp",
+    pseudo_dir: str = "./pseudo",
 ) -> str:
     """Generate a Quantum ESPRESSO `pw.x` NSCF input with uniform crystal k-mesh for Wannier90."""
-    unique_species = _validate_pseudopotentials(material, pseudopotentials)
+    unique_tags, site_tags, tag_to_element = _resolve_qe_species(
+        material, pseudopotentials, starting_magnetization if spin_polarized else None
+    )
     nspin = 2 if spin_polarized else 1
     nx, ny, nz = (int(kgrid[0]), int(kgrid[1]), int(kgrid[2]))
     total_k = nx * ny * nz
@@ -236,13 +286,13 @@ def generate_qe_nscf_input(
         "&CONTROL",
         "  calculation = 'nscf',",
         f"  prefix = '{prefix}',",
-        "  outdir = './tmp',",
-        "  pseudo_dir = './pseudo',",
+        f"  outdir = '{outdir}',",
+        f"  pseudo_dir = '{pseudo_dir}',",
         "/",
         "&SYSTEM",
         "  ibrav = 0,",
         f"  nat = {len(material.sites)},",
-        f"  ntyp = {len(unique_species)},",
+        f"  ntyp = {len(unique_tags)},",
         f"  ecutwfc = {float(ecutwfc_ry):.2f},",
         f"  ecutrho = {float(ecutrho_ry):.2f},",
         "  occupations = 'smearing',",
@@ -254,7 +304,11 @@ def generate_qe_nscf_input(
     ]
     if nbnd is not None:
         lines.append(f"  nbnd = {int(nbnd)},")
-    lines.extend(_format_system_magnetization(material, unique_species, spin_polarized, starting_magnetization))
+    lines.extend(
+        _format_system_magnetization(
+            material, unique_tags, site_tags, tag_to_element, spin_polarized, starting_magnetization
+        )
+    )
     lines.extend(
         [
             "/",
@@ -262,7 +316,7 @@ def generate_qe_nscf_input(
             "  conv_thr = 1.0d-9,",
             "  mixing_beta = 0.3,",
             "/",
-            *_format_pw_cards(material, unique_species, pseudopotentials, hubbard_u=None),
+            *_format_pw_cards(material, unique_tags, site_tags, tag_to_element, pseudopotentials),
             "K_POINTS crystal",
             f"{total_k}",
         ]
@@ -273,10 +327,7 @@ def generate_qe_nscf_input(
                 lines.append(
                     f"  {ix / nx:12.8f} {iy / ny:12.8f} {iz / nz:12.8f} {weight:14.10f}"
                 )
-    if hubbard_u:
-        lines.append("HUBBARD (ortho-atomic)")
-        for orbital_key, u_val in hubbard_u.items():
-            lines.append(f"  U {orbital_key} {float(u_val):.4f}")
+    lines.extend(_format_hubbard_card(hubbard_u, unique_tags, tag_to_element))
     return "\n".join(lines) + "\n"
 
 
@@ -304,7 +355,7 @@ def generate_pw2wannier90_input(
 
 
 def parse_qe_scf_output(path: str | Path) -> dict[str, Any]:
-    """Parse converged energy, Fermi energy, and magnetizations from Quantum ESPRESSO `pw.out`."""
+    """Parse converged energy, Fermi energy, magnetizations, and forces from QE `pw.out`."""
     text = Path(path).read_text(encoding="utf-8")
     converged = "convergence has been achieved" in text
 
@@ -312,10 +363,28 @@ def parse_qe_scf_output(path: str | Path) -> dict[str, Any]:
     total_energy_ry = float(e_matches[-1]) if e_matches else None
 
     ef_matches = re.findall(r"the Fermi energy is\s+([-+]?\d+\.\d+)\s+ev", text, flags=re.IGNORECASE)
+    if not ef_matches:
+        ef_matches = re.findall(
+            r"spin up/down Fermi energies are\s+([-+]?\d+\.\d+)", text, flags=re.IGNORECASE
+        )
     fermi_ev = float(ef_matches[-1]) if ef_matches else None
 
     tot_mag_matches = re.findall(r"total magnetization\s+=\s+([-+]?\d+\.\d+)\s+Bohr mag/cell", text)
     abs_mag_matches = re.findall(r"absolute magnetization\s+=\s+([-+]?\d+\.\d+)\s+Bohr mag/cell", text)
+
+    nat_m = re.search(r"number of atoms/cell\s*=\s*(\d+)", text)
+    force_matches = re.findall(
+        r"atom\s+\d+\s+type\s+\d+\s+force\s*=\s*([-+]?\d+\.\d+)\s+([-+]?\d+\.\d+)\s+([-+]?\d+\.\d+)",
+        text,
+    )
+    forces_ry_bohr: np.ndarray | None = None
+    if force_matches:
+        arr = np.array([[float(x) for x in row] for row in force_matches], dtype=np.float64)
+        if nat_m is not None:
+            nat = int(nat_m.group(1))
+            if len(arr) >= nat:
+                arr = arr[-nat:]
+        forces_ry_bohr = arr
 
     return {
         "converged": converged,
@@ -324,6 +393,7 @@ def parse_qe_scf_output(path: str | Path) -> dict[str, Any]:
         "fermi_energy_ev": fermi_ev,
         "total_magnetization_bohr": float(tot_mag_matches[-1]) if tot_mag_matches else None,
         "absolute_magnetization_bohr": float(abs_mag_matches[-1]) if abs_mag_matches else None,
+        "forces_ry_bohr": forces_ry_bohr,
     }
 
 

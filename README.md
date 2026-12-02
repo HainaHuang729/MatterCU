@@ -64,6 +64,14 @@ nickelsim validate
 - **Module H (`nickelsim.screening`)**: High-throughput structure candidate generators (`CandidateGenerator`), multi-stage physical/stability filtering, Goldberg Pareto non-dominated ranking, propagated uncertainties, explicit model limitations, and experimental guidance (`MaterialsScreener`).
 - **Module I (`nickelsim.uncertainty`)**: Pure NumPy/SciPy `GaussianProcessSurrogate` (ARD Matérn-5/2 & RBF), `BayesianOptimizer`, `AffineInvariantMCMC` (Goodman–Weare stretch moves + split-$\hat{R}$), `SimulationBasedInference` (ABC + local-linear adjustment), global `sobol_sensitivity_analysis`, and `propagate_parameter_uncertainty`.
 
+## End-to-End Cluster Ab-Initio Validation (`NdNiO2`, CUHK CHPC)
+
+Verified end-to-end execution of Quantum ESPRESSO `7.6` $\rightarrow$ Wannier90 `3.1.0` $\rightarrow$ `TB2J 0.9.22` / `EDRIXS 0.3.0` / `Phonopy 4.13.0` $\rightarrow$ `NickelSim` is archived in [benchmarks/results/abinitio_ndnio2_chpc_summary.json](benchmarks/results/abinitio_ndnio2_chpc_summary.json) and plotted in [benchmarks/results/fig11_abinitio_ndnio2_e2e.png](benchmarks/results/fig11_abinitio_ndnio2_e2e.png) (full report in [docs/validation_report.md](docs/validation_report.md)):
+
+- **AFM PBE+$U$ $\rightarrow$ TB2J $\rightarrow$ LSWT/RIXS**: Matched 8-atom G-type AFM (`U=5.0 eV`, 32-WF Wannier90) yields $J_1^{\mathrm{NS}} = +44.67\text{ meV}$ (40 undirected bonds) and zone-boundary magnon $\omega(0.5, 0, 0) = 87.80\text{ meV}$.
+- **NM PBE $\rightarrow$ 5-WF Wannier90 $\rightarrow$ Live EDRIXS `0.3.0`**: Bare hole crystal field (`dz2=1.80 eV`, `dxz/dyz=1.54 eV`, `dxy=1.47 eV` above `dx2-y2`) matches `AtomicRIXSModel` initial $3d^9$ multiplet levels to $\Delta E_{\max} = 9.97 \times 10^{-7}\text{ eV}$.
+- **QE Forces $\rightarrow$ Live Phonopy `4.13.0`**: $2 \times 2 \times 1$ supercell (`Ni` USPP + `Nd/O` PAW, `75/600 Ry`) gives $\le 0.017\text{ meV}$ harmonic force-energy consistency, dynamically stable modes (`max = 16.35 THz`), and $C_V(300\text{ K}) = 87.51\text{ J/K/mol}$ (`20/20` live CHPC `pytest` pass).
+
 ## License
 
 BSD-3-Clause (see [LICENSE](LICENSE)). External GPL tools (Quantum ESPRESSO, Wannier90, EDRIXS) are interfaced strictly via subprocess and file I/O in Phase 3 without vendoring or linking.

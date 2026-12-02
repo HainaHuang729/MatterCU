@@ -21,6 +21,8 @@ benchmarks/results/*.png
 benchmarks/results/*.json
 examples/output/
 !benchmarks/results/.gitkeep
+!benchmarks/results/abinitio_ndnio2_chpc_summary.json
+!benchmarks/results/fig11_abinitio_ndnio2_e2e.png
 
 # OS / Editor
 .DS_Store

@@ -112,3 +112,35 @@ Measured directly on CUHK CHPC GPU node `chpc-gpu038` (**`NVIDIA L40S, 46068 MiB
   - $L = 64$ (`8,192` spins): CPU `0.109M` vs GPU `16.455M` spin-steps/s (**`150.6×`**)
   - $L = 128$ (`32,768` spins): CPU `0.109M` vs GPU `24.818M` spin-steps/s (**`228.3×`**)
   - $L = 256$ (`131,072` spins): CPU `0.105M` vs GPU `29.170M` spin-steps/s (**`278.3×`**, `50.01 s` CPU vs `0.90 s` GPU).
+
+---
+
+## 12. Real End-to-End Ab-Initio Validation on CUHK CHPC (`NdNiO2`)
+
+All ab-initio interfaces (`nickelsim.electronic` + `nickelsim.rixs.edrixs_interface`) were executed end-to-end on real HPC compute nodes (CUHK CHPC, `chpc` CPU nodes) for infinite-layer $\mathrm{NdNiO_2}$ (`data_category = "dft_computed"`, `parameter_source = "ab_initio"`). Full archived outputs and Figure 11 (`fig11_abinitio_ndnio2_e2e.png`) are stored in [`benchmarks/results/abinitio_ndnio2_chpc_summary.json`](../benchmarks/results/abinitio_ndnio2_chpc_summary.json) via [`benchmarks/benchmark_abinitio_cluster_e2e.py`](../benchmarks/benchmark_abinitio_cluster_e2e.py).
+
+### 12.1 Software Stack & Pseudopotentials (SHA-256)
+- **Toolchain**: Python `3.11.18`, Quantum ESPRESSO `7.6`, Wannier90 `3.1.0`, TB2J `0.9.22`, EDRIXS `0.3.0`, Phonopy `4.13.0`.
+- **Pseudopotentials (`pslibrary 1.0.0`)**:
+  - `Nd.pbe-spdn-kjpaw_psl.1.0.0.UPF`: `18a3835e6437aa953c8a5b783aae1f5b8c83e48f0fa699f8992f6754bdc35101` ($4f$ frozen in core)
+  - `Ni.pbe-spn-kjpaw_psl.1.0.0.UPF`: `f06a3d4b3c29540dd0455c0e4dc99a7021cd5ba36458bc0e13ab9cd3a27efc5a`
+  - `Ni.pbe-spn-rrkjus_psl.1.0.0.UPF`: `2209fbc6829eef5a289ec6a3d248825e1f3deb1cf1332bf2081d01ee3225ed0c`
+  - `O.pbe-n-kjpaw_psl.1.0.0.UPF`: `6d4f573d1f5d8fab1d334ed76fefbac21fdbb2c406af7f85ab8c6aab0e84ccc0`
+
+### 12.2 Verified Quantitative Results
+- **Magnetic PBE+$U$ $\rightarrow$ Wannier90 (32 WF) $\rightarrow$ TB2J $\rightarrow$ LSWT + RIXS**:
+  - Matched 8-atom $\sqrt{2}\times\sqrt{2}\times 1$ supercell (`U(Ni-3d) = 5.0 eV`, `ecutwfc = 60.0 Ry`, `6x6x6` SCF, `4x4x4` NSCF): G-type AFM converged to `-2024.01668375 Ry` (`E_F = 13.7195 eV`, `total mag = 0.00 uB`, `abs mag = 2.22 uB`, QE site moments `Ni1 = +0.9241 uB`, `Ni2 = -0.9232 uB`); FM-8 converged to `-2024.02053695 Ry` (`E_FM - E_AFM = -52.43 meV`).
+  - Projected `num_iter = 0` Wannier90 (`Ni:d; Nd:d; O:p`, `Omega Total = 38.558298 A^2`) fed directly into `TB2J 0.9.22` gave `Ni1 = +0.8945 uB`, `Ni2 = -0.8942 uB`, 40 undirected bonds across 8 shells, dominant in-plane antiferromagnetic nearest-neighbor exchange **`J1^NS = +44.6656 meV`** (`J^TB2J = -5.5832 meV` at `3.920 A`), next-NN `J2^NS = +0.7780 meV` (`5.544 A`), and out-of-plane `Jz1^NS = +0.2360 meV` (`3.281 A`).
+  - `LSWTSolver` on all 40 TB2J bonds gives zone-boundary magnon energy **`omega(0.5, 0, 0) = 87.80 meV`** (`max = 88.18 meV`) and continuous magnon dispersion overlaid with `VirtualSpectrometer` Ni $L_3$ RIXS (`omega_in = 853.0 eV`, `2theta = 150 deg`).
+- **Non-Magnetic PBE $\rightarrow$ Wannier90 (5 WF) $\rightarrow$ Live External EDRIXS 0.3.0**:
+  - Non-magnetic primitive `NdNiO2` (`E_F = 14.5935 eV`, `Ni:d`, `num_iter = 0`, `Omega Total = 6.076823 A^2`) yields bare hole crystal-field splittings `[1.8024, 1.5408, 1.5408, 0.0000, 1.4654] eV` (`dz2, dxz, dyz, dx2-y2, dxy`) and NN hopping `t1(dx2-y2) = -0.3700 eV` (giving strong-coupling `4 t1^2 / U_eff = 109.54 meV` at `U_eff = 5.0 eV`, demonstrating why linear-response `TB2J` gives more realistic `44.67 meV` screening).
+  - Running external `edrixs 0.3.0` (`ed_1v1c_py`, `rixs_1v1c_py`, `zeta_3d = 0.08 eV`, `zeta_2p = 11.5 eV`, `gamma = 0.30 eV`, `40 meV` FWHM) against `AtomicRIXSModel` yields **maximum initial-state eigenvalue difference `9.97e-7 eV`** and identical Ni $L_3$ $dd$ RIXS spectral weights.
+- **QE Forces $\rightarrow$ Live Phonopy `4.13.0` (`2x2x1` supercell)**:
+  - Using mixed `Ni.pbe-spn-rrkjus` USPP + `Nd/O PAW` (`75/600 Ry`, `3x3x4` k-grid, 3 displacements of `0.015 A`), all SCFs converged with zero `negative rho` and harmonic force-energy consistency `|dE - (-0.5 F·dr)|`: `0.017 meV` (`disp-001`), `0.00035 meV` (`disp-002`), `0.002 meV` (`disp-003`).
+  - Phonon dispersion is dynamically stable across $\Gamma$–$X$–$M$–$\Gamma$–$Z$ (`is_stable = True`, `min_freq = 4.24e-8 THz`, `max_freq = 16.35 THz`, **`Cv(300 K) = 87.51 J/K/mol`**).
+- **CHPC Live Verification Suite**: `pytest tests/test_phase3_abinitio.py tests/test_electronic_and_sensitivity.py tests/test_rixs_pipeline.py -v` passed **`20/20`** in `6.66 s` (`HAS_PHONOPY=True`, `HAS_EDRIXS=True`).
+
+### 12.3 Real-World Bugs Exposed & Fixed + Physical Caveats
+- **Interface & parser bugs caught on live CHPC outputs**: per-site AFM species/Hubbard expansion and `forces_ry_bohr` parsing in [`qe.py`](../src/nickelsim/electronic/qe.py); `exclude_bands`/`num_iter`/`dis_num_iter` in [`wannier90.py`](../src/nickelsim/electronic/wannier90.py); `POSCAR` alignment + dual-spin Wannier90/TB2J staging in [`workflow.py`](../src/nickelsim/electronic/workflow.py); `TB2J 0.9.22` vector-column parser in [`tb2j.py`](../src/nickelsim/electronic/tb2j.py); and `edrixs 0.3.0` driver API + core-hole resonance alignment + polarization averaging in [`edrixs_interface.py`](../src/nickelsim/rixs/edrixs_interface.py).
+- **Numerical diagnostic**: `Ni.pbe-spn-kjpaw` exhibited a PAW one-center charge-ringing artifact (`negative rho` up to `0.22` at `60/480 Ry` and `0.099` at `80/800 Ry`) upon inversion-symmetry breaking in the `2x2x1` supercell; switching `Ni` to `Ni.pbe-spn-rrkjus` removed the artifact cleanly.
+- **Physical caveats**: $4f$ electrons are treated in the Nd pseudopotential core; `E_FM < E_AFM` by `-52.43 meV` at `U = 5.0 eV` due to metallic Nd-$5d$ hybridization (and TB2J Green's function linear response gives antiferromagnetic `J1 = +44.67 meV` around the self-consistent AFM state); Phonopy displacements used the unrelaxed experimental $P4/mmm$ lattice; and as throughout NickelSim, no $T_c$ prediction is claimed from spin-wave or cluster models.

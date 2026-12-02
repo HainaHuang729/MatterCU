@@ -207,6 +207,9 @@ def edrixs_config_from_wannier(
     ominc_ev: np.ndarray | Sequence[float],
     eloss_ev: np.ndarray | Sequence[float],
     orbital_order: Sequence[str] = D_ORBITALS,
+    pol_in: str = "pi",
+    pol_out: str = "all",
+    resolution_fwhm_mev: float = 40.0,
     reference: str = "Wannier90 + explicit atomic parameters for EDRIXS",
 ) -> EDRIXSConfig:
     """Create `EDRIXSConfig` directly from a Wannier90 `*_hr.dat` and explicit atomic parameters."""
@@ -248,6 +251,9 @@ def edrixs_config_from_wannier(
         crystal_field_ev=cf_el,
         ominc_ev=np.asarray(ominc_ev, dtype=np.float64),
         eloss_ev=np.asarray(eloss_ev, dtype=np.float64),
+        pol_in=pol_in,
+        pol_out=pol_out,
+        resolution_fwhm_mev=resolution_fwhm_mev,
         data_category="dft_computed",
         parameter_source="ab_initio",
         reference=reference,
@@ -297,7 +303,7 @@ def export_edrixs_inputs(
     cfg_path = root / "edrixs_config.json"
     cfg_path.write_text(json.dumps(cfg_dict, indent=2), encoding="utf-8")
 
-    driver_code = f'''"""Auto-generated NickelSim EDRIXS driver script."""
+    driver_code = '''"""Auto-generated NickelSim EDRIXS driver script."""
 import json
 from pathlib import Path
 import numpy as np
@@ -312,43 +318,66 @@ F0_d, F2_d, F4_d = cfg["F0_dd"], cfg["F2_dd"], cfg["F4_dd"]
 F0_dp, F2_dp, G1_dp, G3_dp = cfg["F0_dp"], cfg["F2_dp"], cfg["G1_dp"], cfg["G3_dp"]
 slater_i = [F0_d, F2_d, F4_d]
 slater_n = [F0_d, F2_d, F4_d, F0_dp, F2_dp, G1_dp, G3_dp]
-thin = np.deg2rad(cfg["geometry"]["theta_deg"])
-thout = np.deg2rad(cfg["geometry"]["two_theta_deg"] - cfg["geometry"]["theta_deg"])
-phi = np.deg2rad(cfg["geometry"]["phi_deg"])
+thin = float(np.deg2rad(cfg["geometry"]["theta_deg"]))
+thout = float(np.deg2rad(cfg["geometry"]["two_theta_deg"] - cfg["geometry"]["theta_deg"]))
+phi = float(np.deg2rad(cfg["geometry"]["phi_deg"]))
 ominc = np.array(cfg["ominc_ev"], dtype=float)
 eloss = np.array(cfg["eloss_ev"], dtype=float)
 
-eval_i, denmat, noccu_gs = edrixs.ed_1v1c_py(
+pol_in_map = {
+    "pi": ("linear", 0.0),
+    "sigma": ("linear", 0.5 * np.pi),
+    "cl": ("left", 0.0),
+    "cr": ("right", 0.0),
+}
+p_in = pol_in_map.get(str(cfg.get("pol_in", "pi")).strip().lower(), ("linear", 0.0))
+p_out_raw = str(cfg.get("pol_out", "all")).strip().lower()
+if p_out_raw in ("all", "unpolarized"):
+    pol_types = [
+        (p_in[0], p_in[1], "linear", 0.0),
+        (p_in[0], p_in[1], "linear", 0.5 * np.pi),
+    ]
+elif p_out_raw == "sigma":
+    pol_types = [(p_in[0], p_in[1], "linear", 0.5 * np.pi)]
+else:
+    pol_types = [(p_in[0], p_in[1], "linear", 0.0)]
+
+eval_i, eval_n_raw, trans_op = edrixs.ed_1v1c_py(
     ("d", "p32"),
-    shell_level=(0.0, -cfg["edge_energy_ev"]),
-    v_soc=(cfg["zeta_3d_ev"], cfg["zeta_2p_ev"]),
-    v_noccu=cfg["n_electrons"],
+    shell_level=(0.0, 0.0),
+    v_soc=(cfg["zeta_3d_ev"], cfg["zeta_3d_ev"]),
+    v_noccu=int(cfg["n_electrons"]),
     slater=(slater_i, slater_n),
     v_cfmat=ncf_i,
-    ed_only=False,
 )
+# Align intermediate-state L3 absorption threshold to requested edge_energy_ev
+raw_edge_shift = float(eval_n_raw[0] - eval_i[0])
+eval_n = eval_n_raw + (float(cfg["edge_energy_ev"]) - raw_edge_shift)
+gs_list = np.where((eval_i - eval_i[0]) < 1e-4)[0].tolist() or [0]
+
 rixs_map = edrixs.rixs_1v1c_py(
-    ("d", "p32"),
+    eval_i,
+    eval_n,
+    trans_op,
     ominc,
     eloss,
-    gamma_c=cfg["gamma_ev"],
-    gamma_f=cfg["resolution_fwhm_mev"] / 1000.0,
+    gamma_c=float(cfg["gamma_ev"]),
+    gamma_f=max(0.5 * float(cfg["resolution_fwhm_mev"]) / 1000.0, 1e-4),
     thin=thin,
     thout=thout,
     phi=phi,
-    pol_type=[("linear", 0.0, "linear", 0.0)],
-    shell_level=(0.0, -cfg["edge_energy_ev"]),
-    v_soc=(cfg["zeta_3d_ev"], cfg["zeta_2p_ev"]),
-    v_noccu=cfg["n_electrons"],
-    slater=(slater_i, slater_n),
-    v_cfmat=ncf_i,
+    pol_type=pol_types,
+    gs_list=gs_list,
+    temperature=10.0,
 )
+intensity = np.sum(np.asarray(rixs_map, dtype=float), axis=-1)
 np.savez(
     "edrixs_output.npz",
     ominc_ev=ominc,
     eloss_ev=eloss,
-    intensity=np.asarray(rixs_map, dtype=float),
-    eigenvalues_initial_ev=np.asarray(eval_i, dtype=float),
+    intensity=intensity,
+    eigenvalues_initial_ev=np.asarray(eval_i - eval_i[0], dtype=float),
+    raw_edge_shift_ev=np.array([raw_edge_shift], dtype=float),
 )
 '''
     driver_path = root / "edrixs_driver.py"

@@ -30,7 +30,9 @@ from nickelsim.electronic import (
     generate_wannier90_win,
     parse_phonopy_band_yaml,
     parse_phonopy_thermal_yaml,
+    parse_qe_scf_output,
     parse_qe_vc_relax_output,
+    parse_tb2j_exchange,
 )
 from nickelsim.hamiltonian import ExchangeBond, SpinHamiltonian, relax_ground_state
 from nickelsim.phase import PhaseDiagramEngine
@@ -389,6 +391,136 @@ def test_edrixs_interface_config_export_and_parse(tmp_path: Path) -> None:
     if not HAS_EDRIXS:
         with pytest.raises(ImportError, match="edrixs"):
             run_edrixs_spectrum(cfg, geometry=geom, workdir=tmp_path)
+
+
+@pytest.mark.skipif(not HAS_EDRIXS, reason="Optional external `edrixs` package not installed")
+def test_live_edrixs_execution_matches_atomic_eigenvalues(tmp_path: Path) -> None:
+    atomic = AtomicRIXSModel(
+        configuration="3d9",
+        crystal_field_ev=np.diag([1.8024, 1.5408, 1.5408, 0.0, 1.4654]),
+        zeta_3d_ev=0.08,
+        zeta_2p_ev=11.5,
+        edge_energy_ev=853.0,
+        gamma_ev=0.30,
+        data_category="dft_computed",
+        parameter_source="ab_initio",
+    )
+    slater = {
+        "F0_dd": 5.0,
+        "F2_dd": 8.0,
+        "F4_dd": 5.0,
+        "F0_dp": 6.0,
+        "F2_dp": 4.8,
+        "G1_dp": 3.5,
+        "G3_dp": 2.0,
+    }
+    eloss = np.linspace(-0.1, 2.5, 131)
+    cfg = edrixs_config_from_atomic_model(
+        atomic,
+        ominc_ev=np.array([853.0]),
+        eloss_ev=eloss,
+        slater_params=slater,
+        pol_in="pi",
+        pol_out="all",
+        resolution_fwhm_mev=40.0,
+    )
+    geom = RIXSGeometry(omega_in_ev=853.0, two_theta_deg=150.0, theta_deg=20.0)
+    res = run_edrixs_spectrum(cfg, geometry=geom, workdir=tmp_path / "live_edrixs")
+    assert np.allclose(res.eigenvalues_initial_ev, atomic.evals_init_ev, atol=1e-5)
+    assert np.max(res.spectrum.intensity) > 0.0
+    assert np.all(np.isfinite(res.spectrum.intensity))
+
+
+def test_real_qe_afm_species_forces_and_tb2j_v09_parser(tmp_path: Path) -> None:
+    base = ndnio2()
+    sc = np.array([[1, 1, 0], [-1, 1, 0], [0, 0, 1]], dtype=int)
+    mat_afm = base.make_supercell(sc)
+    idx = 0
+    for s in mat_afm.sites:
+        if s.species == "Ni":
+            idx += 1
+            s.label = f"Ni{idx}"
+
+    pseudo = {"Ni": "Ni.upf", "Nd": "Nd.upf", "O": "O.upf"}
+    scf_txt = ns.electronic.generate_qe_scf_input(
+        mat_afm,
+        prefix="nd_afm",
+        pseudopotentials=pseudo,
+        hubbard_u={"Ni-3d": 5.0},
+        spin_polarized=True,
+        starting_magnetization={"Ni1": 0.6, "Ni2": -0.6, "Nd": 0.0, "O": 0.0},
+        outdir="../tmp",
+        pseudo_dir="../pseudo",
+    )
+    assert "ntyp = 4" in scf_txt
+    assert "Ni1  " in scf_txt and "Ni2  " in scf_txt
+    assert "U Ni1-3d 5.0000" in scf_txt
+    assert "U Ni2-3d 5.0000" in scf_txt
+
+    cfg = AbInitioWorkflowConfig(
+        prefix="nd_afm",
+        pseudopotentials=pseudo,
+        num_wann=32,
+        num_bands=90,
+        projections=["Ni:d", "Nd:d", "O:p"],
+        scf_kgrid=(6, 6, 6),
+        nscf_kgrid=(4, 4, 4),
+        exclude_bands="1-20",
+        spin_polarized=True,
+    )
+    created = AbInitioPipeline(mat_afm, cfg).prepare_workdir(tmp_path / "wf")
+    assert created["poscar"].exists()
+    assert created["wannier_win_dn"].exists()
+    assert "num_bands = 70" in created["wannier_win"].read_text(encoding="utf-8")
+    assert "--posfile ../POSCAR" in created["tb2j_sh"].read_text(encoding="utf-8")
+
+    # Force parsing check
+    out_p = tmp_path / "scf.out"
+    out_p.write_text(
+        "     number of atoms/cell      =            2\n"
+        "     atom    1 type  1   force =     0.01234500   -0.00100000    0.00000000\n"
+        "     atom    2 type  2   force =    -0.01234500    0.00100000    0.00000000\n"
+        "!    total energy              =   -2024.01668375 Ry\n"
+        "     the Fermi energy is    13.7195 ev\n"
+        "     convergence has been achieved in  20 iterations\n",
+        encoding="utf-8",
+    )
+    parsed_scf = parse_qe_scf_output(out_p)
+    assert parsed_scf["forces_ry_bohr"] is not None
+    assert np.allclose(parsed_scf["forces_ry_bohr"][0], [0.012345, -0.001, 0.0])
+
+    # Verbatim TB2J v0.9.22 exchange.out excerpt with vector + J_iso + Combined J tensor + DMI + J_ani
+    tb_p = tmp_path / "exchange_v09.out"
+    tb_p.write_text(
+        "Exchange: \n"
+        "    i      j          R        J_iso(meV)          vector          distance(A) \n"
+        "----------------------------------------------------------------------------------------\n"
+        "   Ni1   Ni2   (  0,   0,   0) -5.5854   ( 0.000, -3.920,  0.000)  3.920 \n"
+        "J_iso: -5.5854 \n"
+        "[Testing!] DMI: ( 0.1200 -0.0500  0.0000)\n"
+        "[Testing!]J_ani:\n"
+        "[[ 0.100  0.000  0.000]\n"
+        " [ 0.000 -0.100  0.000]\n"
+        " [ 0.000  0.000  0.000]]\n"
+        "Combined J tensor (meV) [J = Jiso*I + DMI_antisymmetric + Jani_symmetric]:\n"
+        "[[-5.485  0.     0.05 ]\n"
+        " [ 0.    -5.685  0.12 ]\n"
+        " [-0.05  -0.12  -5.585]]\n"
+        "----------------------------------------------------------------------------------------\n"
+        "   Ni2   Ni1   (  0,   0,   0) -5.5854   ( 0.000,  3.920,  0.000)  3.920 \n"
+        "J_iso: -5.5854 \n"
+        "Combined J tensor (meV) [J = Jiso*I + DMI_antisymmetric + Jani_symmetric]:\n"
+        "[[-5.585  0.     0.   ]\n"
+        " [ 0.    -5.585  0.   ]\n"
+        " [ 0.     0.    -5.585]]\n",
+        encoding="utf-8",
+    )
+    tb = parse_tb2j_exchange(tb_p, site_label_to_sublattice={"Ni1": 0, "Ni2": 1})
+    assert len(tb.bonds) == 2
+    assert np.isclose(tb.bonds[0].j_iso_mev, -5.5854)
+    assert np.isclose(tb.bonds[0].distance_ang, 3.920)
+    assert np.allclose(tb.bonds[0].dmi_mev, [0.12, -0.05, 0.0])
+    assert np.allclose(tb.bonds[0].j_ani_mev, np.diag([0.1, -0.1, 0.0]))
 
 
 def test_eos_strain_coupling_and_phase_diagram() -> None:

@@ -218,6 +218,9 @@ def generate_wannier90_win(
     spinors: bool = False,
     write_hr: bool = True,
     write_xyz: bool = True,
+    exclude_bands: str | None = None,
+    num_iter: int = 500,
+    dis_num_iter: int = 1000,
 ) -> str:
     """Generate a Wannier90 `<seedname>.win` input file from `Material`."""
     nx, ny, nz = (int(mp_grid[0]), int(mp_grid[1]), int(mp_grid[2]))
@@ -228,9 +231,11 @@ def generate_wannier90_win(
         f"spinors = {'.true.' if spinors else '.false.'}",
         f"write_hr = {'.true.' if write_hr else '.false.'}",
         f"write_xyz = {'.true.' if write_xyz else '.false.'}",
-        "num_iter = 500",
-        "dis_num_iter = 1000",
+        f"num_iter = {int(num_iter)}",
+        f"dis_num_iter = {int(dis_num_iter)}",
     ]
+    if exclude_bands:
+        lines.append(f"exclude_bands = {exclude_bands}")
     if dis_win_min is not None:
         lines.append(f"dis_win_min = {float(dis_win_min):.4f}")
     if dis_win_max is not None:
