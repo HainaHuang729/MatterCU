@@ -313,3 +313,33 @@ The decoder propagates the per-mode GP variances to spectral bins and includes a
 The OOD gate checks physical bounds, nearest-neighbor and Mahalanobis distances, and latent GP uncertainty. Five of six in-box holdouts passed. The sixth exceeded the nearest-neighbor distance threshold. Native fallback on the flagged holdout and both outside-box probes reproduced separate high solves with **0.0** maximum absolute error and zero emulator interval width. The native batch used three workers with one BLAS thread per solve. For the six-point batch, inference with medium spectra already available took **0.80 ms**. Computing the medium spectra brought end-to-end time to **2.14 s**, compared with **2.70 s** for fresh high solves. The full benchmark, including the figure, took **32.03 s** on the recorded machine.
 
 Run `python benchmarks/run_issue3_m4_emulator_benchmark.py` from an editable installation. The archive records designs, seeds, selection order, calibration settings, both native holdout spectra, uncertainty bands, solver parity, timings and source hashes. [Benchmark script](../benchmarks/run_issue3_m4_emulator_benchmark.py) · [JSON results](../benchmarks/results/issue3_m4_emulator_benchmark.json) · [Figure 14](../benchmarks/results/fig14_issue3_m4_emulator.png) · [Tests](../tests/test_issue3_m4_emulator.py)
+
+---
+
+<a id="issue3-m5"></a>
+
+## 17. Multi-source joint inversion, virtual CCD observation, error budget & transferability (Issue #3 M5)
+
+Implemented in [`joint_inversion.py`](../src/nickelsim/rixs/joint_inversion.py), tested in [`tests/test_issue3_m5_joint_inversion.py`](../tests/test_issue3_m5_joint_inversion.py), and archived via [`benchmarks/run_issue3_m5_joint_inversion_benchmark.py`](../benchmarks/run_issue3_m5_joint_inversion_benchmark.py) ([JSON archive](../benchmarks/results/issue3_m5_joint_inversion_benchmark.json) · [Figure 15](../benchmarks/results/fig15_issue3_m5_joint_inversion.png)):
+
+### 17.1 Low-rank GP covariance & Woodbury identity
+- `WoodburyCovariance` represents correlated systematic uncertainties $K = D + U W U^T$ with positive-definiteness checks, Matrix Determinant Lemma $\log\det K$, and analytic Gaussian nuisance marginalization (`marginalize_linear_nuisance`).
+- Measured parity against explicit dense Cholesky across rank $r=8$ Matérn-5/2 low-rank GP covariances:
+  - $n = 64$: max solve error `2.22e-14`, `logdet` diff `0.0` (`0.75×` speedup)
+  - $n = 256$: max solve error `9.95e-14`, `logdet` diff `1.14e-13` (`9.91×` speedup)
+  - $n = 512$: max solve error `2.34e-13`, `logdet` diff `2.27e-13` (`99.27×` speedup, min eigenvalue `+0.01005 > 0`).
+- Anti-masquerade guard (`FreeGPMasqueradeError`) rejects attaching unconstrained target-RIXS GP residuals under `blind_prediction` or claims of physical improvement.
+
+### 17.2 Multi-source auxiliary joint inversion, SBC, PPC & 6-probe data ablation (`La3Ni2O7`)
+- Joint inversion uses strictly non-RIXS auxiliary probes (`xrd`, `xas`, `xps`, `exafs`, `raman`, `oxygen_stoichiometry`; target `probe="rixs"` raises `ProvenanceViolationError`):
+  - **Importance Sampling** ($N=400$, Laplace proposal + Philox): ESS **`334.0`**, $\log \hat{Z} = \mathbf{7.644}$, posterior predictive $p$-value **`0.70`**, 95% PPC coverage **`100%`** (`max_split_rhat = 1.23` on the shorter 500-step ensemble MCMC comparison with `min_ess = 63.5`).
+  - **Simulation-Based Calibration (SBC, 32 prior trials × 100 posterior draws)**: all 4 coordinates passed rank uniformity (`uniformity_passed = True`, KS $p \in [0.152, 0.725]$, mean normalized ranks `[0.512, 0.442, 0.506, 0.555]`).
+  - **6-Probe Data Ablation**: joint conditioning yields **`5.91 nats`** total entropy gain and contracts the blind predicted RIXS 95% uncertainty band to **`0.256×`** of prior width (`peak std = 9.74 meV`), with single-probe entropy gains ordered EXAFS (`1.64 nats`) > Raman (`1.56`) > XRD (`1.52`) > XAS (`1.19`) > XPS (`0.81`) > oxygen stoichiometry (`0.12`).
+
+### 17.3 Virtual CCD Poisson detector & separated error budget
+- `VirtualDetectorModel` enforces strict separation between intrinsic spectrum, thick-sample self-absorption, area-conserving LSF (`45 meV` FWHM), efficiency, background, and Philox Poisson CCD counts, blocking double convolution if `already_instrument_broadened=True`.
+- Against held-out virtual CCD `La3Ni2O7` counts (`1500` peak-scale exposure), blind Mode C auxiliary inversion improves exact Poisson log-likelihood from **`-184.77` (Mode A)** to **`-181.20` (Mode C)**, cuts $dd$-window RMSE from `8.56e-4` to **`8.02e-5`**, and drops peak error from `20.0 meV` to **`0.0 meV`**.
+- **Separated Issue #3 Error Budget** (`free_gp_applied_to_target = False`): physical model discrepancy vs frozen `1.60 eV` landmark **`98.33 meV`**, finite-bath truncation (`cap 1` vs `cap 2`) **`10.00 meV`**, Mode C parameter UQ **`9.74 meV`**, M4 emulator approximation **`6.67 meV`**, instrument/CCD **`4.50 meV`**, and CHPC L40S FP64 numerical solver error **`2.22e-16`**.
+
+### 17.4 Second-nickelate transferability (`NdNiO2`)
+- Verified via `run_ndnio2_transferability_blind_check` (`nio6_3d9_ct` parameterized with CUHK CHPC QE + Wannier90 crystal field `[1.8024, 1.5408, 1.5408, 0.0, 1.4654]` eV, `37 meV` FWHM virtual CCD, $\sigma$ polarization): Mode C auxiliary constraints reduced $dd$-window RMSE from **`1.0958` to `0.1966`**, reduced peak error from **`100.0 meV` to `0.0 meV`**, achieved **`100%`** 95%-interval coverage, and improved Poisson log-likelihood from **`-55,610.2` to `-8,776.4`**, while explicitly flagging unsupported channels (`nd_5d_itinerant_hybridization_continuum`, `collective_magnon_channel_not_in_single_site`).

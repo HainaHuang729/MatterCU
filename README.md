@@ -97,6 +97,10 @@ On the local arm64 CPU run (`strict` FP64 vs dense ED = `1.11e-16`), mixed preci
 
 Across six isolated native holdouts, the final emulator had **6.67 meV peak MAE**, compared with **58.33 meV** for the medium solver. The native high peaks averaged **98.33 meV** from the 1.60 eV evaluation landmark. Run `python benchmarks/run_issue3_m4_emulator_benchmark.py` to reproduce the training, independent verification and figure. [Validation and learning curves](docs/validation_report.md#issue3-m4) · [Figure 14](benchmarks/results/fig14_issue3_m4_emulator.png)
 
+## Issue #3 M5 · Multi-source joint inversion, virtual CCD & transferability
+
+`nickelsim.rixs.joint_inversion` adds low-rank GP covariances via the Woodbury identity (`2.34e-13` parity vs dense Cholesky and `99.3×` speedup at $n=512, r=8$), area-conserving `VirtualDetectorModel` + exact Poisson CCD log-likelihoods with double-convolution guards, unified Importance Sampling / HMC / MCMC / SBI with Simulation-Based Calibration (`KS p >= 0.15`, passed) and Posterior Predictive Checks (`p = 0.70`), 6-probe auxiliary data ablation (`5.91 nats` gain contracting the blind RIXS 95% band to `0.256×`), explicit 6-component error budgeting (`FreeGPMasqueradeError`), and second-nickelate `NdNiO2` CHPC-parametrized blind transferability (`dd` RMSE `1.096 -> 0.197`, peak error `100 -> 0 meV`). [Validation §17](docs/validation_report.md#issue3-m5) · [Figure 15](benchmarks/results/fig15_issue3_m5_joint_inversion.png) · [Benchmark script](benchmarks/run_issue3_m5_joint_inversion_benchmark.py)
+
 ## License
 
 BSD-3-Clause (see [LICENSE](LICENSE)). External GPL tools (Quantum ESPRESSO, Wannier90, EDRIXS) are interfaced strictly via subprocess and file I/O in Phase 3 without vendoring or linking.
