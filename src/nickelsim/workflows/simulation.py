@@ -11,6 +11,11 @@ import numpy as np
 from nickelsim.backends.base import resolve_backend
 from nickelsim.hamiltonian.spin import SpinHamiltonian
 from nickelsim.montecarlo.metropolis import MonteCarloResult, MonteCarloScanResult, MonteCarloSimulator
+from nickelsim.montecarlo.parallel_tempering import (
+    ParallelTemperingResult,
+    ParallelTemperingSimulator,
+    geometric_temperature_ladder,
+)
 from nickelsim.spectroscopy.fft_sqw import (
     DynamicalStructureFactorResult,
     compute_dynamical_structure_factor,
@@ -19,6 +24,7 @@ from nickelsim.spectroscopy.fft_sqw import (
 from nickelsim.spectroscopy.kpath import KPath, square_2d_path
 from nickelsim.spectroscopy.lswt import LSWTResult, LSWTSolver
 from nickelsim.spin.llg import LLGSimulator, SpinDynamicsResult
+from nickelsim.spin.spin_lattice import SpinLatticeResult, SpinLatticeSimulator
 from nickelsim.structure.crystal import Material
 from nickelsim.visualization.plots import (
     plot_dynamical_structure_factor,
@@ -44,7 +50,14 @@ class SimulationResult:
 
     mode: str
     model: SpinHamiltonian
-    raw_result: LSWTResult | SpinDynamicsResult | MonteCarloResult | MonteCarloScanResult
+    raw_result: (
+        LSWTResult
+        | SpinDynamicsResult
+        | SpinLatticeResult
+        | MonteCarloResult
+        | MonteCarloScanResult
+        | ParallelTemperingResult
+    )
     kpath: KPath | None = None
     _cached_sqw: DynamicalStructureFactorResult | np.ndarray | None = None
 
@@ -62,19 +75,23 @@ class SimulationResult:
                 omega_grid = np.linspace(0.0, e_max, 200)
             return self.raw_result.broadened_spectrum(omega_grid, fwhm_mev=fwhm_mev)
 
-        if self.mode == "llg":
-            assert isinstance(self.raw_result, SpinDynamicsResult)
-            if self.raw_result.trajectory is None:
-                raise RuntimeError("LLG simulation was run with store_trajectory=False.")
+        if self.mode in ("llg", "spin_lattice"):
+            traj = (
+                self.raw_result.trajectory
+                if isinstance(self.raw_result, SpinDynamicsResult)
+                else self.raw_result.spin_trajectory
+            )
+            if traj is None:
+                raise RuntimeError("Simulation was run with store_trajectory=False.")
             if self.kpath is None:
-                lx, ly, _ = self.raw_result.final_spins.shape[:3]
+                lx = self.raw_result.final_spins.shape[0]
                 q_pts = np.column_stack(
                     [np.linspace(0.0, 0.5, max(lx // 2 + 1, 2)), np.zeros(max(lx // 2 + 1, 2)), np.zeros(max(lx // 2 + 1, 2))]
                 )
             else:
                 q_pts = self.kpath.q_rlu
             self._cached_sqw = compute_dynamical_structure_factor(
-                self.raw_result.trajectory,
+                traj,
                 self.raw_result.dt_samp_ps,
                 self.model.material,
                 q_rlu=q_pts,
@@ -89,6 +106,10 @@ class SimulationResult:
                 spins = self.raw_result.results[-1].final_spins
             return compute_static_structure_factor(spins, self.model.material)
 
+        if self.mode == "pt":
+            assert isinstance(self.raw_result, ParallelTemperingResult)
+            return compute_static_structure_factor(self.raw_result.scan.results[0].final_spins, self.model.material)
+
         raise ValueError(f"Unsupported mode '{self.mode}'")
 
     def plot(
@@ -100,7 +121,7 @@ class SimulationResult:
         if self.mode == "lswt":
             assert isinstance(self.raw_result, LSWTResult)
             return plot_lswt_spectrum(self.raw_result, fwhm_mev=fwhm_mev, save_path=save_path)
-        if self.mode == "llg":
+        if self.mode in ("llg", "spin_lattice"):
             sqw = self._cached_sqw if isinstance(self._cached_sqw, DynamicalStructureFactorResult) else self.structure_factor()
             return plot_dynamical_structure_factor(
                 sqw,
@@ -109,6 +130,9 @@ class SimulationResult:
                 tick_labels=self.kpath.tick_labels if self.kpath is not None else None,
                 save_path=save_path,
             )
+        if self.mode == "pt":
+            assert isinstance(self.raw_result, ParallelTemperingResult)
+            return plot_mc_thermodynamics(self.raw_result.scan, save_path=save_path)
         if self.mode == "mc":
             if isinstance(self.raw_result, MonteCarloScanResult):
                 return plot_mc_thermodynamics(self.raw_result, save_path=save_path)
@@ -162,6 +186,25 @@ class Simulation:
             return SimulationResult(mode="lswt", model=eff_model, raw_result=res, kpath=kpath)
 
         if self.mode == "llg":
+            if self.backend == "jax":
+                from nickelsim.backends.jax_backend import JAXLLGSimulator
+
+                if self.temperature > 0.0:
+                    raise NotImplementedError("JAXLLGSimulator supports deterministic T=0 LLG; use CPU backend for T>0 stochastic LLG.")
+                sim_j = JAXLLGSimulator(
+                    self.model,
+                    supercell_size=self.supercell_size,
+                    dt_ps=float(self.kwargs.get("dt_ps", 0.002)),
+                    damping=float(self.kwargs.get("damping", 0.0)),
+                    initial_spins=self.kwargs.get("initial_spins"),
+                )
+                res = sim_j.run(
+                    n_steps=int(self.kwargs.get("n_steps", 2000)),
+                    sample_interval=int(self.kwargs.get("sample_interval", 5)),
+                    store_trajectory=bool(self.kwargs.get("store_trajectory", True)),
+                )
+                return SimulationResult(mode="llg", model=self.model, raw_result=res, kpath=self.kpath)
+
             sim = LLGSimulator(
                 self.model,
                 supercell_size=self.supercell_size,
@@ -180,6 +223,51 @@ class Simulation:
                 store_trajectory=bool(self.kwargs.get("store_trajectory", True)),
             )
             return SimulationResult(mode="llg", model=self.model, raw_result=res, kpath=self.kpath)
+
+        if self.mode == "spin_lattice":
+            sim_sl = SpinLatticeSimulator(
+                self.model,
+                supercell_size=self.supercell_size,
+                dt_ps=float(self.kwargs.get("dt_ps", 0.002)),
+                k_spring_mev_a2=float(self.kwargs.get("k_spring_mev_a2", 500.0)),
+                k_onsite_mev_a2=float(self.kwargs.get("k_onsite_mev_a2", 200.0)),
+                magnetoelastic_exponent=float(self.kwargs.get("magnetoelastic_exponent", 10.0)),
+                spin_damping=float(self.kwargs.get("spin_damping", 0.0)),
+                lattice_damping=float(self.kwargs.get("lattice_damping", 0.0)),
+                initial_spins=self.kwargs.get("initial_spins"),
+                initial_displacements=self.kwargs.get("initial_displacements"),
+                initial_velocities=self.kwargs.get("initial_velocities"),
+            )
+            res_sl = sim_sl.run(
+                n_steps=int(self.kwargs.get("n_steps", 1000)),
+                sample_interval=int(self.kwargs.get("sample_interval", 5)),
+                store_trajectory=bool(self.kwargs.get("store_trajectory", True)),
+            )
+            return SimulationResult(mode="spin_lattice", model=self.model, raw_result=res_sl, kpath=self.kpath)
+
+        if self.mode == "pt":
+            temps = self.kwargs.get("temperatures")
+            if temps is None:
+                t_min = float(self.kwargs.get("t_min", max(self.temperature * 0.5, 5.0)))
+                t_max = float(self.kwargs.get("t_max", max(self.temperature * 1.5, 50.0)))
+                n_rep = int(self.kwargs.get("n_replicas", 8))
+                temps = geometric_temperature_ladder(t_min, t_max, n_rep)
+            pt = ParallelTemperingSimulator(
+                self.model,
+                temperatures_K=temps,
+                supercell_size=self.supercell_size,
+                spin_type=str(self.kwargs.get("spin_type", "heisenberg")),
+                seed=int(self.kwargs.get("seed", 42)),
+                n_overrelax=int(self.kwargs.get("n_overrelax", 2)),
+                swap_interval=int(self.kwargs.get("swap_interval", 2)),
+                use_numba=(self.backend != "numpy"),
+            )
+            res_pt = pt.run(
+                n_therm=int(self.kwargs.get("n_therm", 400)),
+                n_measure=int(self.kwargs.get("n_measure", 800)),
+                thin=int(self.kwargs.get("thin", 1)),
+            )
+            return SimulationResult(mode="pt", model=self.model, raw_result=res_pt, kpath=self.kpath)
 
         if self.mode == "mc":
             mc = MonteCarloSimulator(
@@ -204,7 +292,9 @@ class Simulation:
                 )
             return SimulationResult(mode="mc", model=self.model, raw_result=res, kpath=self.kpath)
 
-        raise ValueError(f"Unknown simulation mode '{self.mode}'. Expected 'lswt', 'llg', or 'mc'.")
+        raise ValueError(
+            f"Unknown simulation mode '{self.mode}'. Expected 'lswt', 'llg', 'mc', 'pt', or 'spin_lattice'."
+        )
 
 
 def run_from_yaml(config_path: str | Path) -> SimulationResult:

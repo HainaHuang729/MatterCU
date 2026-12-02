@@ -109,7 +109,7 @@ from nickelsim.screening import (
     ScreeningResult,
     pareto_non_dominated_ranks,
 )
-from nickelsim.spin import LLGSimulator, SpinDynamicsResult
+from nickelsim.spin import LLGSimulator, SpinDynamicsResult, SpinLatticeResult, SpinLatticeSimulator
 from nickelsim.structure import Crystal, Material, Site
 from nickelsim.uncertainty import (
     AffineInvariantMCMC,
@@ -158,6 +158,8 @@ __all__ = [
     "square_2d_path",
     "LLGSimulator",
     "SpinDynamicsResult",
+    "SpinLatticeSimulator",
+    "SpinLatticeResult",
     "compute_static_structure_factor",
     "compute_dynamical_structure_factor",
     "DynamicalStructureFactorResult",

@@ -102,12 +102,14 @@ class JAXLLGSimulator:
                 return sp_n + dt * _rhs(s_mid)
             return jax.lax.fori_loop(0, n_iters, _picard, sp_n)
 
-        @jax.jit
+        from functools import partial
+
+        @partial(jax.jit, static_argnums=(1, 2))
         def _run_chunks(sp0: Any, n_chunks: int, chunk_len: int) -> Any:
             def _chunk(carry: Any, _x: Any) -> tuple[Any, Any]:
                 nxt = jax.lax.fori_loop(0, chunk_len, lambda _i, s: _step_one(s), carry)
                 return nxt, nxt
-            final_sp, traj_tail = jax.lax.scan(_chunk, sp0, jnp.arange(n_chunks))
+            final_sp, traj_tail = jax.lax.scan(_chunk, sp0, None, length=n_chunks)
             return final_sp, traj_tail
 
         self._run_chunks = _run_chunks
@@ -128,7 +130,7 @@ class JAXLLGSimulator:
 
         times = np.arange(full_traj.shape[0], dtype=np.float64) * (self.dt_ps * sample_interval)
         energies = np.array([self.hamiltonian.energy(frame) for frame in full_traj], dtype=np.float64)
-        mags = np.mean(full_traj, axis=(1, 2, 3, 4))
+        mags = np.mean(full_traj, axis=(1, 2, 3))
         max_drift = max(
             spin_length_drift(frame, self.hamiltonian.spins_mag) for frame in full_traj
         )

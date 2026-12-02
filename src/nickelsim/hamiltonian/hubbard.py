@@ -271,6 +271,48 @@ class HubbardModel:
         total_s2 = float(np.sum(s_corr))
         return docc, occ, s_corr, total_s2
 
+    def _compute_pair_correlation(
+        self,
+        psi: np.ndarray,
+        up_states: list[int],
+        dn_states: list[int],
+        n_up: int,
+        n_down: int,
+        pair_bonds: Sequence[tuple[int, int, float]],
+    ) -> float:
+        """Compute exact static singlet pair correlation <psi | Delta^+ Delta | psi>."""
+        if n_up < 1 or n_down < 1 or not pair_bonds:
+            return 0.0
+        n = int(self.n_sites)
+        up_m1_states, up_m1_map = _sector_basis(n, n_up - 1)
+        dn_m1_states, dn_m1_map = _sector_basis(n, n_down - 1)
+        n_u1, n_d1 = len(up_m1_states), len(dn_m1_states)
+        psi_2d = psi.reshape(len(up_states), len(dn_states))
+        out_2d = np.zeros((n_u1, n_d1), dtype=np.float64)
+        inv_s2 = 1.0 / np.sqrt(2.0)
+
+        for i, j, weight in pair_bonds:
+            # Delta_ij = (w / sqrt(2)) * (c_{j,dn} c_{i,up} + c_{i,dn} c_{j,up})
+            for a, b in ((i, j), (j, i)):
+                w_eff = float(weight) * inv_s2
+                u_transitions: list[tuple[int, int, float]] = []
+                for iu, bu in enumerate(up_states):
+                    if (bu >> a) & 1:
+                        ju = up_m1_map[bu ^ (1 << a)]
+                        su = -1.0 if ((bu & ((1 << a) - 1)).bit_count() % 2) else 1.0
+                        u_transitions.append((iu, ju, su))
+                if not u_transitions:
+                    continue
+                for idn, bd in enumerate(dn_states):
+                    if (bd >> b) & 1:
+                        jdn = dn_m1_map[bd ^ (1 << b)]
+                        sd = -1.0 if ((bd & ((1 << b) - 1)).bit_count() % 2) else 1.0
+                        c_dn = w_eff * sd
+                        for iu, ju, su in u_transitions:
+                            out_2d[ju, jdn] += (c_dn * su) * psi_2d[iu, idn]
+
+        return float(np.sum(out_2d ** 2))
+
     def solve(
         self,
         n_up: int | None = None,
@@ -307,6 +349,33 @@ class HubbardModel:
             )
             pair_bind = e_n + e_nm2 - 2.0 * e_nm1
 
+        d_wave_corr: float | None = None
+        extra_meta: dict[str, Any] = {
+            "scientific_warning": _PAIRING_WARNING,
+            "geometry": self.geometry,
+            "n_sites": n,
+        }
+        if nu >= 1 and nd >= 1:
+            if self.geometry == "square_2x2":
+                d_bonds = [(0, 1, 0.5), (2, 3, 0.5), (0, 2, -0.5), (1, 3, -0.5)]
+                d_wave_corr = self._compute_pair_correlation(evecs[:, 0], up_states, dn_states, nu, nd, d_bonds)
+            elif self.geometry == "bilayer_2x2":
+                w8 = 1.0 / np.sqrt(8.0)
+                d_bonds = [
+                    (0, 1, w8), (2, 3, w8), (0, 2, -w8), (1, 3, -w8),
+                    (4, 5, w8), (6, 7, w8), (4, 6, -w8), (5, 7, -w8),
+                ]
+                d_wave_corr = self._compute_pair_correlation(evecs[:, 0], up_states, dn_states, nu, nd, d_bonds)
+                rung_bonds = [(k, k + 4, 0.5) for k in range(4)]
+                extra_meta["interlayer_pair_correlation"] = self._compute_pair_correlation(
+                    evecs[:, 0], up_states, dn_states, nu, nd, rung_bonds
+                )
+            elif self.geometry == "chain" and n >= 2:
+                nn_bonds = [(i, i + 1, 1.0 / np.sqrt(float(n - 1))) for i in range(n - 1)]
+                extra_meta["nn_singlet_pair_correlation"] = self._compute_pair_correlation(
+                    evecs[:, 0], up_states, dn_states, nu, nd, nn_bonds
+                )
+
         return HubbardEDResult(
             ground_state_energy=float(evals[0]),
             eigenvalues=evals,
@@ -318,10 +387,10 @@ class HubbardModel:
             spin_correlations=s_corr,
             total_spin_squared=total_s2,
             pair_binding_energy=pair_bind,
-            d_wave_pair_correlation=None,
+            d_wave_pair_correlation=d_wave_corr,
             data_category=self.data_category,
             reference=self.reference,
-            metadata={"scientific_warning": _PAIRING_WARNING, "geometry": self.geometry, "n_sites": n},
+            metadata=extra_meta,
         )
 
 
