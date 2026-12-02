@@ -91,6 +91,12 @@ In the frozen La₃Ni₂O₇ sensitivity study, the resonant π peak nearest 1.6
 
 On the local arm64 CPU run (`strict` FP64 vs dense ED = `1.11e-16`), mixed precision passed with `1.97e-07` max normalized error. On **CUHK CHPC live NVIDIA L40S** (`chpc-gpu038`, `jax 0.10.2`, Slurm job `2423902`), all **`25/25`** M3 tests passed (`0 skipped`, including `jax.jacfwd` and CUDA `vmap`), strict GPU FP64 matched dense ED to **`2.22e-16`**, mixed precision passed with **`1.74e-07`** normalized max error (`0 meV` peak MAE), and steady-state batched GPU kernel execution stayed at **`5.22 ms`** (`41.74 MiB` GPU HWM, `29.83 maps/s` end-to-end) for `B = 32` Hamiltonians. Reproduce locally (`--device cpu`) or on GPU (`--device gpu`). [Validation and hardware](docs/validation_report.md#issue3-m3) · [Figure 13](benchmarks/results/fig13_issue3_m3_ad_gpu.png) · [CHPC GPU job](benchmarks/slurm_issue3_m3_gpu.sbatch)
 
+## Issue #3 M4 · Multi-fidelity RIXS emulator
+
+`MultiFidelityRIXSEmulator` learns the correction from a minimal Ni–O–Ni bilayer to an embedded bilayer with one allowed planar bath hole. Pass paired native spectra to `fit`, supply disjoint simulations for interval calibration, and pass the medium spectrum to `predict`. Supplying the high solver as `native_solver` routes out-of-distribution queries to an exact calculation. High-only training, active acquisition and NPZ/JSON model persistence are also available with NumPy and SciPy.
+
+Across six isolated native holdouts, the final emulator had **6.67 meV peak MAE**, compared with **58.33 meV** for the medium solver. The native high peaks averaged **98.33 meV** from the 1.60 eV evaluation landmark. Run `python benchmarks/run_issue3_m4_emulator_benchmark.py` to reproduce the training, independent verification and figure. [Validation and learning curves](docs/validation_report.md#issue3-m4) · [Figure 14](benchmarks/results/fig14_issue3_m4_emulator.png)
+
 ## License
 
 BSD-3-Clause (see [LICENSE](LICENSE)). External GPL tools (Quantum ESPRESSO, Wannier90, EDRIXS) are interfaced strictly via subprocess and file I/O in Phase 3 without vendoring or linking.

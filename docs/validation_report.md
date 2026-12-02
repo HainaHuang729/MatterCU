@@ -271,3 +271,45 @@ The local suite passed 112 tests with single-threaded BLAS (`3` JAX checks and `
 Note that on this 60-state intermediate cluster, end-to-end wall time is dominated by host FP64 diagonalization and first-call XLA compilation (`~0.24–0.39 s`), whereas steady-state GPU kernel execution stays near **`5.22–7.86 ms`** across `B = 1..32`; hence CPU NumPy (`50–54 maps/s`) remains faster end-to-end at small matrix sizes while the GPU backend amortizes dispatch and compilation overhead as batch size or cluster size grows.
 
 Regenerate locally with `python benchmarks/run_issue3_m3_ad_gpu_benchmark.py --device cpu` or on GPU with `--device gpu`. The CHPC template requests one L40S on `chpc-gpu038`, runs the M3 tests and writes job-specific results. Its `--cpu-fallback` option permits execution on the CPU if JAX cannot see a GPU. [Benchmark script](../benchmarks/run_issue3_m3_ad_gpu_benchmark.py) · [CHPC Slurm template](../benchmarks/slurm_issue3_m3_gpu.sbatch)
+
+<a id="issue3-m4"></a>
+
+## 16. Multi-fidelity RIXS emulator (Issue #3 M4)
+
+### 16.1 Native solvers and holdout isolation
+
+Both solvers compute the bilayer d–d/charge-transfer channel. The medium tier uses dense ED of the minimal Ni–O–Ni cluster. The high tier adds the planar ligand with at most one planar bath hole and evaluates the full intermediate resolvent through the exact sparse Schur solver. The lowest intermediate energy is computed block by block to anchor the incident-energy scale. The calculation retains all final states. An independent dense diagonalization of the first embedded holdout agrees within **2.3 × 10⁻¹⁵** in absolute intensity. Each spectrum is a π-incident cut at **854.5 eV**, averaged over outgoing polarizations at 20 K, with 120 meV intrinsic FWHM. The 151 loss bins span 1.00–2.50 eV at 10 meV spacing.
+
+The design varies `ten_dq_ev` (1.10–1.50), `t_perp_ev` (0.48–0.82), `v_planar_bath_ev` (0.88–1.12) and `delta_planar_ev` (2.70–3.30), all in eV. In these projected $e_g$ Hamiltonians, varying $10Dq$ at fixed $D_s,D_t$ changes only omitted orbitals. The minimal cluster also omits the two planar bath parameters. The acquisition distance therefore gives $10Dq$ zero weight.
+
+Eight scrambled Sobol points initialize training. Two acquisition rounds each select two points from a 12-point Latin hypercube using spectral uncertainty and distance to previously selected points. Six separate Latin hypercube points calibrate intervals and the OOD gate. Holdout selection uses only coordinates and reserves six Sobol points at least 0.10 from the **entire** training and candidate pool and calibration split, after dropping the inactive coordinate and scaling the remaining parameters by their ranges. The closest holdout lies **0.1849** from the training, calibration or candidate pool in the active coordinates, and **0.2461** away in all four coordinates. All acquisition and random choices precede the first high-fidelity holdout spectrum. The split contract also supports reserved parameter boxes and material labels. Training and calibration reject target experimental RIXS provenance.
+
+### 16.2 Accuracy on independent high-fidelity spectra
+
+The emulator fits log-intensity PCA on high-fidelity training spectra, projects paired medium spectra into the same basis, and learns a scale and residual for each mode. A residual tanh network supplies the mean correction. An ARD Matérn-5/2 Gaussian process models its remaining error. Above the configured neighborhood size it conditions predictions on the nearest training points. Independent tests on a hopping sweep use two PCA components to reconstruct previously unseen native cuts and incident-energy maps with at most **5 meV** peak error on a 5 meV grid.
+
+The table reports unassisted predictions for all six holdouts, including the point flagged by the gate. RMSE uses absolute intensity in arbitrary units. Peak MAE uses the strongest loss bin of each cut in the fixed 1.00–2.50 eV window. The high-only baseline receives exactly the same high-fidelity training points as the active multi-fidelity model. The random baseline uses the same initial design, pool and acquisition budget.
+
+| High training points | Active multi-fidelity RMSE | High-only RMSE | Random multi-fidelity RMSE | Peak MAE, active / high-only / random (meV) |
+| ---: | ---: | ---: | ---: | ---: |
+| 8 | 0.001019 | 0.000957 | 0.001019 | 8.33 / 8.33 / 8.33 |
+| 10 | 0.000747 | 0.001130 | 0.000571 | 8.33 / 5.00 / 5.00 |
+| 12 | 0.000754 | 0.000795 | 0.000651 | 6.67 / 6.67 / 5.00 |
+
+Active acquisition lowered final RMSE by 26% from the initial design. The prespecified random acquisitions had the lowest final RMSE on this holdout. A separate test on a one-dimensional hopping sweep with densely clustered candidates checks that acquisition can improve on both random selection and the initial fit.
+
+| Error source | RMSE (intensity units) | Peak MAE (meV) | Maximum peak error (meV) |
+| --- | ---: | ---: | ---: |
+| Multi-fidelity emulator vs native high | 0.000754 | 6.67 | 10 |
+| Native medium vs native high | 0.006584 | 58.33 | 70 |
+| Native high vs frozen 1.60 eV landmark | — | 98.33 | 120 |
+
+The final mean relative integrated-area error was **1.66%**. Its largest absolute bin error divided by the largest native high intensity was **13.66%**. The native high peaks ranged from 1.67 to 1.72 eV. The last row measures their distance to a single evaluation landmark. An intensity RMSE against experiment would require a measured spectrum on a comparable scale.
+
+### 16.3 Calibrated intervals, native fallback and reproduction
+
+The decoder propagates the per-mode GP variances to spectral bins and includes a training reconstruction-error floor. Two multipliers, **56.24** and **97.29**, are the empirical 68th and 95th percentiles of absolute standardized calibration residuals. The raw propagated uncertainties substantially underestimated the observed calibration residuals. Holdout coverage was **90.9%** and **97.4%**, respectively, across 906 bins from six spectra. Bins in a spectrum are correlated. These are marginal intensity intervals, and the 68% interval overcovered on this small holdout.
+
+The OOD gate checks physical bounds, nearest-neighbor and Mahalanobis distances, and latent GP uncertainty. Five of six in-box holdouts passed. The sixth exceeded the nearest-neighbor distance threshold. Native fallback on the flagged holdout and both outside-box probes reproduced separate high solves with **0.0** maximum absolute error and zero emulator interval width. The native batch used three workers with one BLAS thread per solve. For the six-point batch, inference with medium spectra already available took **0.80 ms**. Computing the medium spectra brought end-to-end time to **2.14 s**, compared with **2.70 s** for fresh high solves. The full benchmark, including the figure, took **32.03 s** on the recorded machine.
+
+Run `python benchmarks/run_issue3_m4_emulator_benchmark.py` from an editable installation. The archive records designs, seeds, selection order, calibration settings, both native holdout spectra, uncertainty bands, solver parity, timings and source hashes. [Benchmark script](../benchmarks/run_issue3_m4_emulator_benchmark.py) · [JSON results](../benchmarks/results/issue3_m4_emulator_benchmark.json) · [Figure 14](../benchmarks/results/fig14_issue3_m4_emulator.png) · [Tests](../tests/test_issue3_m4_emulator.py)

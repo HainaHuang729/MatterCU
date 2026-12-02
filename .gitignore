@@ -27,6 +27,8 @@ examples/output/
 !benchmarks/results/fig12_issue3_schur_embedding.png
 !benchmarks/results/issue3_m3_ad_gpu_benchmark.json
 !benchmarks/results/fig13_issue3_m3_ad_gpu.png
+!benchmarks/results/issue3_m4_emulator_benchmark.json
+!benchmarks/results/fig14_issue3_m4_emulator.png
 
 # OS / Editor
 .DS_Store
