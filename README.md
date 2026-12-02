@@ -114,7 +114,12 @@ Across six isolated native holdouts, the final emulator had **6.67 meV peak MAE*
 
 `mattercu.platform.materials_discovery` validates shared spin/Raman/INS/RIXS physics across four families (`La3Ni2O7`, `NdNiO2`, `La2CuO4`, and $d$-wave altermagnets with `3.55e-14 meV` nodal-line and `4.26e-14 meV` $C_4 T$ sign-reversal residuals), tracks out-of-domain high-pressure structural breakdown (`P = 20 GPa`: `52.81 meV` error outside 95% CI), performs Pareto multi-objective inverse design over $R\mathrm{NiO}_2$ pressure/strain space (`7` rank-0 candidates across `6` degenerate mechanism clusters, strictly without empirical $T_c$ scores), and optimizes 6-channel experimental acquisition (`8.75 h` vs `17.75 h`, saving `9.00 h` / `50.7%`) with OOD anomaly triggers ($\chi^2/\text{dof}=24.12$ vs nominal `0.05`). [Validation §19](docs/validation_report.md#issue4-m4-m5) · [Figure 17](benchmarks/results/fig17_issue4_m4_m5_discovery.png) · [Migration guide](docs/migration_nickelsim_to_mattercu.md)
 
-**Explicitly Remaining / Unverified**: Live CHPC `La3Ni2O7` Mode A DFT+$U$+`hp.x`+Wannier run (`#2`), blind comparison against imported raw synchrotron counts (`La3Ni2O7` / cuprate beamlines), and native internal DMFT / ARPES solvers (`Planned` via external interfaces).
+## Issue #6 P0 & Issue #8 · Physics-first RIXS hardening & Cu $L_3$-edge SCO/SLCO $q$-scan benchmark
+
+- **Issue #6 P0**: Corrected Chen et al. (2024) DOI (`10.1038/s41467-024-53863-5`), relabeled `NdNiO2` `U_dd_ev=5.0 eV` honestly as `explicit_assumption`, added `strict_physics=True` guards (forbidding `dry_run`, silent `0.75*HF` Slater/pressure proxies, and `0.35`/`0.15` peak rescaling), removed the `24`-sample UQ ceiling (`max_mc_samples=256`, MCSE early-stop), and upgraded full-spectrum missing/extra peak & $\chi^2$ evaluation.
+- **Issue #8**: Added `srcuo2()`/`slco()` presets, zero-dependency `.xlsx`/JSON adapter (`rxis` schema + anti-leakage Mode A block, zero private raw files stored in repo), sub-second CPU `CuL3QScanModel`, and `CuL3VirtualSpectrometerInverter` separating single-magnon DHO/LSWT dispersion from explicitly tagged phenomenological high-energy continuum residuals (`0.211 -> 0.005` window RMSE). [Validation §20](docs/validation_report.md#issue6-issue8) · [Figure 18](benchmarks/results/fig18_issue8_cu_l3_qscan.png)
+
+**Explicitly Remaining / Unverified**: Live CHPC `La3Ni2O7` / `SrCuO2` Mode A DFT+$U$+`hp.x`+Wannier runs (`#2`/`#8`), full-orbital `Ni2O11` Quanty reproduction (`#6`), and native internal DMFT / ARPES solvers (`Planned` via external interfaces).
 
 ## License
 

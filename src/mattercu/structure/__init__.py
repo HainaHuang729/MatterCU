@@ -12,8 +12,10 @@ from mattercu.structure.presets import (
     ndnio2,
     prnio2,
     simple_cubic_3d,
+    slco,
     smnio2,
     square_lattice_2d,
+    srcuo2,
     trilayer_square_lattice,
 )
 
@@ -32,6 +34,8 @@ __all__ = [
     "ndnio2",
     "prnio2",
     "smnio2",
+    "srcuo2",
+    "slco",
     "la4ni3o10",
     "alpha_fe2o3",
     "eual4",

@@ -188,3 +188,13 @@ def alpha_fe2o3() -> Material:
 def eual4() -> Material:
     """Load bundled EuAl4 body-centered tetragonal structural cell (`published_experiment`)."""
     return _load_bundled_cif("EuAl4.cif")
+
+
+def srcuo2() -> Material:
+    """Load bundled infinite-layer SrCuO2 P4/mmm parent cuprate cell (`published_experiment`)."""
+    return _load_bundled_cif("SrCuO2.cif")
+
+
+def slco() -> Material:
+    """Load bundled electron-doped Sr_{0.9}La_{0.1}CuO2 (SLCO) P4/mmm cell (`published_experiment`)."""
+    return _load_bundled_cif("SLCO.cif")

@@ -1,0 +1,79 @@
+{
+  "data_origin": "synthetic_rxis_schema_fixture",
+  "wall_time_s": 1.178,
+  "sco_mode_a": {
+    "wall_time_s": 0.0524,
+    "dd_peaks_ev": [
+      1.22
+    ],
+    "dispersion_mae_vs_inverted_mev": 5.305260324107838
+  },
+  "slco_mode_a": {
+    "wall_time_s": 0.012,
+    "dd_peaks_ev": [
+      1.24
+    ],
+    "dispersion_mae_vs_inverted_mev": 14.401682803709123
+  },
+  "sco_inversion_summary": {
+    "evaluation_class": "reproduction_or_calibration",
+    "lswt_fit_j1_mev": 153.98519841433122,
+    "lswt_fit_j2_mev": 5.029458154020829e-05,
+    "full_model_rmse": 0.005483134962544942,
+    "single_magnon_only_high_window_rmse": 0.21105703623963198,
+    "continuum_full_model_high_window_rmse": 0.005038527740114658,
+    "h_values": [
+      0.07,
+      0.105,
+      0.14,
+      0.175,
+      0.21,
+      0.245,
+      0.28,
+      0.315
+    ],
+    "fitted_magnon_w0_mev": [
+      135.84586302049348,
+      189.4576710735377,
+      237.45114287048716,
+      273.89486757302103,
+      297.8606843078449,
+      307.5026210538454,
+      301.7668804849981,
+      281.9502626456476
+    ],
+    "v5_csv_comparison": {}
+  },
+  "slco_inversion_summary": {
+    "evaluation_class": "reproduction_or_calibration",
+    "lswt_fit_j1_mev": 136.12221790986843,
+    "lswt_fit_j2_mev": -0.0005263825999490552,
+    "full_model_rmse": 0.005348932727533452,
+    "single_magnon_only_high_window_rmse": 0.21080157697910987,
+    "continuum_full_model_high_window_rmse": 0.004988444629233601,
+    "h_values": [
+      0.07,
+      0.105,
+      0.14,
+      0.175,
+      0.21,
+      0.245,
+      0.28,
+      0.315
+    ],
+    "fitted_magnon_w0_mev": [
+      117.73055162834177,
+      167.4506611387418,
+      209.724362209308,
+      241.77938714575583,
+      263.8554245689123,
+      272.2326538232796,
+      266.95625149942936,
+      249.62202410001225
+    ]
+  },
+  "cross_dataset_transfer": {
+    "sco_j1_j2_applied_to_slco_mae_mev": 29.187699282931497,
+    "sco_j1_j2_applied_to_slco_max_mev": 35.58567766587777
+  }
+}

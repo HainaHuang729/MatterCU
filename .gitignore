@@ -35,6 +35,8 @@ examples/output/
 !benchmarks/results/fig16_issue4_multi_observable_platform.png
 !benchmarks/results/issue4_m4_m5_discovery_benchmark.json
 !benchmarks/results/fig17_issue4_m4_m5_discovery.png
+!benchmarks/results/issue8_cu_l3_qscan_benchmark.json
+!benchmarks/results/fig18_issue8_cu_l3_qscan.png
 
 # OS / Editor
 .DS_Store

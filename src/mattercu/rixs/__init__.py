@@ -173,6 +173,17 @@ from mattercu.rixs.spectrometer import (
     geometry_for_inplane_q,
     self_absorption_factor,
 )
+from mattercu.rixs.rxis_benchmark import (
+    CuL3QScanModel,
+    CuL3QScanPrediction,
+    CuL3VirtualSpectrometerInverter,
+    QScanInversionSummary,
+    RXISQScanDataset,
+    RXISScanMetadata,
+    create_synthetic_rxis_qscan_fixture,
+    load_rxis_qscan_dataset,
+    load_rxis_v5_baseline_csv,
+)
 
 __all__ = [
     "SCHEMA_VERSION",
@@ -316,4 +327,13 @@ __all__ = [
     "run_simulation_based_calibration",
     "validate_no_free_gp_masquerade",
     "verify_woodbury_against_dense",
+    "RXISScanMetadata",
+    "RXISQScanDataset",
+    "load_rxis_qscan_dataset",
+    "load_rxis_v5_baseline_csv",
+    "create_synthetic_rxis_qscan_fixture",
+    "CuL3QScanPrediction",
+    "CuL3QScanModel",
+    "QScanInversionSummary",
+    "CuL3VirtualSpectrometerInverter",
 ]
