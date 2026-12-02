@@ -7,6 +7,17 @@ from nickelsim.rixs.atomic import (
     dipole_transition_dp,
     spin_matrices_half,
 )
+from nickelsim.rixs.edrixs_interface import (
+    HAS_EDRIXS,
+    EDRIXSConfig,
+    EDRIXSResult,
+    build_edrixs_hopping_matrix,
+    edrixs_config_from_atomic_model,
+    edrixs_config_from_wannier,
+    export_edrixs_inputs,
+    parse_edrixs_output,
+    run_edrixs_spectrum,
+)
 from nickelsim.rixs.operator import ScatteringOperator, direct_cluster_kramers_heisenberg_rixs
 from nickelsim.rixs.response import (
     CollectiveResponse,
@@ -57,4 +68,13 @@ __all__ = [
     "SensitivityResult",
     "quantify_rixs_sensitivity",
     "compare_ab_initio_vs_fitted",
+    "HAS_EDRIXS",
+    "EDRIXSConfig",
+    "EDRIXSResult",
+    "build_edrixs_hopping_matrix",
+    "edrixs_config_from_atomic_model",
+    "edrixs_config_from_wannier",
+    "export_edrixs_inputs",
+    "parse_edrixs_output",
+    "run_edrixs_spectrum",
 ]

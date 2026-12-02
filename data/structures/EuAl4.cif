@@ -1,0 +1,31 @@
+# data_category: published_experiment
+# material_name: EuAl4
+# reference: Nakamura et al., J. Phys. Soc. Jpn. 84, 124711 (2015); Takagi et al., Nat. Commun. 13, 1472 (2022)
+data_EuAl4
+_cell_length_a   4.4010
+_cell_length_b   4.4010
+_cell_length_c   11.1740
+_cell_angle_alpha 90.0
+_cell_angle_beta  90.0
+_cell_angle_gamma 90.0
+
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_nickelsim_spin
+_nickelsim_g_factor
+_nickelsim_magnetic
+_nickelsim_ion_type
+Eu1  Eu  0.0000  0.0000  0.0000  3.5  2.0  true   Eu2+
+Eu2  Eu  0.5000  0.5000  0.5000  3.5  2.0  true   Eu2+
+Al1  Al  0.0000  0.5000  0.2500  0.0  2.0  false  none
+Al2  Al  0.5000  0.0000  0.2500  0.0  2.0  false  none
+Al3  Al  0.5000  0.0000  0.7500  0.0  2.0  false  none
+Al4  Al  0.0000  0.5000  0.7500  0.0  2.0  false  none
+Al5  Al  0.0000  0.0000  0.3850  0.0  2.0  false  none
+Al6  Al  0.0000  0.0000  0.6150  0.0  2.0  false  none
+Al7  Al  0.5000  0.5000  0.8850  0.0  2.0  false  none
+Al8  Al  0.5000  0.5000  0.1150  0.0  2.0  false  none

@@ -121,17 +121,22 @@ def parse_tb2j_exchange(
         payload = json.loads(text)
         bonds: list[TB2JBond] = []
         for entry in payload["bonds"]:
+            raw_a = entry["sub_a"]
+            raw_b = entry["sub_b"]
+            sub_a = raw_a if isinstance(raw_a, int) else _resolve_site_index(str(raw_a), site_label_to_sublattice)
+            sub_b = raw_b if isinstance(raw_b, int) else _resolve_site_index(str(raw_b), site_label_to_sublattice)
+            j_iso_val = entry["j_iso_mev"] if "j_iso_mev" in entry else entry["J_iso_mev"]
             bonds.append(
                 TB2JBond(
-                    sub_a=int(entry["sub_a"]),
-                    sub_b=int(entry["sub_b"]),
+                    sub_a=int(sub_a),
+                    sub_b=int(sub_b),
                     dR=tuple(int(x) for x in entry["dR"]),
-                    j_iso_mev=float(entry["j_iso_mev"]),
+                    j_iso_mev=float(j_iso_val),
                     dmi_mev=np.asarray(entry.get("dmi_mev", [0.0, 0.0, 0.0]), dtype=np.float64),
                     j_ani_mev=np.asarray(entry.get("j_ani_mev", np.zeros((3, 3))), dtype=np.float64),
-                    distance_ang=float(entry.get("distance_ang", 0.0)),
-                    label_a=str(entry.get("label_a", "")),
-                    label_b=str(entry.get("label_b", "")),
+                    distance_ang=float(entry.get("distance_ang", entry.get("distance", 0.0))),
+                    label_a=str(entry.get("label_a", raw_a if isinstance(raw_a, str) else "")),
+                    label_b=str(entry.get("label_b", raw_b if isinstance(raw_b, str) else "")),
                 )
             )
         return TB2JData(

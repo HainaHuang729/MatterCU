@@ -1,15 +1,42 @@
-"""Module B: Electronic Structure, DFT/Wannier90/TB2J Interfaces, and Model Downfolding."""
+"""Module B: Electronic Structure, DFT/Wannier90/TB2J/Phonopy Interfaces, and Coupling Workflows."""
 
 from __future__ import annotations
 
 from typing import Any
 
+from nickelsim.electronic.coupling import (
+    AbInitioCouplingTable,
+    BirchMurnaghanEOS,
+    HarrisonSuperexchangeModel,
+    PressureStrainWorkflow,
+    apply_epitaxial_biaxial_strain,
+    bond_geometry_with_bridging_oxygen,
+)
 from nickelsim.electronic.downfolding import (
     HamiltonianBuilder,
     MissingMicroscopicParameterError,
     ModelDownfolding,
 )
-from nickelsim.electronic.qe import generate_qe_scf_input, parse_qe_scf_output, run_qe_scf
+from nickelsim.electronic.phonopy_io import (
+    EV_A2_AMU_TO_THZ,
+    HAS_PHONOPY,
+    THZ_TO_MEV,
+    PhononBandResult,
+    PhononStabilityReport,
+    compute_harmonic_phonons_from_force_constants,
+    generate_phonopy_supercell_inputs,
+    parse_phonopy_band_yaml,
+    parse_phonopy_thermal_yaml,
+)
+from nickelsim.electronic.qe import (
+    generate_pw2wannier90_input,
+    generate_qe_nscf_input,
+    generate_qe_scf_input,
+    generate_qe_vc_relax_input,
+    parse_qe_scf_output,
+    parse_qe_vc_relax_output,
+    run_qe_scf,
+)
 from nickelsim.electronic.tb2j import (
     TB2JBond,
     TB2JData,
@@ -18,9 +45,17 @@ from nickelsim.electronic.tb2j import (
 )
 from nickelsim.electronic.wannier90 import (
     Wannier90Hamiltonian,
+    generate_wannier90_win,
     parse_wannier90_hr,
     write_wannier90_hr,
 )
+from nickelsim.electronic.workflow import (
+    AbInitioPipeline,
+    AbInitioWorkflowConfig,
+    AbInitioWorkflowResult,
+    SlurmConfig,
+)
+from nickelsim.rixs.edrixs_interface import run_edrixs_spectrum
 
 
 def import_tb2j_exchange(*args: Any, **kwargs: Any) -> TB2JData:
@@ -28,25 +63,42 @@ def import_tb2j_exchange(*args: Any, **kwargs: Any) -> TB2JData:
     return parse_tb2j_exchange(*args, **kwargs)
 
 
-def run_edrixs_spectrum(*args: Any, **kwargs: Any) -> Any:
-    raise NotImplementedError(
-        "External EDRIXS full cluster/impurity MPI solver interface is scheduled for Phase 3; "
-        "use `nickelsim.rixs.AtomicRIXSModel` for CPU reference Kramers-Heisenberg operators."
-    )
-
-
 __all__ = [
     "Wannier90Hamiltonian",
     "parse_wannier90_hr",
     "write_wannier90_hr",
+    "generate_wannier90_win",
     "TB2JBond",
     "TB2JData",
     "parse_tb2j_exchange",
     "import_tb2j_exchange",
     "tb2j_to_nickelsim_matrix",
     "generate_qe_scf_input",
+    "generate_qe_vc_relax_input",
+    "generate_qe_nscf_input",
+    "generate_pw2wannier90_input",
     "parse_qe_scf_output",
+    "parse_qe_vc_relax_output",
     "run_qe_scf",
+    "HAS_PHONOPY",
+    "THZ_TO_MEV",
+    "EV_A2_AMU_TO_THZ",
+    "PhononStabilityReport",
+    "PhononBandResult",
+    "generate_phonopy_supercell_inputs",
+    "compute_harmonic_phonons_from_force_constants",
+    "parse_phonopy_band_yaml",
+    "parse_phonopy_thermal_yaml",
+    "SlurmConfig",
+    "AbInitioWorkflowConfig",
+    "AbInitioWorkflowResult",
+    "AbInitioPipeline",
+    "BirchMurnaghanEOS",
+    "apply_epitaxial_biaxial_strain",
+    "bond_geometry_with_bridging_oxygen",
+    "AbInitioCouplingTable",
+    "HarrisonSuperexchangeModel",
+    "PressureStrainWorkflow",
     "MissingMicroscopicParameterError",
     "ModelDownfolding",
     "HamiltonianBuilder",

@@ -165,6 +165,16 @@ def ndnio2() -> Material:
     return _load_bundled_cif("NdNiO2.cif")
 
 
+def prnio2() -> Material:
+    """Load bundled PrNiO2 infinite-layer nickelate structural cell (`published_experiment`)."""
+    return _load_bundled_cif("PrNiO2.cif")
+
+
+def smnio2() -> Material:
+    """Load bundled SmNiO2 infinite-layer nickelate structural cell (`published_experiment`)."""
+    return _load_bundled_cif("SmNiO2.cif")
+
+
 def la4ni3o10() -> Material:
     """Load bundled La4Ni3O10 trilayer nickelate structural cell (`published_experiment`)."""
     return _load_bundled_cif("La4Ni3O10.cif")
@@ -173,3 +183,8 @@ def la4ni3o10() -> Material:
 def alpha_fe2o3() -> Material:
     """Load bundled alpha-Fe2O3 (hematite) altermagnet structural cell (`published_experiment`)."""
     return _load_bundled_cif("alpha_Fe2O3.cif")
+
+
+def eual4() -> Material:
+    """Load bundled EuAl4 body-centered tetragonal structural cell (`published_experiment`)."""
+    return _load_bundled_cif("EuAl4.cif")

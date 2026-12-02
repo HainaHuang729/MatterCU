@@ -17,9 +17,9 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-Optional integrations (`ase`, `pymatgen`, `spglib`, `jax`):
+Optional integrations (`ase`, `pymatgen`, `spglib`, `numba`, `jax`, `phonopy`, `edrixs`):
 ```bash
-pip install -e ".[structure,gpu]"
+pip install -e ".[structure,hpc,gpu,abinitio]"
 ```
 
 ## Quick Start
@@ -52,14 +52,14 @@ nickelsim run examples/configs/la3ni2o7_lswt.yaml
 nickelsim validate
 ```
 
-## Implemented Capabilities (Phase 1, Issue #1 RIXS, & Phase 2 HPC)
+## Implemented Capabilities (Phase 1, Issue #1 RIXS, Phase 2 HPC, & Phase 3 Ab-Initio)
 
-- **Module A (`nickelsim.structure`)**: General 3D crystal & lattice engine, CIF/POSCAR/XYZ I/O, supercell transformation matrices (e.g. $\sqrt{2}\times\sqrt{2}$ Néel cells), strain/doping/vacancy tools, periodic neighbor search, optional ASE/pymatgen/spglib adapters.
-- **Module B (`nickelsim.electronic`)**: Wannier90 `*_hr.dat` parser/writer & Bloch evaluator, TB2J `exchange.out`/JSON parser with exact spin-convention conversion, Quantum ESPRESSO `pw.x` SCF I/O, `ModelDownfolding` (crystal field + $4t^2/U_{\text{eff}}$ validity diagnostics), and `HamiltonianBuilder`.
+- **Module A (`nickelsim.structure`)**: General 3D crystal & lattice engine, CIF/POSCAR/XYZ I/O, supercell transformation matrices (e.g. $\sqrt{2}\times\sqrt{2}$ Néel cells), strain/doping/vacancy tools, periodic neighbor search, optional ASE/pymatgen/spglib adapters, and curated presets for all 8 Section 3 target materials ($\text{La}_2\text{CuO}_4$, $\text{NdNiO}_2$, $\text{PrNiO}_2$, $\text{SmNiO}_2$, $\text{La}_3\text{Ni}_2\text{O}_7$, $\text{La}_4\text{Ni}_3\text{O}_{10}$, $\alpha\text{-Fe}_2\text{O}_3$, $\text{EuAl}_4$).
+- **Module B (`nickelsim.electronic`)**: Wannier90 `.win`/`*_hr.dat` I/O, Bloch bands & DOS/PDOS; TB2J `exchange.out`/JSON parser with exact spin-convention conversion; Quantum ESPRESSO `pw.x` (`vc-relax`, `scf`, `nscf`, `pw2wannier90`) I/O; Phonopy finite-displacement supercells, harmonic dynamical matrix & stability checks; end-to-end cluster orchestrator (`AbInitioPipeline`, `SlurmConfig`); `ModelDownfolding` & `HamiltonianBuilder`; and EOS/epitaxial pressure-strain exchange coupling (`BirchMurnaghanEOS`, `AbInitioCouplingTable`, `HarrisonSuperexchangeModel`, `PressureStrainWorkflow`).
 - **Module C (`nickelsim.hamiltonian`)**: Vectorized spin Hamiltonian engine supporting isotropic Heisenberg, XXZ, anisotropic exchange tensors, Dzyaloshinskii–Moriya interaction, single-ion anisotropy, and Zeeman fields, plus damped LLG / Barzilai–Borwein ground-state relaxation.
 - **Module D (`nickelsim.spin`, `nickelsim.backends`)**: Spin-length-preserving Implicit Midpoint LLG ($\alpha = 0$ energy conservation $<10^{-12}$), Stratonovich–Heun stochastic LLG, HDF5 checkpoint/restart, and optional JAX XLA/GPU LLG (`JAXLLGSimulator`).
 - **Module E (`nickelsim.montecarlo`)**: Graph-colored vectorized Metropolis Monte Carlo + microcanonical over-relaxation (`NumPy` and `Numba JIT` `nogil` kernels), **Parallel Tempering** (`ParallelTemperingSimulator`), Madras–Sokal $\tau_{\text{int}}$, jackknife errors, and Binder cumulant crossings.
-- **Module F (`nickelsim.spectroscopy`, `nickelsim.rixs`)**: General $N$-sublattice Colpa Bogoliubov LSWT, Parseval-normalized FFT $S(\mathbf{q}, \omega)$, magnetic form factors, INS polarization factors, instrumental resolution convolution, and a forward quantum **RIXS** pipeline (`AtomicRIXSModel`, `ScatteringOperator`, `CollectiveResponse`, `VirtualSpectrometer`, `quantify_rixs_sensitivity`) bridging local $2p \leftrightarrow 3d$ Kramers–Heisenberg amplitudes with sublattice-resolved collective spin dynamics (including Sunny.jl / SpinW import adapters and versioned HDF5 outputs).
+- **Module F (`nickelsim.spectroscopy`, `nickelsim.rixs`)**: General $N$-sublattice Colpa Bogoliubov LSWT, altermagnetic chiral magnon splitting (`altermagnetic_magnon_chirality`), Parseval-normalized FFT $S(\mathbf{q}, \omega)$, magnetic form factors, INS polarization factors, instrumental resolution convolution, a forward quantum **RIXS** pipeline (`AtomicRIXSModel`, `ScatteringOperator`, `CollectiveResponse`, `VirtualSpectrometer`, `quantify_rixs_sensitivity`), and full external **EDRIXS** interface (`EDRIXSConfig`, `export_edrixs_inputs`, `parse_edrixs_output`, `run_edrixs_spectrum`).
 - **Module G (`nickelsim.phase`)**: Automated 2D parameter–temperature `PhaseDiagramEngine` with thread/MPI parallelism, bootstrap phase-boundary uncertainties, HDF5 export, and `plot_phase_diagram`.
 
 ## License

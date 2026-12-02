@@ -281,3 +281,68 @@ class LSWTSolver:
             bose_factors=bose_all,
             metadata=meta,
         )
+
+
+def altermagnetic_magnon_chirality(
+    lswt_result: LSWTResult,
+    neel_axis: tuple[float, float, float] | np.ndarray = (0.0, 0.0, 1.0),
+) -> dict[str, Any]:
+    """Compute circular magnon chirality C_nu(q) = 2 Im(e1^T S_nu(q) e2) and chiral splitting.
+
+    Separates positive-chirality and negative-chirality magnon branches across `q_rlu`
+    and quantifies altermagnetic band splitting even when spin polarization is staggered.
+    """
+    e1, e2, _ = _local_spin_frame(np.asarray(neel_axis, dtype=np.float64))
+    nq, n_sub = lswt_result.energies_mev.shape
+    if n_sub < 2 or n_sub % 2 != 0:
+        raise ValueError(f"altermagnetic_magnon_chirality requires an even number of sublattices >= 2, got {n_sub}.")
+
+    s_ab = lswt_result.s_alpha_beta
+    v_sub = lswt_result.v_sublattice
+    chirality = np.zeros((nq, n_sub), dtype=np.float64)
+    coherent_chirality = np.zeros((nq, n_sub), dtype=np.float64)
+    for iq in range(nq):
+        for nu in range(n_sub):
+            coh = float(2.0 * np.imag(e1 @ s_ab[iq, nu] @ e2))
+            coherent_chirality[iq, nu] = coh
+            if v_sub is not None:
+                v_modes = v_sub[iq, nu]  # (N_sub, 3)
+                p1 = v_modes @ e1
+                p2 = v_modes @ e2
+                bose_nu = float(lswt_result.bose_factors[iq, nu]) if lswt_result.bose_factors is not None else 1.0
+                chirality[iq, nu] = float(bose_nu * 2.0 * np.sum(np.imag(p1 * np.conj(p2))))
+            else:
+                chirality[iq, nu] = coh
+
+    half = n_sub // 2
+    branch_w_plus = np.zeros((nq, half), dtype=np.float64)
+    branch_w_minus = np.zeros((nq, half), dtype=np.float64)
+    omega_plus = np.zeros(nq, dtype=np.float64)
+    omega_minus = np.zeros(nq, dtype=np.float64)
+    chiral_splitting = np.zeros(nq, dtype=np.float64)
+
+    for iq in range(nq):
+        order = np.argsort(chirality[iq])
+        neg_idx = order[:half]
+        pos_idx = order[half:]
+        w_neg = np.sort(lswt_result.energies_mev[iq, neg_idx])
+        w_pos = np.sort(lswt_result.energies_mev[iq, pos_idx])
+        branch_w_minus[iq] = w_neg
+        branch_w_plus[iq] = w_pos
+        diff = w_pos - w_neg
+        k_best = int(np.argmax(np.abs(diff)))
+        omega_plus[iq] = w_pos[k_best]
+        omega_minus[iq] = w_neg[k_best]
+        chiral_splitting[iq] = diff[k_best]
+
+    branch_splitting = branch_w_plus - branch_w_minus
+    return {
+        "q_rlu": lswt_result.q_rlu,
+        "chirality": chirality,
+        "coherent_chirality": coherent_chirality,
+        "omega_plus_mev": omega_plus,
+        "omega_minus_mev": omega_minus,
+        "chiral_splitting_mev": chiral_splitting,
+        "branch_splitting_mev": branch_splitting,
+        "max_abs_splitting_mev": float(np.max(np.abs(branch_splitting))),
+    }

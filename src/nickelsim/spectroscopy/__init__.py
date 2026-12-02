@@ -7,7 +7,12 @@ from nickelsim.spectroscopy.fft_sqw import (
     compute_static_structure_factor,
 )
 from nickelsim.spectroscopy.kpath import KPath, square_2d_path
-from nickelsim.spectroscopy.lswt import LSWTResult, LSWTSolver, UnstableMagneticStateError
+from nickelsim.spectroscopy.lswt import (
+    LSWTResult,
+    LSWTSolver,
+    UnstableMagneticStateError,
+    altermagnetic_magnon_chirality,
+)
 from nickelsim.spectroscopy.scattering import (
     convolve_resolution,
     ins_intensity,
@@ -21,6 +26,7 @@ __all__ = [
     "LSWTSolver",
     "LSWTResult",
     "UnstableMagneticStateError",
+    "altermagnetic_magnon_chirality",
     "compute_spatial_fourier_spins",
     "compute_static_structure_factor",
     "compute_dynamical_structure_factor",

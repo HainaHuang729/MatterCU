@@ -21,10 +21,11 @@
   - Automated multi-parameter phase diagram solver (`PhaseDiagramEngine`, `PhaseDiagramResult` HDF5 serialization, `plot_phase_diagram`) with multi-thread (`nogil`) and `mpi4py` task parallelism.
   - Profiling & large-scale ($65{,}536$ spins) throughput benchmarks.
 
-- **Phase 3 — Full Ab-Initio Materials Prediction (Next)**
-  - End-to-end automated Quantum ESPRESSO -> Wannier90 -> TB2J -> Phonopy cluster workflows (`nickelsim.electronic`).
-  - Full Kramers–Heisenberg RIXS cross-section interface via external EDRIXS for multi-orbital / itinerant / bimagnon regimes.
-  - Pressure/strain-coupled structure-to-exchange workflows for $\text{La}_3\text{Ni}_2\text{O}_7$, $\text{La}_4\text{Ni}_3\text{O}_{10}$, $R\text{NiO}_2$, $\alpha\text{-Fe}_2\text{O}_3$, and $\text{EuAl}_4$.
+- **Phase 3 — Full Ab-Initio Materials Prediction (`v0.4.0` — Completed)**
+  - Complete Section 3 target material CIFs & presets ($\text{La}_2\text{CuO}_4$, $\text{NdNiO}_2$, $\text{PrNiO}_2$, $\text{SmNiO}_2$, $\text{La}_3\text{Ni}_2\text{O}_7$, $\text{La}_4\text{Ni}_3\text{O}_{10}$, $\alpha\text{-Fe}_2\text{O}_3$, $\text{EuAl}_4$).
+  - End-to-end automated Quantum ESPRESSO (`vc-relax`, `scf`, `nscf`, `pw2wannier90`) -> Wannier90 (`.win` + total/orbital DOS) -> TB2J -> Phonopy (displaced supercells, harmonic dynamical matrix stability, YAML parsers) -> Slurm pipeline (`AbInitioPipeline`, `SlurmConfig`).
+  - External EDRIXS full Kramers–Heisenberg RIXS interface (`EDRIXSConfig`, `build_edrixs_hopping_matrix`, `export_edrixs_inputs`, `parse_edrixs_output`, `run_edrixs_spectrum`).
+  - Pressure/strain-coupled structure-to-exchange workflows (`BirchMurnaghanEOS`, `apply_epitaxial_biaxial_strain`, `bond_geometry_with_bridging_oxygen`, `AbInitioCouplingTable`, `HarrisonSuperexchangeModel`, `PressureStrainWorkflow`) and altermagnetic chiral magnon splitting (`altermagnetic_magnon_chirality`).
 
 - **Phase 4 — Materials Discovery & UQ**
   - High-throughput screening workflows (`nickelsim.screening`).

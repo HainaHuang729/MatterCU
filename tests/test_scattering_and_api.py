@@ -68,9 +68,11 @@ def test_high_level_section7_api_and_stubs(tmp_path: Path) -> None:
         ns.Simulation(model, backend="cuda")
 
     from nickelsim.electronic import run_edrixs_spectrum
+    from nickelsim.rixs import HAS_EDRIXS
 
-    with pytest.raises(NotImplementedError):
-        run_edrixs_spectrum()
+    if not HAS_EDRIXS:
+        with pytest.raises(ImportError):
+            run_edrixs_spectrum()
 
 
 def test_cli_info_and_validate() -> None:
