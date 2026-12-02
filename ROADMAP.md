@@ -1,4 +1,6 @@
-# NickelSim Development Roadmap
+# MatterCU Development Roadmap (formerly NickelSim)
+
+Issues #2 (A/B/C RIXS), #3 (CU-Suite RIXS algorithms & GPU/emulator), #4 (Unified Quantum Materials Platform), and #5 (`NickelSim -> MatterCU` rebrand) are unified under the single modular `mattercu` repository architecture (`src/mattercu/`), with a tested deprecated `nickelsim` compatibility shim retained until `v1.0.0`.
 
 - **Phase 1 — Minimal Viable Scientific Kernel (`v0.1.0` — Completed)**
   - General lattice & periodic boundary conditions (CIF/POSCAR/XYZ, supercells, strain, doping).
@@ -28,6 +30,11 @@
   - Pressure/strain-coupled structure-to-exchange workflows (`BirchMurnaghanEOS`, `apply_epitaxial_biaxial_strain`, `bond_geometry_with_bridging_oxygen`, `AbInitioCouplingTable`, `HarrisonSuperexchangeModel`, `PressureStrainWorkflow`) and altermagnetic chiral magnon splitting (`altermagnetic_magnon_chirality`).
 
 - **Phase 4 — Materials Discovery, UQ, & Quantum Many-Body ED (`v0.5.0` — Completed)**
-  - High-throughput screening workflows (`nickelsim.screening`: `CandidateGenerator` for rare-earth substitutions, oxygen vacancies, pressure/strain grids, multilayer presets; `MaterialsScreener` with structural/phonon/LSWT filters, Pareto non-dominated ranking, propagated uncertainties, explicit model limitations, and experimental recommendations).
-  - Pure NumPy/SciPy AI & UQ (`nickelsim.uncertainty`: ARD Matérn-5/2 & RBF `GaussianProcessSurrogate`, `BayesianOptimizer`, `AffineInvariantMCMC` with split-$\hat{R}$, `SimulationBasedInference` via rejection ABC + local-linear regression, `sobol_sensitivity_analysis`, and `propagate_parameter_uncertainty`).
-  - Fermionic small-cluster Exact Diagonalization (`nickelsim.hamiltonian.hubbard`: `HubbardModel` single/extended/bilayer ED up to $n_{\text{sites}} \le 8$ with exploratory pair-binding diagnostics + `MultiOrbitalHubbardModel` rotationally invariant Kanamori multiplet and bilayer $e_g$ dimer ED), alongside explicit external solver guards for thermodynamic DMFT/DMRG limits.
+  - High-throughput screening workflows (`mattercu.screening`: `CandidateGenerator` for rare-earth substitutions, oxygen vacancies, pressure/strain grids, multilayer presets; `MaterialsScreener` with structural/phonon/LSWT filters, Pareto non-dominated ranking, propagated uncertainties, explicit model limitations, and experimental recommendations).
+  - Pure NumPy/SciPy AI & UQ (`mattercu.uncertainty`: ARD Matérn-5/2 & RBF `GaussianProcessSurrogate`, `BayesianOptimizer`, `AffineInvariantMCMC` with split-$\hat{R}$, `SimulationBasedInference` via rejection ABC + local-linear regression, `sobol_sensitivity_analysis`, and `propagate_parameter_uncertainty`).
+  - Fermionic small-cluster Exact Diagonalization (`mattercu.hamiltonian.hubbard`: `HubbardModel` single/extended/bilayer ED up to $n_{\text{sites}} \le 8$ with exploratory pair-binding diagnostics + `MultiOrbitalHubbardModel` rotationally invariant Kanamori multiplet and bilayer $e_g$ dimer ED), alongside explicit external solver guards for thermodynamic DMFT/DMRG limits.
+
+- **Unified Platform, Discovery & MatterCU Rebrand (`v0.6.0` — Issues #2, #3, #4, #5)**
+  - **Issues #2 & #3**: Unified A/B/C RIXS engine, Feshbach/Schur + Block Lanczos solver, 23-parameter AD/Fisher/HMC/EIG, NVIDIA L40S JAX CUDA backend (`2.22e-16` parity), ResMLP+ARD-GP multi-fidelity emulator, and Woodbury GP + virtual Poisson CCD + SBC joint inversion.
+  - **Issue #4 (M0, M2, M4, M5)**: CU-Suite-inspired `mattercu.platform` contracts, plugin registry (`solver=9`, `observable=5`, `instrument=2`, `inference=6`), `mattercu doctor`, distinct $2p$ XPS / Fleury–Loudon Raman / INS models, cross-material M4 extrapolation (`La3Ni2O7`, `NdNiO2`, `La2CuO4`, $d$-wave altermagnet) with explicit negative results, and M5 Pareto inverse design + 6-channel beamtime EIG/OOD optimizer.
+  - **Issue #5**: Official rebrand from `NickelSim` to **MatterCU (Matter Computing Unified)** (`mattercu` package & CLI + `nickelsim` deprecated compatibility shim until `v1.0.0`). Remaining planned / unverified work: live CHPC `La3Ni2O7` `hp.x`+Wannier run (#2 Mode A), blind evaluation against raw beamline `La3Ni2O7` counts, native ARPES/DMFT solvers.

@@ -350,10 +350,10 @@ Implemented in [`joint_inversion.py`](../src/nickelsim/rixs/joint_inversion.py),
 
 ## 18. Unified platform contracts, plugin registry & multi-observable cross-prediction (Issue #4 M0 & M2)
 
-Audited in [`platform_architecture_audit.md`](platform_architecture_audit.md), implemented in [`src/nickelsim/platform/`](../src/nickelsim/platform/__init__.py), tested in [`tests/test_issue4_platform_observables.py`](../tests/test_issue4_platform_observables.py), and archived via [`benchmarks/run_issue4_m0_m2_platform_benchmark.py`](../benchmarks/run_issue4_m0_m2_platform_benchmark.py) ([JSON archive](../benchmarks/results/issue4_m0_m2_platform_benchmark.json) · [Figure 16](../benchmarks/results/fig16_issue4_multi_observable_platform.png)):
+Audited in [`platform_architecture_audit.md`](platform_architecture_audit.md), implemented in [`src/mattercu/platform/`](../src/mattercu/platform/__init__.py), tested in [`tests/test_issue4_platform_observables.py`](../tests/test_issue4_platform_observables.py), and archived via [`benchmarks/run_issue4_m0_m2_platform_benchmark.py`](../benchmarks/run_issue4_m0_m2_platform_benchmark.py) ([JSON archive](../benchmarks/results/issue4_m0_m2_platform_benchmark.json) · [Figure 16](../benchmarks/results/fig16_issue4_multi_observable_platform.png)):
 
-### 18.1 M0 unified contracts, registry & `nickelsim doctor`
-- Implemented `MaterialState`, `HamiltonianSpec`, `ExperimentSpec`, `ObservableResult`, and `ProvenanceRecord` (with `assert_blind_for(target_technique)` anti-leakage guard), plus `PluginRegistry` (`solver=9`, `observable=5`, `instrument=2`, `inference=4`) and `nickelsim doctor [--json]` reporting explicit **Implemented / Planned / Unverified** capability boundaries.
+### 18.1 M0 unified contracts, registry & `mattercu doctor` (`nickelsim doctor` shim)
+- Implemented `MaterialState`, `HamiltonianSpec`, `ExperimentSpec`, `ObservableResult`, and `ProvenanceRecord` (with `assert_blind_for(target_technique)` anti-leakage guard), plus `PluginRegistry` (`solver=9`, `observable=5`, `instrument=2`, `inference=6`) and `mattercu doctor [--json]` reporting explicit **Implemented / Planned / Unverified** capability boundaries.
 
 ### 18.2 M2 distinct physics-grounded observable models
 - **Core-Level $2p$ XPS (`XPSSpectrumModel`, sudden approximation into $2p^5 3d^n$)**: distinct final-state Fock space (`2p^5 3d^9` / `2p^5 3d^{10}\underline{L}` for $d^9$, dim `120`; dim `1140` for $d^8$) satisfying the exact photoemission sum rule **`sum_f |<f|c_{2p}|i>|^2 = 6.000000000000`**, $2p_{3/2}$–$2p_{1/2}$ SOC splitting **`17.40 eV`** ($\approx \frac{3}{2}\zeta_{2p}$), and Zaanen–Sawatzky–Allen main-line vs CT-satellite sensitivity (`3.60 eV` at $\Delta_{\text{CT}}=2.5$ eV $\to$ `2.80 eV` at $\Delta_{\text{CT}}=4.5$ eV for $F^0_{dp}=6.8$ eV).
@@ -370,7 +370,7 @@ Audited in [`platform_architecture_audit.md`](platform_architecture_audit.md), i
 
 ## 19. Cross-material generalization, inverse design & beamtime optimization (Issue #4 M4 & M5)
 
-Implemented in [`src/nickelsim/platform/materials_discovery.py`](../src/nickelsim/platform/materials_discovery.py), verified in [`tests/test_issue4_m4_m5_discovery.py`](../tests/test_issue4_m4_m5_discovery.py), and archived via [`benchmarks/run_issue4_m4_m5_discovery_benchmark.py`](../benchmarks/run_issue4_m4_m5_discovery_benchmark.py) ([JSON archive](../benchmarks/results/issue4_m4_m5_discovery_benchmark.json) · [Figure 17](../benchmarks/results/fig17_issue4_m4_m5_discovery.png), wall time `40.07 s`):
+Implemented in [`src/mattercu/platform/materials_discovery.py`](../src/mattercu/platform/materials_discovery.py), verified in [`tests/test_issue4_m4_m5_discovery.py`](../tests/test_issue4_m4_m5_discovery.py), and archived via [`benchmarks/run_issue4_m4_m5_discovery_benchmark.py`](../benchmarks/run_issue4_m4_m5_discovery_benchmark.py) ([JSON archive](../benchmarks/results/issue4_m4_m5_discovery_benchmark.json) · [Figure 17](../benchmarks/results/fig17_issue4_m4_m5_discovery.png), wall time `40.07 s`):
 
 ### 19.1 M4 cross-material benchmark & out-of-condition extrapolation
 - Evaluated unified LSWT, INS, Fleury–Loudon Raman, and charge-transfer RIXS physics across four distinct material families:

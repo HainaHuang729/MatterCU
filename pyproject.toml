@@ -3,14 +3,14 @@ requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nickelsim"
-version = "0.5.0"
-description = "Open-source computational platform for strongly correlated quantum materials, spin dynamics, Monte Carlo thermodynamics, and INS/RIXS spectroscopy."
+name = "mattercu"
+version = "0.6.0"
+description = "MatterCU (formerly NickelSim): A unified high-performance computational platform for quantum materials, many-body physics, virtual spectroscopy, Bayesian inference, and materials discovery."
 readme = "README.md"
 license = {text = "BSD-3-Clause"}
 requires-python = ">=3.10"
 authors = [
-    {name = "NickelSim Contributors"}
+    {name = "MatterCU Contributors (formerly NickelSim Contributors)"}
 ]
 keywords = [
     "condensed-matter-physics",
@@ -50,11 +50,12 @@ abinitio = ["phonopy>=2.20", "edrixs>=0.0.6"]
 dev = ["pytest>=7.0", "ruff>=0.4"]
 
 [project.scripts]
+mattercu = "mattercu.cli:main"
 nickelsim = "nickelsim.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/HainaHuang729/NickelSim"
-Repository = "https://github.com/HainaHuang729/NickelSim"
+Homepage = "https://github.com/HainaHuang729/MatterCU"
+Repository = "https://github.com/HainaHuang729/MatterCU"
 
 [tool.setuptools.packages.find]
 where = ["src"]

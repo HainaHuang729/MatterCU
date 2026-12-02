@@ -1,6 +1,6 @@
-# Issue #4 M0 · Unified Platform Architecture Audit & Capability Matrix
+# Issue #4 & #5 · MatterCU (formerly NickelSim) Platform Architecture Audit & Capability Matrix
 
-This document audits NickelSim's existing modules against the CU-Suite-inspired 8-layer architecture proposed in Issue #4, defines strict module dependency boundaries, records technical debt, and separates **Implemented**, **Planned**, and **Unverified** capabilities.
+This document audits MatterCU's (`src/mattercu/`, formerly `NickelSim`) existing modules against the CU-Suite-inspired 8-layer architecture proposed in Issue #4, defines strict module dependency boundaries, records technical debt, and separates **Implemented**, **Planned**, and **Unverified** capabilities.
 
 ---
 
@@ -22,8 +22,8 @@ flowchart TB
 ```
 
 ### Dependency Rules
-1. **Acyclic upward dependencies**: `structure -> electronic -> hamiltonian/spin/montecarlo -> spectroscopy/rixs/platform.observables -> uncertainty/joint_inversion/emulator -> phase/screening`.
-2. **Cross-cutting contracts without circular imports**: `nickelsim.platform.contracts` (`MaterialState`, `HamiltonianSpec`, `ExperimentSpec`, `ObservableResult`, `ProvenanceRecord`) depends only on stdlib + `numpy` + `constants`/`prediction_config`.
+1. **Acyclic upward dependencies**: `structure -> electronic -> hamiltonian/spin/montecarlo -> spectroscopy/rixs/platform.observables -> uncertainty/joint_inversion/emulator -> phase/screening/platform.materials_discovery`.
+2. **Cross-cutting contracts without circular imports**: `mattercu.platform.contracts` (`MaterialState`, `HamiltonianSpec`, `ExperimentSpec`, `ObservableResult`, `ProvenanceRecord`) depends only on stdlib + `numpy` + `constants`/`prediction_config`. Deprecated `nickelsim.*` imports alias `mattercu.*` with zero physics divergence.
 3. **External GPL isolation**: `qe.py`, `wannier90.py`, `edrixs_interface.py` communicate solely via input/output files and subprocesses; no GPL library is linked or vendored into BSD-3-Clause code.
 
 ---

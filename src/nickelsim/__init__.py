@@ -1,497 +1,123 @@
-"""NickelSim: Open-source quantum materials simulation and spectroscopy platform."""
+"""Backward-compatibility shim redirecting legacy `nickelsim` imports to `mattercu`."""
 
-from nickelsim.constants import (
-    DEFAULT_G_FACTOR,
-    HBAR_MEV_PS,
-    KB_MEV_PER_K,
-    MU_B_MEV_PER_T,
-    VALID_DATA_CATEGORIES,
-)
-from nickelsim.electronic import (
-    AbInitioCouplingTable,
-    AbInitioPipeline,
-    AbInitioWorkflowConfig,
-    AbInitioWorkflowResult,
-    BirchMurnaghanEOS,
-    HamiltonianBuilder,
-    HarrisonSuperexchangeModel,
-    MissingMicroscopicParameterError,
-    ModelDownfolding,
-    PhononBandResult,
-    PhononStabilityReport,
-    PressureStrainWorkflow,
-    SlurmConfig,
-    TB2JData,
-    Wannier90Hamiltonian,
-    apply_epitaxial_biaxial_strain,
-    bond_geometry_with_bridging_oxygen,
-    compute_harmonic_phonons_from_force_constants,
-    generate_pw2wannier90_input,
-    generate_qe_nscf_input,
-    generate_qe_scf_input,
-    generate_qe_vc_relax_input,
-    generate_wannier90_win,
-    parse_qe_scf_output,
-    parse_qe_vc_relax_output,
-    parse_tb2j_exchange,
-    parse_wannier90_hr,
-)
-from nickelsim.hamiltonian import (
-    ExchangeBond,
-    HubbardEDResult,
-    HubbardModel,
-    MultiOrbitalHubbardModel,
-    SpinHamiltonian,
-    ferromagnetic_state,
-    neel_state,
-    random_spins,
-    relax_ground_state,
-    stripe_state,
-)
-from nickelsim.montecarlo import (
-    MonteCarloResult,
-    MonteCarloScanResult,
-    MonteCarloSimulator,
-    ParallelTemperingResult,
-    ParallelTemperingSimulator,
-    binder_cumulant,
-    estimate_tc_binder_crossing,
-    geometric_temperature_ladder,
-    integrated_autocorrelation_time,
-    jackknife_error,
-)
-from nickelsim.phase import PhaseBoundaryPoint, PhaseDiagramEngine, PhaseDiagramResult
-from nickelsim.rixs import (
-    EmulatorPrediction,
-    ExcitationChannel,
-    FidelitySpec,
-    FidelityTier,
-    IncompatibleFidelityError,
-    LocalARDGPResidual,
-    MultiFidelityRIXSEmulator,
-    OODGate,
-    OutOfDistributionError,
-    ParameterBounds,
-    PhysicsConstrainedSpectralRepresentation,
-    ResMLPBackbone,
-    SplitIsolationContract,
-    SplitLeakageError,
-    generate_qmc_design,
-    run_closed_loop_verification,
-    select_active_learning_batch,
-    validate_fidelity_compatibility,
-    SUPPORTED_AD_PARAMETERS,
-    CandidateProbeExperiment,
-    DifferentiableRIXSModel,
-    DualArray,
-    ExperimentalDesignReport,
-    FisherIdentifiabilityReport,
-    HMCResult,
-    ProbeInformationGain,
-    compute_fisher_identifiability,
-    dual_solve,
-    gradient_optimize_rixs_parameters,
-    rank_next_experiments_by_eig,
-    run_hmc_posterior,
-    BatchCheckpointStore,
-    BatchRIXSExecutor,
-    BatchRIXSResult,
-    DLPackBuffer,
-    MemoryBudgetEstimate,
-    MixedPrecisionParityGate,
-    MixedPrecisionParityReport,
-    NumericalMode,
-    NumericalModeConfig,
-    benchmark_ad_and_gpu_parity,
-    estimate_rixs_memory_budget,
-    from_dlpack_capsule,
-    to_dlpack_capsule,
-    VALID_AUXILIARY_PROBES,
-    AuxiliaryProbeMeasurement,
-    ErrorBudgetBreakdown,
-    FreeGPMasqueradeError,
-    JointInversionPrior,
-    JointInversionResult,
-    MultiWindowRIXSEvaluation,
-    PosteriorPredictiveReport,
-    SBCReport,
-    VirtualDetectorConfig,
-    VirtualDetectorModel,
-    VirtualObservationResult,
-    WindowEvaluationMetrics,
-    WoodburyCovariance,
-    evaluate_multi_window_rixs,
-    marginalize_linear_nuisance,
-    poisson_ccd_log_likelihood,
-    run_auxiliary_data_ablation,
-    run_joint_inversion,
-    run_ndnio2_transferability_blind_check,
-    run_simulation_based_calibration,
-    validate_no_free_gp_masquerade,
-    verify_woodbury_against_dense,
-    ProvenanceViolationError,
-    HAS_EDRIXS,
-    AtomicRIXSModel,
-    BilayerEmbeddingConfig,
-    BilayerEmbeddingModel,
-    BlockLanczosBath,
-    CollectiveResponse,
-    CollectiveResponseTensor,
-    DirectLanczosRIXSSolver,
-    EDRIXSConfig,
-    EDRIXSResult,
-    FeshbachSchurSolver,
-    FrozenExperimentalBenchmark,
-    HilbertPartition,
-    LiteratureLibrary,
-    NiOClusterRIXSModel,
-    PredictionConfig,
-    ProjectionLeakageReport,
-    RIXSGeometry,
-    RIXSPredictionResult,
-    RIXSSpectrum,
-    SampleObservable,
-    SampleObservations,
-    ScatteringAmplitudeTensor,
-    ScatteringOperator,
-    SchurSelfEnergyResult,
-    SensitivityResult,
-    UnifiedRIXSPredictor,
-    UnsupportedOperatorChannelError,
-    VirtualSpectrometer,
-    benchmark_schur_vs_dense,
-    compare_ab_initio_vs_fitted,
-    compare_abc_modes,
-    contract_rixs_response,
-    edrixs_config_from_atomic_model,
-    edrixs_config_from_wannier,
-    evaluate_prediction_blind,
-    export_edrixs_inputs,
-    geometry_for_inplane_q,
-    parse_edrixs_output,
-    partition_from_cluster_model,
-    quantify_rixs_sensitivity,
-    run_edrixs_spectrum,
-    run_la3ni2o7_1p6ev_ablation,
-)
-from nickelsim.spectroscopy import (
-    DynamicalStructureFactorResult,
-    KPath,
-    LSWTResult,
-    LSWTSolver,
-    UnstableMagneticStateError,
-    altermagnetic_magnon_chirality,
-    compute_dynamical_structure_factor,
-    compute_static_structure_factor,
-    convolve_resolution,
-    ins_intensity,
-    magnetic_form_factor,
-    rixs_sqw_approximation,
-    square_2d_path,
-)
-from nickelsim.screening import (
-    CandidateEvaluation,
-    CandidateGenerator,
-    CandidateMaterial,
-    MaterialsScreener,
-    ScreeningCriteria,
-    ScreeningResult,
-    pareto_non_dominated_ranks,
-)
-from nickelsim.spin import LLGSimulator, SpinDynamicsResult, SpinLatticeResult, SpinLatticeSimulator
-from nickelsim.structure import Crystal, Material, Site
-from nickelsim.uncertainty import (
-    AffineInvariantMCMC,
-    BayesianOptimizationResult,
-    BayesianOptimizer,
-    GaussianProcessSurrogate,
-    MCMCResult,
-    PropagationResult,
-    SBIResult,
-    SimulationBasedInference,
-    SobolResult,
-    SurrogateUQ,
-    infer_hamiltonian_parameters,
-    propagate_parameter_uncertainty,
-    sobol_sensitivity_analysis,
-)
-from nickelsim.platform import (
-    BeamtimeOptimizationResult,
-    ChannelStepReport,
-    CrossMaterialBenchmarkEntry,
-    CrossMaterialReport,
-    EvaluationClass,
-    ExperimentSpec,
-    ExperimentalChannelSpec,
-    ExtrapolationDiagnostic,
-    HamiltonianSpec,
-    INSSpectrumModel,
-    InverseDesignCandidate,
-    InverseDesignResult,
-    InverseDesignTarget,
-    MaterialState,
-    ModelFamilyKind,
-    OODExperimentTrigger,
-    ObservableResult,
-    PluginCategory,
-    PluginEntry,
-    PluginRegistry,
-    ProvenanceRecord,
-    RamanSpectrumModel,
-    TechniqueKind,
-    XPSSpectrumModel,
-    default_registry,
-    format_doctor_report,
-    optimize_experimental_beamtime,
-    run_cross_material_extrapolation,
-    run_cross_observable_blind_prediction,
-    run_inverse_materials_design,
-    run_platform_doctor,
-)
-from nickelsim.workflows import Simulation, SimulationResult, run_from_yaml
+from __future__ import annotations
 
-__version__ = "0.5.0"
+import importlib
+import importlib.abc
+import importlib.util
+import sys
+import types
+from typing import Any
+import warnings
 
-__all__ = [
-    "__version__",
-    "KB_MEV_PER_K",
-    "HBAR_MEV_PS",
-    "MU_B_MEV_PER_T",
-    "DEFAULT_G_FACTOR",
-    "VALID_DATA_CATEGORIES",
-    "Crystal",
-    "Material",
-    "Site",
-    "ExchangeBond",
-    "SpinHamiltonian",
-    "HubbardEDResult",
-    "HubbardModel",
-    "MultiOrbitalHubbardModel",
-    "ferromagnetic_state",
-    "neel_state",
-    "stripe_state",
-    "random_spins",
-    "relax_ground_state",
-    "LSWTSolver",
-    "LSWTResult",
-    "UnstableMagneticStateError",
-    "altermagnetic_magnon_chirality",
-    "KPath",
-    "square_2d_path",
-    "LLGSimulator",
-    "SpinDynamicsResult",
-    "SpinLatticeSimulator",
-    "SpinLatticeResult",
-    "compute_static_structure_factor",
-    "compute_dynamical_structure_factor",
-    "DynamicalStructureFactorResult",
-    "magnetic_form_factor",
-    "ins_intensity",
-    "convolve_resolution",
-    "rixs_sqw_approximation",
-    "MonteCarloSimulator",
-    "MonteCarloResult",
-    "MonteCarloScanResult",
-    "ParallelTemperingSimulator",
-    "ParallelTemperingResult",
-    "geometric_temperature_ladder",
-    "PhaseDiagramEngine",
-    "PhaseDiagramResult",
-    "PhaseBoundaryPoint",
-    "integrated_autocorrelation_time",
-    "jackknife_error",
-    "binder_cumulant",
-    "estimate_tc_binder_crossing",
-    "Simulation",
-    "SimulationResult",
-    "run_from_yaml",
-    "AtomicRIXSModel",
-    "ScatteringOperator",
-    "CollectiveResponse",
-    "contract_rixs_response",
-    "RIXSGeometry",
-    "VirtualSpectrometer",
-    "geometry_for_inplane_q",
-    "ScatteringAmplitudeTensor",
-    "CollectiveResponseTensor",
-    "RIXSSpectrum",
-    "UnsupportedOperatorChannelError",
-    "SensitivityResult",
-    "quantify_rixs_sensitivity",
-    "compare_ab_initio_vs_fitted",
-    "HAS_EDRIXS",
-    "EDRIXSConfig",
-    "EDRIXSResult",
-    "NiOClusterRIXSModel",
-    "EmulatorPrediction",
-    "ExcitationChannel",
-    "FidelitySpec",
-    "FidelityTier",
-    "IncompatibleFidelityError",
-    "LocalARDGPResidual",
-    "MultiFidelityRIXSEmulator",
-    "OODGate",
-    "OutOfDistributionError",
-    "ParameterBounds",
-    "PhysicsConstrainedSpectralRepresentation",
-    "ResMLPBackbone",
-    "SplitIsolationContract",
-    "SplitLeakageError",
-    "generate_qmc_design",
-    "run_closed_loop_verification",
-    "select_active_learning_batch",
-    "validate_fidelity_compatibility",
-    "SUPPORTED_AD_PARAMETERS",
-    "CandidateProbeExperiment",
-    "DifferentiableRIXSModel",
-    "DualArray",
-    "ExperimentalDesignReport",
-    "FisherIdentifiabilityReport",
-    "HMCResult",
-    "ProbeInformationGain",
-    "compute_fisher_identifiability",
-    "dual_solve",
-    "gradient_optimize_rixs_parameters",
-    "rank_next_experiments_by_eig",
-    "run_hmc_posterior",
-    "BatchCheckpointStore",
-    "BatchRIXSExecutor",
-    "BatchRIXSResult",
-    "DLPackBuffer",
-    "MemoryBudgetEstimate",
-    "MixedPrecisionParityGate",
-    "MixedPrecisionParityReport",
-    "NumericalMode",
-    "NumericalModeConfig",
-    "benchmark_ad_and_gpu_parity",
-    "estimate_rixs_memory_budget",
-    "from_dlpack_capsule",
-    "to_dlpack_capsule",
-    "VALID_AUXILIARY_PROBES",
-    "AuxiliaryProbeMeasurement",
-    "ErrorBudgetBreakdown",
-    "FreeGPMasqueradeError",
-    "JointInversionPrior",
-    "JointInversionResult",
-    "MultiWindowRIXSEvaluation",
-    "PosteriorPredictiveReport",
-    "SBCReport",
-    "VirtualDetectorConfig",
-    "VirtualDetectorModel",
-    "VirtualObservationResult",
-    "WindowEvaluationMetrics",
-    "WoodburyCovariance",
-    "evaluate_multi_window_rixs",
-    "marginalize_linear_nuisance",
-    "poisson_ccd_log_likelihood",
-    "run_auxiliary_data_ablation",
-    "run_joint_inversion",
-    "run_ndnio2_transferability_blind_check",
-    "run_simulation_based_calibration",
-    "validate_no_free_gp_masquerade",
-    "verify_woodbury_against_dense",
-    "ProvenanceViolationError",
-    "BilayerEmbeddingConfig",
-    "BilayerEmbeddingModel",
-    "BlockLanczosBath",
-    "DirectLanczosRIXSSolver",
-    "FeshbachSchurSolver",
-    "HilbertPartition",
-    "ProjectionLeakageReport",
-    "SchurSelfEnergyResult",
-    "benchmark_schur_vs_dense",
-    "partition_from_cluster_model",
-    "run_la3ni2o7_1p6ev_ablation",
-    "PredictionConfig",
-    "UnifiedRIXSPredictor",
-    "RIXSPredictionResult",
-    "LiteratureLibrary",
-    "SampleObservable",
-    "SampleObservations",
-    "FrozenExperimentalBenchmark",
-    "evaluate_prediction_blind",
-    "compare_abc_modes",
-    "edrixs_config_from_atomic_model",
-    "edrixs_config_from_wannier",
-    "export_edrixs_inputs",
-    "parse_edrixs_output",
-    "run_edrixs_spectrum",
-    "Wannier90Hamiltonian",
-    "TB2JData",
-    "ModelDownfolding",
-    "HamiltonianBuilder",
-    "MissingMicroscopicParameterError",
-    "parse_wannier90_hr",
-    "parse_tb2j_exchange",
-    "generate_qe_scf_input",
-    "generate_qe_vc_relax_input",
-    "generate_qe_nscf_input",
-    "generate_pw2wannier90_input",
-    "generate_wannier90_win",
-    "parse_qe_scf_output",
-    "parse_qe_vc_relax_output",
-    "PhononStabilityReport",
-    "PhononBandResult",
-    "compute_harmonic_phonons_from_force_constants",
-    "SlurmConfig",
-    "AbInitioWorkflowConfig",
-    "AbInitioWorkflowResult",
-    "AbInitioPipeline",
-    "BirchMurnaghanEOS",
-    "apply_epitaxial_biaxial_strain",
-    "bond_geometry_with_bridging_oxygen",
-    "AbInitioCouplingTable",
-    "HarrisonSuperexchangeModel",
-    "PressureStrainWorkflow",
-    "CandidateMaterial",
-    "CandidateGenerator",
-    "ScreeningCriteria",
-    "CandidateEvaluation",
-    "ScreeningResult",
-    "MaterialsScreener",
-    "pareto_non_dominated_ranks",
-    "SurrogateUQ",
-    "GaussianProcessSurrogate",
-    "BayesianOptimizationResult",
-    "BayesianOptimizer",
-    "MCMCResult",
-    "AffineInvariantMCMC",
-    "infer_hamiltonian_parameters",
-    "SBIResult",
-    "SimulationBasedInference",
-    "SobolResult",
-    "sobol_sensitivity_analysis",
-    "PropagationResult",
-    "propagate_parameter_uncertainty",
-    "EvaluationClass",
-    "ExperimentSpec",
-    "HamiltonianSpec",
-    "INSSpectrumModel",
-    "MaterialState",
-    "ModelFamilyKind",
-    "ObservableResult",
-    "PluginCategory",
-    "PluginEntry",
-    "PluginRegistry",
-    "ProvenanceRecord",
-    "RamanSpectrumModel",
-    "TechniqueKind",
-    "XPSSpectrumModel",
-    "default_registry",
-    "format_doctor_report",
-    "run_cross_observable_blind_prediction",
-    "run_platform_doctor",
-    "CrossMaterialBenchmarkEntry",
-    "ExtrapolationDiagnostic",
-    "CrossMaterialReport",
-    "run_cross_material_extrapolation",
-    "InverseDesignTarget",
-    "InverseDesignCandidate",
-    "InverseDesignResult",
-    "run_inverse_materials_design",
-    "ExperimentalChannelSpec",
-    "ChannelStepReport",
-    "OODExperimentTrigger",
-    "BeamtimeOptimizationResult",
-    "optimize_experimental_beamtime",
-]
+import mattercu as _mattercu
+
+warnings.warn(
+    "The 'nickelsim' package has been renamed to 'mattercu' (MatterCU). "
+    "Please migrate imports from 'nickelsim' to 'mattercu'; the 'nickelsim' compatibility shim "
+    "will be removed in v1.0.0.",
+    DeprecationWarning,
+    stacklevel=2,
+)
+
+_SKIP_COPY_KEYS = frozenset(
+    {
+        "__name__",
+        "__package__",
+        "__path__",
+        "__spec__",
+        "__loader__",
+        "__cached__",
+        "__file__",
+        "__doc__",
+    }
+)
+
+
+class _AliasModule(types.ModuleType):
+    """Module proxy exposing `mattercu.*` symbols under a `nickelsim.*` module entry."""
+
+    def __init__(self, fullname: str, target_mod: types.ModuleType) -> None:
+        super().__init__(fullname, getattr(target_mod, "__doc__", None))
+        object.__setattr__(self, "_target_mod", target_mod)
+        for k, v in target_mod.__dict__.items():
+            if k not in _SKIP_COPY_KEYS:
+                object.__setattr__(self, k, v)
+        if hasattr(target_mod, "__path__"):
+            object.__setattr__(self, "__path__", list(getattr(target_mod, "__path__")))
+        if hasattr(target_mod, "__file__"):
+            object.__setattr__(self, "__file__", getattr(target_mod, "__file__"))
+
+    def __getattr__(self, name: str) -> Any:
+        target = object.__getattribute__(self, "_target_mod")
+        return getattr(target, name)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name.startswith("__") and name.endswith("__"):
+            object.__setattr__(self, name, value)
+        else:
+            target = object.__getattribute__(self, "_target_mod")
+            setattr(target, name, value)
+            object.__setattr__(self, name, value)
+
+    def __dir__(self) -> list[str]:
+        target = object.__getattribute__(self, "_target_mod")
+        return dir(target)
+
+
+class _NickelSimAliasLoader(importlib.abc.Loader):
+    """Loader delegating `nickelsim.<submod>` to `mattercu.<submod>`."""
+
+    def __init__(self, target_name: str) -> None:
+        self.target_name = target_name
+
+    def create_module(self, spec: importlib.machinery.ModuleSpec) -> types.ModuleType:
+        target_mod = importlib.import_module(self.target_name)
+        return _AliasModule(spec.name, target_mod)
+
+    def exec_module(self, module: types.ModuleType) -> None:
+        return None
+
+
+class _NickelSimAliasFinder(importlib.abc.MetaPathFinder):
+    """MetaPathFinder aliasing `nickelsim.*` (except `nickelsim.cli`) to `mattercu.*`."""
+
+    _nickelsim_mattercu_alias_finder = True
+
+    def find_spec(
+        self,
+        fullname: str,
+        path: Any = None,
+        target: types.ModuleType | None = None,
+    ) -> importlib.machinery.ModuleSpec | None:
+        if not fullname.startswith("nickelsim.") or fullname == "nickelsim.cli":
+            return None
+        target_name = "mattercu." + fullname[len("nickelsim.") :]
+        target_spec = importlib.util.find_spec(target_name)
+        if target_spec is None:
+            return None
+        return importlib.util.spec_from_loader(
+            fullname,
+            _NickelSimAliasLoader(target_name),
+            is_package=target_spec.submodule_search_locations is not None,
+        )
+
+
+if not any(getattr(f, "_nickelsim_mattercu_alias_finder", False) for f in sys.meta_path):
+    sys.meta_path.insert(0, _NickelSimAliasFinder())
+
+__version__ = _mattercu.__version__
+__all__ = list(_mattercu.__all__)
+
+for _sym in __all__:
+    if _sym != "__version__":
+        globals()[_sym] = getattr(_mattercu, _sym)
+
+
+def __getattr__(name: str) -> Any:
+    if hasattr(_mattercu, name):
+        return getattr(_mattercu, name)
+    try:
+        return importlib.import_module(f"nickelsim.{name}")
+    except ModuleNotFoundError as exc:
+        raise AttributeError(f"module 'nickelsim' has no attribute '{name}'") from exc

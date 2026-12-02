@@ -1,18 +1,21 @@
-# NickelSim
+# MatterCU
 
-**Open-source computational platform for strongly correlated quantum materials, spin dynamics, thermodynamics, and scattering spectroscopy.**
+**Matter Computing Unified (formerly NickelSim)** — *From microscopic quantum interactions to macroscopic material observables.*
 
-NickelSim is designed to bridge first-principles / microscopic spin Hamiltonians and experimental observables—specifically inelastic neutron scattering (INS) and resonant inelastic X-ray scattering (RIXS)—with emphasis on layered nickelates ($\text{La}_3\text{Ni}_2\text{O}_7$, $\text{La}_4\text{Ni}_3\text{O}_{10}$, $R\text{NiO}_2$), cuprates ($\text{La}_2\text{CuO}_4$), and altermagnets ($\alpha\text{-Fe}_2\text{O}_3$).
+> A unified high-performance computational platform for quantum materials, many-body physics, virtual spectroscopy, Bayesian inference, and materials discovery.
 
-> **Scientific Scope & Provenance Policy**
-> Every preset, simulation result, and benchmark in NickelSim is explicitly labeled with one of five provenance categories:
+MatterCU (evolved from NickelSim, continuing the `CosmoCU` / `gravityCU` / `21cmCU` / `ObsCU` CU scientific computing family) unifies crystal structures, first-principles downfolding, many-body quantum solvers, spin dynamics, virtual spectroscopy (RIXS, XAS, XPS, Raman, INS), multi-source Bayesian inference, and materials discovery—supporting layered nickelates ($\text{La}_3\text{Ni}_2\text{O}_7$, $\text{La}_4\text{Ni}_3\text{O}_{10}$, $R\text{NiO}_2$), cuprates ($\text{La}_2\text{CuO}_4$), and altermagnets ($\alpha\text{-Fe}_2\text{O}_3$).
+
+> **Scientific Scope, Provenance & Rename Notice**
+> Every preset, simulation result, and benchmark in MatterCU is explicitly labeled with one of five provenance categories:
 > `analytical_benchmark` · `synthetic` · `published_experiment` · `dft_computed` · `unverified_prediction`.
-> Classical and semiclassical spin models implemented in Phase 1 do **not** predict superconducting transition temperatures $T_c$ or capture electronic pairing mechanisms.
+> Classical and semiclassical models do **not** predict superconducting transition temperatures $T_c$ or capture electronic pairing mechanisms.
+> Rebranding from `NickelSim` to `MatterCU` preserves all BSD-3-Clause licensing, history, Issues (#2/#3/#4/#5), and exact numerical outputs; legacy `nickelsim` imports and CLI remain supported with `DeprecationWarning` until `v1.0.0` (see [Migration Guide](docs/migration_nickelsim_to_mattercu.md)).
 
 ## Installation
 
 ```bash
-git clone https://github.com/HainaHuang729/NickelSim.git && cd NickelSim
+git clone https://github.com/HainaHuang729/MatterCU.git && cd MatterCU
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 ```
@@ -25,10 +28,10 @@ pip install -e ".[structure,hpc,gpu,abinitio]"
 ## Quick Start
 
 ```python
-import nickelsim as ns
+import mattercu as mc  # Legacy `import nickelsim as ns` works with DeprecationWarning
 
-material = ns.Material.from_cif("data/structures/La3Ni2O7.cif")
-model = ns.SpinHamiltonian.from_parameters(
+material = mc.Material.from_cif("data/structures/La3Ni2O7.cif")
+model = mc.SpinHamiltonian.from_parameters(
     material,
     exchange_parameters={
         "J_parallel": 3.5,   # meV (in-plane Ni-Ni)
@@ -38,7 +41,7 @@ model = ns.SpinHamiltonian.from_parameters(
     reference="Chen et al., Nat. Commun. 15, 9597 (2024)",
 )
 
-sim = ns.Simulation(model, mode="lswt", backend="auto", temperature=100.0)
+sim = mc.Simulation(model, mode="lswt", backend="auto", temperature=100.0)
 result = sim.run()
 sqw = result.structure_factor()
 result.plot(save_path="la3ni2o7_lswt.png")
@@ -47,12 +50,14 @@ result.plot(save_path="la3ni2o7_lswt.png")
 ## CLI Usage
 
 ```bash
-nickelsim info
-nickelsim run examples/configs/la3ni2o7_lswt.yaml
-nickelsim validate
+mattercu info
+mattercu doctor --json
+mattercu run examples/configs/la3ni2o7_lswt.yaml
+mattercu validate
+mattercu predict-rixs examples/configs/la3ni2o7_abinitio.yaml --mode ab_initio --dry-run
 ```
 
-## Implemented Capabilities (All 4 Phases Completed — `v0.5.0`)
+## Implemented Capabilities (`v0.6.0`) vs Remaining Work
 
 - **Module A (`nickelsim.structure`)**: General 3D crystal & lattice engine, CIF/POSCAR/XYZ I/O, supercell transformation matrices (e.g. $\sqrt{2}\times\sqrt{2}$ Néel cells), strain/doping/vacancy tools, periodic neighbor search, optional ASE/pymatgen/spglib adapters, and curated presets for all 8 Section 3 target materials ($\text{La}_2\text{CuO}_4$, $\text{NdNiO}_2$, $\text{PrNiO}_2$, $\text{SmNiO}_2$, $\text{La}_3\text{Ni}_2\text{O}_7$, $\text{La}_4\text{Ni}_3\text{O}_{10}$, $\alpha\text{-Fe}_2\text{O}_3$, $\text{EuAl}_4$).
 - **Module B (`nickelsim.electronic`)**: Wannier90 `.win`/`*_hr.dat` I/O, Bloch bands & DOS/PDOS; TB2J `exchange.out`/JSON parser with exact spin-convention conversion; Quantum ESPRESSO `pw.x` (`vc-relax`, `scf`, `nscf`, `pw2wannier90`) I/O; Phonopy finite-displacement supercells, harmonic dynamical matrix & stability checks; end-to-end cluster orchestrator (`AbInitioPipeline`, `SlurmConfig`); `ModelDownfolding` & `HamiltonianBuilder`; and EOS/epitaxial pressure-strain exchange coupling (`BirchMurnaghanEOS`, `AbInitioCouplingTable`, `HarrisonSuperexchangeModel`, `PressureStrainWorkflow`).
@@ -103,7 +108,13 @@ Across six isolated native holdouts, the final emulator had **6.67 meV peak MAE*
 
 ## Issue #4 M0 & M2 · Unified platform contracts, `doctor` & multi-observable spectroscopy
 
-`nickelsim.platform` introduces CU-Suite-style unified data contracts (`MaterialState`, `HamiltonianSpec`, `ExperimentSpec`, `ObservableResult`, anti-leakage `ProvenanceRecord`), `PluginRegistry`, `nickelsim doctor [--json]` ([architecture audit & capability matrix](docs/platform_architecture_audit.md)), and distinct physics-grounded observable solvers: sudden-approximation $2p$ `XPSSpectrumModel` (exact sum rule `6.000000000000`, `17.40 eV` $2p_{3/2}/2p_{1/2}$ SOC, CT satellite), Fleury–Loudon `RamanSpectrumModel` ($B_{1g}$ bare `230 -> 156 meV` interacting redshift, $A_{1g}$ suppression `2.72e-5×`, exact Stokes/anti-Stokes detailed balance), and transverse `INSSpectrumModel`. Shared-Hamiltonian cross-observable blind prediction cuts INS peak error `22.5 -> 2.0 meV` & RIXS peak error `60 -> 0 meV` from XPS+Raman alone, and cuts Raman peak error `32.7 -> 2.0 meV` & XPS RMSE `0.0167 -> 0.0061` from INS+XAS alone. [Validation §18](docs/validation_report.md#issue4-m0-m2) · [Figure 16](benchmarks/results/fig16_issue4_multi_observable_platform.png)
+`mattercu.platform` introduces CU-Suite-style unified data contracts (`MaterialState`, `HamiltonianSpec`, `ExperimentSpec`, `ObservableResult`, anti-leakage `ProvenanceRecord`), `PluginRegistry`, `mattercu doctor [--json]` ([architecture audit & capability matrix](docs/platform_architecture_audit.md)), and distinct physics-grounded observable solvers: sudden-approximation $2p$ `XPSSpectrumModel` (exact sum rule `6.000000000000`, `17.40 eV` $2p_{3/2}/2p_{1/2}$ SOC, CT satellite), Fleury–Loudon `RamanSpectrumModel` ($B_{1g}$ bare `230 -> 156 meV` interacting redshift, $A_{1g}$ suppression `2.72e-5×`, exact Stokes/anti-Stokes detailed balance), and transverse `INSSpectrumModel`. Shared-Hamiltonian cross-observable blind prediction cuts INS peak error `22.5 -> 2.0 meV` & RIXS peak error `60 -> 0 meV` from XPS+Raman alone, and cuts Raman peak error `32.7 -> 2.0 meV` & XPS RMSE `0.0167 -> 0.0061` from INS+XAS alone. [Validation §18](docs/validation_report.md#issue4-m0-m2) · [Figure 16](benchmarks/results/fig16_issue4_multi_observable_platform.png)
+
+## Issue #4 M4 & M5 · Cross-material extrapolation, inverse design & beamtime optimization
+
+`mattercu.platform.materials_discovery` validates shared spin/Raman/INS/RIXS physics across four families (`La3Ni2O7`, `NdNiO2`, `La2CuO4`, and $d$-wave altermagnets with `3.55e-14 meV` nodal-line and `4.26e-14 meV` $C_4 T$ sign-reversal residuals), tracks out-of-domain high-pressure structural breakdown (`P = 20 GPa`: `52.81 meV` error outside 95% CI), performs Pareto multi-objective inverse design over $R\mathrm{NiO}_2$ pressure/strain space (`7` rank-0 candidates across `6` degenerate mechanism clusters, strictly without empirical $T_c$ scores), and optimizes 6-channel experimental acquisition (`8.75 h` vs `17.75 h`, saving `9.00 h` / `50.7%`) with OOD anomaly triggers ($\chi^2/\text{dof}=24.12$ vs nominal `0.05`). [Validation §19](docs/validation_report.md#issue4-m4-m5) · [Figure 17](benchmarks/results/fig17_issue4_m4_m5_discovery.png) · [Migration guide](docs/migration_nickelsim_to_mattercu.md)
+
+**Explicitly Remaining / Unverified**: Live CHPC `La3Ni2O7` Mode A DFT+$U$+`hp.x`+Wannier run (`#2`), blind comparison against imported raw synchrotron counts (`La3Ni2O7` / cuprate beamlines), and native internal DMFT / ARPES solvers (`Planned` via external interfaces).
 
 ## License
 

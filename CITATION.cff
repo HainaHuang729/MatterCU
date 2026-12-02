@@ -1,15 +1,16 @@
 cff-version: 1.2.0
-title: "NickelSim: Open-Source Computational Platform for Strongly Correlated Quantum Materials"
-message: "If you use NickelSim in your research, please cite this software using the metadata below."
+title: "MatterCU (formerly NickelSim): A Unified High-Performance Computational Platform for Quantum Materials"
+message: "If you use MatterCU (formerly NickelSim) in your research, please cite this software using the metadata below."
 type: software
-version: "0.1.0"
+version: "0.6.0"
 date-released: "2026-12-02"
 license: BSD-3-Clause
-repository-code: "https://github.com/HainaHuang729/NickelSim"
+repository-code: "https://github.com/HainaHuang729/MatterCU"
 authors:
-  - name: "NickelSim Contributors"
+  - name: "MatterCU Contributors (formerly NickelSim Contributors)"
 keywords:
   - quantum materials
+  - MatterCU
   - nickelates
   - cuprates
   - altermagnets
