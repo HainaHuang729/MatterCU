@@ -5,6 +5,7 @@ type: software
 version: "0.1.0"
 date-released: "2026-12-02"
 license: BSD-3-Clause
+repository-code: "https://github.com/HainaHuang729/NickelSim"
 authors:
   - name: "NickelSim Contributors"
 keywords:

@@ -50,6 +50,10 @@ dev = ["pytest>=7.0", "ruff>=0.4"]
 [project.scripts]
 nickelsim = "nickelsim.cli:main"
 
+[project.urls]
+Homepage = "https://github.com/HainaHuang729/NickelSim"
+Repository = "https://github.com/HainaHuang729/NickelSim"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

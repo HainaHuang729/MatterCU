@@ -12,7 +12,7 @@ NickelSim is designed to bridge first-principles / microscopic spin Hamiltonians
 ## Installation
 
 ```bash
-git clone <repo-url> NickelSim && cd NickelSim
+git clone https://github.com/HainaHuang729/NickelSim.git && cd NickelSim
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 ```
