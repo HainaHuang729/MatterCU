@@ -56,4 +56,13 @@ flowchart TB
 | Cross-Observable Blind Prediction (XPS/Raman $\leftrightarrow$ INS/RIXS) | **Implemented & Verified Synthetically** | Validated on shared microscopic ground truth; anti-leakage enforced |
 | Raw Experimental Counts Blind Benchmark on $\mathrm{La_3Ni_2O_7}$ | **Unverified** | Evaluated against published peak landmarks (`1.60 eV`) & virtual CCD; raw beamline counts not yet imported |
 | Real-space ARPES / Electronic DMFT Internal Solver | **Planned** | External Wannier/DFT downfolding only; no native DMFT impurity solver |
-| Automated Cross-Material Inverse Design (`#4 M5`) | **Planned** | Forward Pareto screening exists (`phase/`, `screening/`); closed-loop inverse design scheduled next |
+| Automated Cross-Material Inverse Design (`#4 M5`) | **Implemented (Issue #4 M5)** | Pareto inverse design (`run_inverse_materials_design`), 6-channel cost-aware beamtime EIG optimizer & OOD anomaly trigger (`optimize_experimental_beamtime`) |
+| Cross-Material Extrapolation Suite (`#4 M4`) | **Implemented (Issue #4 M4)** | Verified across bilayer $\mathrm{La_3Ni_2O_7}$, $\mathrm{NdNiO_2}$, $\mathrm{La_2CuO_4}$, and $d$-wave altermagnet (`<1e-13` nodal/C4T); explicit $P=20$ GPa & cross-family negative results |
+
+---
+
+## 4. M5 Ecosystem Modularity Evidence Decision (Single Monorepo vs Multi-Repo Split)
+Based on Issues #2, #3, #4, and #5 evidence:
+- All 8 architectural layers (`Structure -> Electronic -> Quantum/Dynamics -> Spectroscopy -> Inference -> Emulator -> Discovery`) execute cleanly with zero circular imports and optional external isolation (`jax`, `edrixs`, `phonopy`).
+- Splitting `platform` or solvers into separate repositories prematurely would weaken atomic cross-layer provenance enforcement (`ProvenanceRecord`) and complicate editable HPC deployments on CHPC.
+- **Decision**: Retain the **single-repository modular monorepo (`MatterCU`)** under strict acyclic DAG rules and reassess external core extraction only after `v1.0.0`.

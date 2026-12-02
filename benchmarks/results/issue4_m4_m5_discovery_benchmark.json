@@ -1,0 +1,1953 @@
+{
+  "wall_time_s": 46.45,
+  "m4_cross_material": {
+    "entries": [
+      {
+        "material_id": "la3ni2o7_bilayer",
+        "family": "bilayer_nickelate",
+        "formula": "La3Ni2O7",
+        "provenance": "published_experiment",
+        "metrics": {
+          "ins_peak_mev": 22.0,
+          "acoustic_mode_mev": 3.6513,
+          "optical_mode_mev": 29.7894,
+          "bilayer_splitting_mev": 26.1381,
+          "dimer_rung_scale_mev": 64.0,
+          "raman_b1g_peak_mev": 32.0,
+          "rixs_dd_peak_ev": 1.06,
+          "landmark_magnon_mev": 70.0
+        },
+        "domain_of_applicability": "Ambient Amam bilayer local-moment Heisenberg + d8 CT multiplet; classical LSWT underestimates optical rung gap (29.8 meV vs ~64 meV quantum singlet-triplet scale) and does NOT predict Tc.",
+        "status": "verified_against_literature_landmarks",
+        "wall_time_s": 0.3825,
+        "notes": "Zone-center acoustic/optical splitting ~26.1 meV in LSWT; rung dimer J_perp=64 meV matches Chen et al. 2024."
+      },
+      {
+        "material_id": "ndnio2_infinite_layer",
+        "family": "infinite_layer_nickelate",
+        "formula": "NdNiO2",
+        "provenance": "published_experiment",
+        "metrics": {
+          "ins_zone_boundary_mev": 168.0,
+          "raman_b1g_peak_mev": 200.72727272727272,
+          "rixs_dd_peak_ev": 1.66,
+          "landmark_magnon_mev": 200.0,
+          "landmark_dd_ev": 1.4
+        },
+        "domain_of_applicability": "2D square-planar d9-d10L Mott/charge-transfer limit; itinerant Nd-5d pocket damping omitted.",
+        "status": "verified_against_literature_landmarks",
+        "wall_time_s": 0.1323,
+        "notes": "Lu et al. Science 2021 (~200 meV magnon bandwidth, ~1.4 eV dz2 dd excitation)."
+      },
+      {
+        "material_id": "la2cuo4_cuprate",
+        "family": "parent_cuprate",
+        "formula": "La2CuO4",
+        "provenance": "published_experiment",
+        "metrics": {
+          "ins_zone_boundary_mev": 286.0,
+          "raman_b1g_peak_mev": 374.1666666666667,
+          "rixs_dd_peak_ev": 1.58,
+          "landmark_magnon_mev": 300.0,
+          "landmark_dd_ev": 1.7
+        },
+        "domain_of_applicability": "Undoped insulator effective J1-J2 (Coldea 2001) + Cu L3 d9 CT cluster.",
+        "status": "verified_against_literature_landmarks",
+        "wall_time_s": 0.13,
+        "notes": "Cross-family transfer beyond nickelates validates shared LSWT/INS/Raman/CT physics."
+      },
+      {
+        "material_id": "dwave_altermagnet",
+        "family": "altermagnet",
+        "formula": "DWave_Altermagnet",
+        "provenance": "analytical_benchmark",
+        "metrics": {
+          "max_splitting_h00_mev": 9.755282581475804,
+          "nodal_hh0_max_splitting_mev": 3.552713678800501e-14,
+          "c4t_sign_reversal_residual_mev": 4.263256414560601e-14
+        },
+        "domain_of_applicability": "Symmetry-enforced d-wave collinear compensated magnet (exact C4T sign reversal).",
+        "status": "verified_exact_symmetry",
+        "wall_time_s": 0.0376,
+        "notes": "Exact chiral magnon splitting on [H,0,0], symmetry zero on [H,H,0] nodal line, exact sign flip on [0,K,0]."
+      }
+    ],
+    "extrapolation_diagnostics": [
+      {
+        "condition_label": "ambient_P0_eps0",
+        "pressure_gpa": 0.0,
+        "strain": 0.0,
+        "predicted_peak_mev": 127.29999999999998,
+        "reference_peak_mev": 127.29999999999998,
+        "abs_error_mev": 0.0,
+        "uncertainty_mev": 2.5,
+        "within_95ci": true,
+        "in_domain": true,
+        "failure_mode": ""
+      },
+      {
+        "condition_label": "hydrostatic_P5GPa",
+        "pressure_gpa": 5.0,
+        "strain": 0.0,
+        "predicted_peak_mev": 142.2327981024471,
+        "reference_peak_mev": 143.93959167967648,
+        "abs_error_mev": 1.7067935772293765,
+        "uncertainty_mev": 2.5,
+        "within_95ci": true,
+        "in_domain": true,
+        "failure_mode": ""
+      },
+      {
+        "condition_label": "epitaxial_compressive_-2pct",
+        "pressure_gpa": 0.0,
+        "strain": -0.02,
+        "predicted_peak_mev": 155.77768126385152,
+        "reference_peak_mev": 154.99879285753227,
+        "abs_error_mev": 0.778888406319254,
+        "uncertainty_mev": 2.517704720940343,
+        "within_95ci": true,
+        "in_domain": true,
+        "failure_mode": ""
+      },
+      {
+        "condition_label": "epitaxial_tensile_+2pct",
+        "pressure_gpa": 0.0,
+        "strain": 0.02,
+        "predicted_peak_mev": 104.4483037441197,
+        "reference_peak_mev": 104.97054526284029,
+        "abs_error_mev": 0.5222415187205911,
+        "uncertainty_mev": 2.5,
+        "within_95ci": true,
+        "in_domain": true,
+        "failure_mode": ""
+      },
+      {
+        "condition_label": "high_pressure_P20GPa_bond_straightening",
+        "pressure_gpa": 20.0,
+        "strain": 0.0,
+        "predicted_peak_mev": 185.28958177331157,
+        "reference_peak_mev": 238.09711257870535,
+        "abs_error_mev": 52.80753080539378,
+        "uncertainty_mev": 5.567869156760557,
+        "within_95ci": false,
+        "in_domain": false,
+        "failure_mode": "unmodeled_structural_phase_transition_bond_straightening"
+      }
+    ],
+    "negative_results": [
+      {
+        "case": "high_pressure_structural_phase_transition_20GPa",
+        "predicted_mev": 185.28958177331157,
+        "reference_mev": 238.09711257870535,
+        "abs_error_mev": 52.80753080539378,
+        "within_95ci": false,
+        "diagnosis": "Fixed-exponent Birch-Murnaghan + Harrison scaling omits octahedral apical-O straightening (164->180 deg) and pressure-induced metallization/hybridization renormalization above ~12 GPa."
+      },
+      {
+        "case": "single_layer_cuprate_transfer_to_bilayer_nickelate",
+        "predicted_bilayer_splitting_mev": 0.0,
+        "physical_bilayer_splitting_mev": 26.1381,
+        "predicted_zone_boundary_mev": 64.3352,
+        "physical_zone_boundary_mev": 29.7894,
+        "diagnosis": "Transferring single-layer CuO2 J1 (146.3 meV, J_perp=0) without bilayer dz2 apical coupling completely misses the optical-acoustic gap and overpredicts zone-boundary energy by >200 meV."
+      }
+    ],
+    "summary": {
+      "n_material_families": 4,
+      "altermagnet_nodal_residual_mev": 3.552713678800501e-14,
+      "altermagnet_c4t_reversal_residual_mev": 4.263256414560601e-14,
+      "in_domain_max_error_mev": 1.7067935772293765,
+      "in_domain_95ci_coverage": 1.0,
+      "ood_high_pressure_error_mev": 52.80753080539378,
+      "n_explicit_negative_results": 2
+    }
+  },
+  "m5_inverse_design": {
+    "target": {
+      "target_magnon_bandwidth_mev": 165.0,
+      "target_raman_b1g_mev": 198.0,
+      "target_dd_peak_ev": 1.65,
+      "target_dz2_hole_fraction": null,
+      "max_pressure_gpa": 15.0,
+      "max_abs_strain": 0.03
+    },
+    "n_candidates": 39,
+    "n_passed": 30,
+    "n_pareto_front": 7,
+    "n_degenerate_solutions": 6,
+    "scientific_disclaimer": "Inverse design identifies physically stable crystal/tuning routes matching target magnetic, Raman, and RIXS/orbital observables via multi-objective Pareto ranking. Coincidence with target observables is strictly non-unique (degenerate solutions reported) and NEVER predicts Tc or pairing.",
+    "wall_time_s": 2.9984,
+    "pareto_front": [
+      {
+        "candidate_id": "NdNiO2_P0GPa_eps+0.000",
+        "base_material": "NdNiO2",
+        "mechanism": "chemical_substitution",
+        "pressure_gpa": 0.0,
+        "inplane_strain": 0.0,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.96,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 167.904,
+          "raman_b1g_peak_mev": 200.0,
+          "rixs_dd_peak_ev": 1.67,
+          "dz2_hole_fraction": 4.627298927752326e-34,
+          "target_mismatch": 0.11741779788115282,
+          "strain_energy_cost": 0.0,
+          "total_uncertainty": 0.7362387905576409
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 10.07424,
+          "raman_b1g_peak_mev": 12.0,
+          "rixs_dd_peak_ev": 0.0668,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.11741779788115282,
+        "strain_energy_cost": 0.0,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "NdNiO2:chemical_substitution",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "NdNiO2_P6GPa_eps+0.015",
+        "base_material": "NdNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 6.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9642368452069376,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 164.31727466167104,
+          "raman_b1g_peak_mev": 192.0,
+          "rixs_dd_peak_ev": 1.67,
+          "dz2_hole_fraction": 2.8541856887331202e-33,
+          "target_mismatch": 0.117534480751776,
+          "strain_energy_cost": 1.3599999999999999,
+          "total_uncertainty": 0.7240630349271596
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 9.859036479700261,
+          "raman_b1g_peak_mev": 11.52,
+          "rixs_dd_peak_ev": 0.0668,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.117534480751776,
+        "strain_energy_cost": 1.3599999999999999,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "NdNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P0GPa_eps+0.000",
+        "base_material": "PrNiO2",
+        "mechanism": "chemical_substitution",
+        "pressure_gpa": 0.0,
+        "inplane_strain": 0.0,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.97,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 159.5730310620947,
+          "raman_b1g_peak_mev": 188.0,
+          "rixs_dd_peak_ev": 1.65,
+          "dz2_hole_fraction": 1.2246571072927202e-34,
+          "target_mismatch": 0.21301798017418788,
+          "strain_energy_cost": 0.05,
+          "total_uncertainty": 0.7087284177885759
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 9.574381863725682,
+          "raman_b1g_peak_mev": 11.28,
+          "rixs_dd_peak_ev": 0.066,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.21301798017418788,
+        "strain_energy_cost": 0.05,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "PrNiO2:chemical_substitution",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P6GPa_eps+0.015",
+        "base_material": "PrNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 6.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.974258461764116,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 156.16426990200114,
+          "raman_b1g_peak_mev": 184.0,
+          "rixs_dd_peak_ev": 1.65,
+          "dz2_hole_fraction": 5.644426394462078e-34,
+          "target_mismatch": 0.32541015959949554,
+          "strain_energy_cost": 1.41,
+          "total_uncertainty": 0.6994723102069341
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 9.369856194120068,
+          "raman_b1g_peak_mev": 11.04,
+          "rixs_dd_peak_ev": 0.066,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.32541015959949554,
+        "strain_energy_cost": 1.41,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "PrNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P0GPa_eps+0.015",
+        "base_material": "SmNiO2",
+        "mechanism": "epitaxial_strain",
+        "pressure_gpa": 0.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.984325,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 148.4204405224604,
+          "raman_b1g_peak_mev": 176.0,
+          "rixs_dd_peak_ev": 1.63,
+          "dz2_hole_fraction": 5.5078339620190144e-34,
+          "target_mismatch": 0.5795061860328325,
+          "strain_energy_cost": 1.05,
+          "total_uncertainty": 0.6759354670344219
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 8.905226431347625,
+          "raman_b1g_peak_mev": 10.559999999999999,
+          "rixs_dd_peak_ev": 0.0652,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.5795061860328325,
+        "strain_energy_cost": 1.05,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "SmNiO2:epitaxial_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "NdNiO2_P0GPa_eps+0.015",
+        "base_material": "NdNiO2",
+        "mechanism": "epitaxial_strain",
+        "pressure_gpa": 0.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9893999999999998,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 144.67737487508154,
+          "raman_b1g_peak_mev": 172.0,
+          "rixs_dd_peak_ev": 1.63,
+          "dz2_hole_fraction": 5.033943421051686e-34,
+          "target_mismatch": 0.7006664702737663,
+          "strain_energy_cost": 1.0,
+          "total_uncertainty": 0.6662454475025064
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 8.680642492504893,
+          "raman_b1g_peak_mev": 10.32,
+          "rixs_dd_peak_ev": 0.0652,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.7006664702737663,
+        "strain_energy_cost": 1.0,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "NdNiO2:epitaxial_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P0GPa_eps+0.015",
+        "base_material": "PrNiO2",
+        "mechanism": "epitaxial_strain",
+        "pressure_gpa": 0.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9995499999999997,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 137.49885193279334,
+          "raman_b1g_peak_mev": 164.0,
+          "rixs_dd_peak_ev": 1.6099999999999999,
+          "dz2_hole_fraction": 1.1461373243996353e-32,
+          "target_mismatch": 0.9459376254361194,
+          "strain_energy_cost": 1.05,
+          "total_uncertainty": 0.6442022350602621
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 8.2499311159676,
+          "raman_b1g_peak_mev": 9.84,
+          "rixs_dd_peak_ev": 0.0644,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.9459376254361194,
+        "strain_energy_cost": 1.05,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "PrNiO2:epitaxial_strain",
+        "provenance": "unverified_prediction"
+      }
+    ],
+    "degenerate_solutions": [
+      {
+        "candidate_id": "NdNiO2_P0GPa_eps+0.000",
+        "base_material": "NdNiO2",
+        "mechanism": "chemical_substitution",
+        "pressure_gpa": 0.0,
+        "inplane_strain": 0.0,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.96,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 167.904,
+          "raman_b1g_peak_mev": 200.0,
+          "rixs_dd_peak_ev": 1.67,
+          "dz2_hole_fraction": 4.627298927752326e-34,
+          "target_mismatch": 0.11741779788115282,
+          "strain_energy_cost": 0.0,
+          "total_uncertainty": 0.7362387905576409
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 10.07424,
+          "raman_b1g_peak_mev": 12.0,
+          "rixs_dd_peak_ev": 0.0668,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.11741779788115282,
+        "strain_energy_cost": 0.0,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "NdNiO2:chemical_substitution",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "NdNiO2_P6GPa_eps+0.015",
+        "base_material": "NdNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 6.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9642368452069376,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 164.31727466167104,
+          "raman_b1g_peak_mev": 192.0,
+          "rixs_dd_peak_ev": 1.67,
+          "dz2_hole_fraction": 2.8541856887331202e-33,
+          "target_mismatch": 0.117534480751776,
+          "strain_energy_cost": 1.3599999999999999,
+          "total_uncertainty": 0.7240630349271596
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 9.859036479700261,
+          "raman_b1g_peak_mev": 11.52,
+          "rixs_dd_peak_ev": 0.0668,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.117534480751776,
+        "strain_energy_cost": 1.3599999999999999,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "NdNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P6GPa_eps+0.015",
+        "base_material": "SmNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 6.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.959226036928349,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 168.5684600774142,
+          "raman_b1g_peak_mev": 200.0,
+          "rixs_dd_peak_ev": 1.67,
+          "dz2_hole_fraction": 9.413506594635396e-35,
+          "target_mismatch": 0.13179851553036676,
+          "strain_energy_cost": 1.41,
+          "total_uncertainty": 0.7376040329157744
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 10.11410760464485,
+          "raman_b1g_peak_mev": 12.0,
+          "rixs_dd_peak_ev": 0.0668,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.13179851553036676,
+        "strain_energy_cost": 1.41,
+        "pareto_rank": 1,
+        "degeneracy_cluster": "SmNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P0GPa_eps+0.000",
+        "base_material": "PrNiO2",
+        "mechanism": "chemical_substitution",
+        "pressure_gpa": 0.0,
+        "inplane_strain": 0.0,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.97,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 159.5730310620947,
+          "raman_b1g_peak_mev": 188.0,
+          "rixs_dd_peak_ev": 1.65,
+          "dz2_hole_fraction": 1.2246571072927202e-34,
+          "target_mismatch": 0.21301798017418788,
+          "strain_energy_cost": 0.05,
+          "total_uncertainty": 0.7087284177885759
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 9.574381863725682,
+          "raman_b1g_peak_mev": 11.28,
+          "rixs_dd_peak_ev": 0.066,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.21301798017418788,
+        "strain_energy_cost": 0.05,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "PrNiO2:chemical_substitution",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P0GPa_eps+0.000",
+        "base_material": "SmNiO2",
+        "mechanism": "chemical_substitution",
+        "pressure_gpa": 0.0,
+        "inplane_strain": 0.0,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.955,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 172.24798049453216,
+          "raman_b1g_peak_mev": 204.0,
+          "rixs_dd_peak_ev": 1.67,
+          "dz2_hole_fraction": 9.547488974155339e-34,
+          "target_mismatch": 0.2391727624546563,
+          "strain_energy_cost": 0.05,
+          "total_uncertainty": 0.747651040819031
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 10.33487882967193,
+          "raman_b1g_peak_mev": 12.24,
+          "rixs_dd_peak_ev": 0.0668,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.2391727624546563,
+        "strain_energy_cost": 0.05,
+        "pareto_rank": 1,
+        "degeneracy_cluster": "SmNiO2:chemical_substitution",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P12GPa_eps+0.015",
+        "base_material": "PrNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 12.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9526254700640424,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 174.354136986243,
+          "raman_b1g_peak_mev": 204.0,
+          "rixs_dd_peak_ev": 1.67,
+          "dz2_hole_fraction": 2.8035506826117937e-33,
+          "target_mismatch": 0.2938409290025674,
+          "strain_energy_cost": 2.4899999999999998,
+          "total_uncertainty": 0.7520319564591229
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 10.461248219174578,
+          "raman_b1g_peak_mev": 12.24,
+          "rixs_dd_peak_ev": 0.0668,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.2938409290025674,
+        "strain_energy_cost": 2.4899999999999998,
+        "pareto_rank": 2,
+        "degeneracy_cluster": "PrNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      }
+    ],
+    "candidates": [
+      {
+        "candidate_id": "NdNiO2_P0GPa_eps+0.000",
+        "base_material": "NdNiO2",
+        "mechanism": "chemical_substitution",
+        "pressure_gpa": 0.0,
+        "inplane_strain": 0.0,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.96,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 167.904,
+          "raman_b1g_peak_mev": 200.0,
+          "rixs_dd_peak_ev": 1.67,
+          "dz2_hole_fraction": 4.627298927752326e-34,
+          "target_mismatch": 0.11741779788115282,
+          "strain_energy_cost": 0.0,
+          "total_uncertainty": 0.7362387905576409
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 10.07424,
+          "raman_b1g_peak_mev": 12.0,
+          "rixs_dd_peak_ev": 0.0668,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.11741779788115282,
+        "strain_energy_cost": 0.0,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "NdNiO2:chemical_substitution",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "NdNiO2_P6GPa_eps+0.015",
+        "base_material": "NdNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 6.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9642368452069376,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 164.31727466167104,
+          "raman_b1g_peak_mev": 192.0,
+          "rixs_dd_peak_ev": 1.67,
+          "dz2_hole_fraction": 2.8541856887331202e-33,
+          "target_mismatch": 0.117534480751776,
+          "strain_energy_cost": 1.3599999999999999,
+          "total_uncertainty": 0.7240630349271596
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 9.859036479700261,
+          "raman_b1g_peak_mev": 11.52,
+          "rixs_dd_peak_ev": 0.0668,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.117534480751776,
+        "strain_energy_cost": 1.3599999999999999,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "NdNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P0GPa_eps+0.000",
+        "base_material": "PrNiO2",
+        "mechanism": "chemical_substitution",
+        "pressure_gpa": 0.0,
+        "inplane_strain": 0.0,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.97,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 159.5730310620947,
+          "raman_b1g_peak_mev": 188.0,
+          "rixs_dd_peak_ev": 1.65,
+          "dz2_hole_fraction": 1.2246571072927202e-34,
+          "target_mismatch": 0.21301798017418788,
+          "strain_energy_cost": 0.05,
+          "total_uncertainty": 0.7087284177885759
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 9.574381863725682,
+          "raman_b1g_peak_mev": 11.28,
+          "rixs_dd_peak_ev": 0.066,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.21301798017418788,
+        "strain_energy_cost": 0.05,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "PrNiO2:chemical_substitution",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P6GPa_eps+0.015",
+        "base_material": "PrNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 6.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.974258461764116,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 156.16426990200114,
+          "raman_b1g_peak_mev": 184.0,
+          "rixs_dd_peak_ev": 1.65,
+          "dz2_hole_fraction": 5.644426394462078e-34,
+          "target_mismatch": 0.32541015959949554,
+          "strain_energy_cost": 1.41,
+          "total_uncertainty": 0.6994723102069341
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 9.369856194120068,
+          "raman_b1g_peak_mev": 11.04,
+          "rixs_dd_peak_ev": 0.066,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.32541015959949554,
+        "strain_energy_cost": 1.41,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "PrNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P0GPa_eps+0.015",
+        "base_material": "SmNiO2",
+        "mechanism": "epitaxial_strain",
+        "pressure_gpa": 0.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.984325,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 148.4204405224604,
+          "raman_b1g_peak_mev": 176.0,
+          "rixs_dd_peak_ev": 1.63,
+          "dz2_hole_fraction": 5.5078339620190144e-34,
+          "target_mismatch": 0.5795061860328325,
+          "strain_energy_cost": 1.05,
+          "total_uncertainty": 0.6759354670344219
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 8.905226431347625,
+          "raman_b1g_peak_mev": 10.559999999999999,
+          "rixs_dd_peak_ev": 0.0652,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.5795061860328325,
+        "strain_energy_cost": 1.05,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "SmNiO2:epitaxial_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "NdNiO2_P0GPa_eps+0.015",
+        "base_material": "NdNiO2",
+        "mechanism": "epitaxial_strain",
+        "pressure_gpa": 0.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9893999999999998,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 144.67737487508154,
+          "raman_b1g_peak_mev": 172.0,
+          "rixs_dd_peak_ev": 1.63,
+          "dz2_hole_fraction": 5.033943421051686e-34,
+          "target_mismatch": 0.7006664702737663,
+          "strain_energy_cost": 1.0,
+          "total_uncertainty": 0.6662454475025064
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 8.680642492504893,
+          "raman_b1g_peak_mev": 10.32,
+          "rixs_dd_peak_ev": 0.0652,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.7006664702737663,
+        "strain_energy_cost": 1.0,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "NdNiO2:epitaxial_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P0GPa_eps+0.015",
+        "base_material": "PrNiO2",
+        "mechanism": "epitaxial_strain",
+        "pressure_gpa": 0.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9995499999999997,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 137.49885193279334,
+          "raman_b1g_peak_mev": 164.0,
+          "rixs_dd_peak_ev": 1.6099999999999999,
+          "dz2_hole_fraction": 1.1461373243996353e-32,
+          "target_mismatch": 0.9459376254361194,
+          "strain_energy_cost": 1.05,
+          "total_uncertainty": 0.6442022350602621
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 8.2499311159676,
+          "raman_b1g_peak_mev": 9.84,
+          "rixs_dd_peak_ev": 0.0644,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.9459376254361194,
+        "strain_energy_cost": 1.05,
+        "pareto_rank": 0,
+        "degeneracy_cluster": "PrNiO2:epitaxial_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P6GPa_eps+0.015",
+        "base_material": "SmNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 6.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.959226036928349,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 168.5684600774142,
+          "raman_b1g_peak_mev": 200.0,
+          "rixs_dd_peak_ev": 1.67,
+          "dz2_hole_fraction": 9.413506594635396e-35,
+          "target_mismatch": 0.13179851553036676,
+          "strain_energy_cost": 1.41,
+          "total_uncertainty": 0.7376040329157744
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 10.11410760464485,
+          "raman_b1g_peak_mev": 12.0,
+          "rixs_dd_peak_ev": 0.0668,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.13179851553036676,
+        "strain_energy_cost": 1.41,
+        "pareto_rank": 1,
+        "degeneracy_cluster": "SmNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P0GPa_eps+0.000",
+        "base_material": "SmNiO2",
+        "mechanism": "chemical_substitution",
+        "pressure_gpa": 0.0,
+        "inplane_strain": 0.0,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.955,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 172.24798049453216,
+          "raman_b1g_peak_mev": 204.0,
+          "rixs_dd_peak_ev": 1.67,
+          "dz2_hole_fraction": 9.547488974155339e-34,
+          "target_mismatch": 0.2391727624546563,
+          "strain_energy_cost": 0.05,
+          "total_uncertainty": 0.747651040819031
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 10.33487882967193,
+          "raman_b1g_peak_mev": 12.24,
+          "rixs_dd_peak_ev": 0.0668,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.2391727624546563,
+        "strain_energy_cost": 0.05,
+        "pareto_rank": 1,
+        "degeneracy_cluster": "SmNiO2:chemical_substitution",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P12GPa_eps+0.015",
+        "base_material": "PrNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 12.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9526254700640424,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 174.354136986243,
+          "raman_b1g_peak_mev": 204.0,
+          "rixs_dd_peak_ev": 1.67,
+          "dz2_hole_fraction": 2.8035506826117937e-33,
+          "target_mismatch": 0.2938409290025674,
+          "strain_energy_cost": 2.4899999999999998,
+          "total_uncertainty": 0.7520319564591229
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 10.461248219174578,
+          "raman_b1g_peak_mev": 12.24,
+          "rixs_dd_peak_ev": 0.0668,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.2938409290025674,
+        "strain_energy_cost": 2.4899999999999998,
+        "pareto_rank": 2,
+        "degeneracy_cluster": "PrNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P0GPa_eps-0.012",
+        "base_material": "PrNiO2",
+        "mechanism": "epitaxial_strain",
+        "pressure_gpa": 0.0,
+        "inplane_strain": -0.012,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9463599999999999,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 180.04872429218494,
+          "raman_b1g_peak_mev": 212.0,
+          "rixs_dd_peak_ev": 1.69,
+          "dz2_hole_fraction": 2.5180424800062707e-32,
+          "target_mismatch": 0.5032465824247606,
+          "strain_energy_cost": 0.6900000000000002,
+          "total_uncertainty": 0.7719989200236185
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 10.802923457531096,
+          "raman_b1g_peak_mev": 12.719999999999999,
+          "rixs_dd_peak_ev": 0.0676,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.5032465824247606,
+        "strain_energy_cost": 0.6900000000000002,
+        "pareto_rank": 2,
+        "degeneracy_cluster": "PrNiO2:epitaxial_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P6GPa_eps+0.000",
+        "base_material": "PrNiO2",
+        "mechanism": "hydrostatic_pressure",
+        "pressure_gpa": 6.0,
+        "inplane_strain": 0.0,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9450822283390306,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 181.23501063151855,
+          "raman_b1g_peak_mev": 212.0,
+          "rixs_dd_peak_ev": 1.69,
+          "dz2_hole_fraction": 2.0611790330227353e-32,
+          "target_mismatch": 0.5330884969136338,
+          "strain_energy_cost": 0.41,
+          "total_uncertainty": 0.7744931285375644
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 10.874100637891113,
+          "raman_b1g_peak_mev": 12.719999999999999,
+          "rixs_dd_peak_ev": 0.0676,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.5330884969136338,
+        "strain_energy_cost": 0.41,
+        "pareto_rank": 2,
+        "degeneracy_cluster": "PrNiO2:hydrostatic_pressure",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "NdNiO2_P6GPa_eps+0.000",
+        "base_material": "NdNiO2",
+        "mechanism": "hydrostatic_pressure",
+        "pressure_gpa": 6.0,
+        "inplane_strain": 0.0,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.935208714489594,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 190.69690550173956,
+          "raman_b1g_peak_mev": 224.0,
+          "rixs_dd_peak_ev": 1.71,
+          "dz2_hole_fraction": 5.5238825826556684e-33,
+          "target_mismatch": 0.862810790558651,
+          "strain_energy_cost": 0.36,
+          "total_uncertainty": 0.8050588723263998
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 11.441814330104373,
+          "raman_b1g_peak_mev": 13.44,
+          "rixs_dd_peak_ev": 0.0684,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.862810790558651,
+        "strain_energy_cost": 0.36,
+        "pareto_rank": 2,
+        "degeneracy_cluster": "NdNiO2:hydrostatic_pressure",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "NdNiO2_P12GPa_eps+0.015",
+        "base_material": "NdNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 12.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9427136656474742,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 183.4567960619004,
+          "raman_b1g_peak_mev": 216.0,
+          "rixs_dd_peak_ev": 1.69,
+          "dz2_hole_fraction": 1.6883468239524044e-34,
+          "target_mismatch": 0.6124389529543787,
+          "strain_energy_cost": 2.44,
+          "total_uncertainty": 0.7816546607269247
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 11.007407763714024,
+          "raman_b1g_peak_mev": 12.959999999999999,
+          "rixs_dd_peak_ev": 0.0676,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.6124389529543787,
+        "strain_energy_cost": 2.44,
+        "pareto_rank": 3,
+        "degeneracy_cluster": "NdNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "NdNiO2_P0GPa_eps-0.012",
+        "base_material": "NdNiO2",
+        "mechanism": "epitaxial_strain",
+        "pressure_gpa": 0.0,
+        "inplane_strain": -0.012,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.93648,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 189.44868567290177,
+          "raman_b1g_peak_mev": 224.0,
+          "rixs_dd_peak_ev": 1.71,
+          "dz2_hole_fraction": 3.469550838045472e-33,
+          "target_mismatch": 0.8320347704735426,
+          "strain_energy_cost": 0.6400000000000001,
+          "total_uncertainty": 0.8024021688210404
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 11.366921140374107,
+          "raman_b1g_peak_mev": 13.44,
+          "rixs_dd_peak_ev": 0.0684,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.8320347704735426,
+        "strain_energy_cost": 0.6400000000000001,
+        "pareto_rank": 3,
+        "degeneracy_cluster": "NdNiO2:epitaxial_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P6GPa_eps+0.000",
+        "base_material": "SmNiO2",
+        "mechanism": "hydrostatic_pressure",
+        "pressure_gpa": 6.0,
+        "inplane_strain": 0.0,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.930271957564876,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 195.63057973146118,
+          "raman_b1g_peak_mev": 232.0,
+          "rixs_dd_peak_ev": 1.71,
+          "dz2_hole_fraction": 5.649201859231935e-33,
+          "target_mismatch": 1.0373172187126913,
+          "strain_energy_cost": 0.41,
+          "total_uncertainty": 0.8206594382169794
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 11.73783478388767,
+          "raman_b1g_peak_mev": 13.92,
+          "rixs_dd_peak_ev": 0.0684,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 1.0373172187126913,
+        "strain_energy_cost": 0.41,
+        "pareto_rank": 3,
+        "degeneracy_cluster": "SmNiO2:hydrostatic_pressure",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P12GPa_eps+0.015",
+        "base_material": "SmNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 12.0,
+        "inplane_strain": 0.015,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9377577634391896,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 188.20315555114624,
+          "raman_b1g_peak_mev": 220.0,
+          "rixs_dd_peak_ev": 1.71,
+          "dz2_hole_fraction": 1.5498683183994183e-33,
+          "target_mismatch": 0.7764161403153856,
+          "strain_energy_cost": 2.4899999999999998,
+          "total_uncertainty": 0.7972577060365615
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 11.292189333068773,
+          "raman_b1g_peak_mev": 13.2,
+          "rixs_dd_peak_ev": 0.0684,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.7764161403153856,
+        "strain_energy_cost": 2.4899999999999998,
+        "pareto_rank": 4,
+        "degeneracy_cluster": "SmNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P0GPa_eps-0.012",
+        "base_material": "SmNiO2",
+        "mechanism": "epitaxial_strain",
+        "pressure_gpa": 0.0,
+        "inplane_strain": -0.012,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.93154,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 194.35006619556876,
+          "raman_b1g_peak_mev": 228.0,
+          "rixs_dd_peak_ev": 1.71,
+          "dz2_hole_fraction": 1.8482882194963807e-35,
+          "target_mismatch": 0.9791264753528474,
+          "strain_energy_cost": 0.6900000000000002,
+          "total_uncertainty": 0.8153818332977487
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 11.661003971734125,
+          "raman_b1g_peak_mev": 13.68,
+          "rixs_dd_peak_ev": 0.0684,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.9791264753528474,
+        "strain_energy_cost": 0.6900000000000002,
+        "pareto_rank": 4,
+        "degeneracy_cluster": "SmNiO2:epitaxial_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P12GPa_eps+0.000",
+        "base_material": "PrNiO2",
+        "mechanism": "hydrostatic_pressure",
+        "pressure_gpa": 12.0,
+        "inplane_strain": 0.0,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9237689360236874,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 202.34509398456183,
+          "raman_b1g_peak_mev": 236.0,
+          "rixs_dd_peak_ev": 1.73,
+          "dz2_hole_fraction": 2.712710842937594e-35,
+          "target_mismatch": 1.2481432284576206,
+          "strain_energy_cost": 1.49,
+          "total_uncertainty": 0.840616605820415
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 12.14070563907371,
+          "raman_b1g_peak_mev": 14.16,
+          "rixs_dd_peak_ev": 0.0692,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 1.2481432284576206,
+        "strain_energy_cost": 1.49,
+        "pareto_rank": 5,
+        "degeneracy_cluster": "PrNiO2:hydrostatic_pressure",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P6GPa_eps-0.012",
+        "base_material": "PrNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 6.0,
+        "inplane_strain": -0.012,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.921741241598962,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 204.4902715960047,
+          "raman_b1g_peak_mev": 240.0,
+          "rixs_dd_peak_ev": 1.73,
+          "dz2_hole_fraction": 4.407879170949773e-34,
+          "target_mismatch": 1.3273593235267263,
+          "strain_energy_cost": 1.05,
+          "total_uncertainty": 0.8478059241601903
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 12.269416295760282,
+          "raman_b1g_peak_mev": 14.399999999999999,
+          "rixs_dd_peak_ev": 0.0692,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 1.3273593235267263,
+        "strain_energy_cost": 1.05,
+        "pareto_rank": 5,
+        "degeneracy_cluster": "PrNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "NdNiO2_P6GPa_eps-0.012",
+        "base_material": "NdNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 6.0,
+        "inplane_strain": -0.012,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9119862099157188,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 215.16627423524264,
+          "raman_b1g_peak_mev": 252.0,
+          "rixs_dd_peak_ev": 1.75,
+          "dz2_hole_fraction": 3.530770756683937e-32,
+          "target_mismatch": 1.6890413574034997,
+          "strain_energy_cost": 1.0,
+          "total_uncertainty": 0.8816634890321015
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 12.909976454114558,
+          "raman_b1g_peak_mev": 15.12,
+          "rixs_dd_peak_ev": 0.07,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 1.6890413574034997,
+        "strain_energy_cost": 1.0,
+        "pareto_rank": 5,
+        "degeneracy_cluster": "NdNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P0GPa_eps-0.025",
+        "base_material": "PrNiO2",
+        "mechanism": "epitaxial_strain",
+        "pressure_gpa": 0.0,
+        "inplane_strain": -0.025,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.92075,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 205.54803884212936,
+          "raman_b1g_peak_mev": 240.0,
+          "rixs_dd_peak_ev": 1.73,
+          "dz2_hole_fraction": 4.711095936736783e-33,
+          "target_mismatch": 1.3536743920777898,
+          "strain_energy_cost": 2.827777777777778,
+          "total_uncertainty": 0.850104941104952
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 12.332882330527761,
+          "raman_b1g_peak_mev": 14.399999999999999,
+          "rixs_dd_peak_ev": 0.0692,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 1.3536743920777898,
+        "strain_energy_cost": 2.827777777777778,
+        "pareto_rank": 6,
+        "degeneracy_cluster": "PrNiO2:epitaxial_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "NdNiO2_P12GPa_eps+0.000",
+        "base_material": "NdNiO2",
+        "mechanism": "hydrostatic_pressure",
+        "pressure_gpa": 12.0,
+        "inplane_strain": 0.0,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9140036114753443,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 212.9091014581484,
+          "raman_b1g_peak_mev": 252.0,
+          "rixs_dd_peak_ev": 1.73,
+          "dz2_hole_fraction": 8.1115962665329e-34,
+          "target_mismatch": 1.6171115660092161,
+          "strain_energy_cost": 1.44,
+          "total_uncertainty": 0.8738907333287668
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 12.774546087488904,
+          "raman_b1g_peak_mev": 15.12,
+          "rixs_dd_peak_ev": 0.0692,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 1.6171115660092161,
+        "strain_energy_cost": 1.44,
+        "pareto_rank": 6,
+        "degeneracy_cluster": "NdNiO2:hydrostatic_pressure",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P6GPa_eps-0.012",
+        "base_material": "SmNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 6.0,
+        "inplane_strain": -0.012,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9071086940740973,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 220.733015339439,
+          "raman_b1g_peak_mev": 260.0,
+          "rixs_dd_peak_ev": 1.75,
+          "dz2_hole_fraction": 8.589112390045428e-35,
+          "target_mismatch": 1.8808124965476845,
+          "strain_energy_cost": 1.05,
+          "total_uncertainty": 0.8991025271487935
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 13.243980920366338,
+          "raman_b1g_peak_mev": 15.6,
+          "rixs_dd_peak_ev": 0.07,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 1.8808124965476845,
+        "strain_energy_cost": 1.05,
+        "pareto_rank": 6,
+        "degeneracy_cluster": "SmNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "NdNiO2_P0GPa_eps-0.025",
+        "base_material": "NdNiO2",
+        "mechanism": "epitaxial_strain",
+        "pressure_gpa": 0.0,
+        "inplane_strain": -0.025,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.911,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 216.27926526205468,
+          "raman_b1g_peak_mev": 256.0,
+          "rixs_dd_peak_ev": 1.75,
+          "dz2_hole_fraction": 9.206831926986407e-33,
+          "target_mismatch": 1.7436410237378626,
+          "strain_energy_cost": 2.777777777777778,
+          "total_uncertainty": 0.886692879760758
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 12.976755915723281,
+          "raman_b1g_peak_mev": 15.36,
+          "rixs_dd_peak_ev": 0.07,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 1.7436410237378626,
+        "strain_energy_cost": 2.777777777777778,
+        "pareto_rank": 7,
+        "degeneracy_cluster": "NdNiO2:epitaxial_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P12GPa_eps+0.000",
+        "base_material": "SmNiO2",
+        "mechanism": "hydrostatic_pressure",
+        "pressure_gpa": 12.0,
+        "inplane_strain": 0.0,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.9091209492011723,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 218.41744541566342,
+          "raman_b1g_peak_mev": 256.0,
+          "rixs_dd_peak_ev": 1.75,
+          "dz2_hole_fraction": 4.093143055933113e-34,
+          "target_mismatch": 1.7963391598176273,
+          "strain_energy_cost": 1.49,
+          "total_uncertainty": 0.8913974433073705
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 13.105046724939806,
+          "raman_b1g_peak_mev": 15.36,
+          "rixs_dd_peak_ev": 0.07,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 1.7963391598176273,
+        "strain_energy_cost": 1.49,
+        "pareto_rank": 7,
+        "degeneracy_cluster": "SmNiO2:hydrostatic_pressure",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P0GPa_eps-0.025",
+        "base_material": "SmNiO2",
+        "mechanism": "epitaxial_strain",
+        "pressure_gpa": 0.0,
+        "inplane_strain": -0.025,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.906125,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 221.87480145934694,
+          "raman_b1g_peak_mev": 260.0,
+          "rixs_dd_peak_ev": 1.75,
+          "dz2_hole_fraction": 2.8566904622416694e-34,
+          "target_mismatch": 1.909083728480304,
+          "strain_energy_cost": 2.827777777777778,
+          "total_uncertainty": 0.901628318921605
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 13.312488087560816,
+          "raman_b1g_peak_mev": 15.6,
+          "rixs_dd_peak_ev": 0.07,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 1.909083728480304,
+        "strain_energy_cost": 2.827777777777778,
+        "pareto_rank": 8,
+        "degeneracy_cluster": "SmNiO2:epitaxial_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P12GPa_eps-0.012",
+        "base_material": "PrNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 12.0,
+        "inplane_strain": -0.012,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.900683708791403,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 228.3091058446199,
+          "raman_b1g_peak_mev": 268.0,
+          "rixs_dd_peak_ev": 1.77,
+          "dz2_hole_fraction": 8.079353874983554e-34,
+          "target_mismatch": 2.138738507244649,
+          "strain_energy_cost": 2.13,
+          "total_uncertainty": 0.9238579059055178
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 13.698546350677193,
+          "raman_b1g_peak_mev": 16.08,
+          "rixs_dd_peak_ev": 0.0708,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 2.138738507244649,
+        "strain_energy_cost": 2.13,
+        "pareto_rank": 8,
+        "degeneracy_cluster": "PrNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "NdNiO2_P12GPa_eps-0.012",
+        "base_material": "NdNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 12.0,
+        "inplane_strain": -0.012,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.89103556813764,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 240.22863921672334,
+          "raman_b1g_peak_mev": 284.0,
+          "rixs_dd_peak_ev": 1.77,
+          "dz2_hole_fraction": 2.112815635626216e-32,
+          "target_mismatch": 2.5436764990855143,
+          "strain_energy_cost": 2.08,
+          "total_uncertainty": 0.9610661745682592
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 14.4137183530034,
+          "raman_b1g_peak_mev": 17.04,
+          "rixs_dd_peak_ev": 0.0708,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 2.5436764990855143,
+        "strain_energy_cost": 2.08,
+        "pareto_rank": 8,
+        "degeneracy_cluster": "NdNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P12GPa_eps-0.012",
+        "base_material": "SmNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 12.0,
+        "inplane_strain": -0.012,
+        "passed_stability": true,
+        "min_interatomic_dist_ang": 1.8862114978107583,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 246.4437890820361,
+          "raman_b1g_peak_mev": 288.0,
+          "rixs_dd_peak_ev": 1.79,
+          "dz2_hole_fraction": 1.0721560882327679e-34,
+          "target_mismatch": 2.7396069098326903,
+          "strain_energy_cost": 2.13,
+          "total_uncertainty": 0.9803478881015203
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 14.786627344922165,
+          "raman_b1g_peak_mev": 17.28,
+          "rixs_dd_peak_ev": 0.0716,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 2.7396069098326903,
+        "strain_energy_cost": 2.13,
+        "pareto_rank": 9,
+        "degeneracy_cluster": "SmNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P18GPa_eps+0.015",
+        "base_material": "PrNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 18.0,
+        "inplane_strain": 0.015,
+        "passed_stability": false,
+        "min_interatomic_dist_ang": 1.9336902602205057,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 192.1996792938592,
+          "raman_b1g_peak_mev": 228.0,
+          "rixs_dd_peak_ev": 1.71,
+          "dz2_hole_fraction": 5.771613473809824e-34,
+          "target_mismatch": 0.9259331120950335,
+          "strain_energy_cost": 4.29,
+          "total_uncertainty": 0.8107813826710384
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 11.531980757631551,
+          "raman_b1g_peak_mev": 13.68,
+          "rixs_dd_peak_ev": 0.0684,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 0.9259331120950335,
+        "strain_energy_cost": 4.29,
+        "pareto_rank": null,
+        "degeneracy_cluster": "PrNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "NdNiO2_P18GPa_eps+0.015",
+        "base_material": "NdNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 18.0,
+        "inplane_strain": 0.015,
+        "passed_stability": false,
+        "min_interatomic_dist_ang": 1.9238745736204017,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 202.23401622043812,
+          "raman_b1g_peak_mev": 236.0,
+          "rixs_dd_peak_ev": 1.73,
+          "dz2_hole_fraction": 9.416578067407561e-34,
+          "target_mismatch": 1.24537468982954,
+          "strain_energy_cost": 4.24,
+          "total_uncertainty": 0.8403759993564073
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 12.134040973226288,
+          "raman_b1g_peak_mev": 14.16,
+          "rixs_dd_peak_ev": 0.0692,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 1.24537468982954,
+        "strain_energy_cost": 4.24,
+        "pareto_rank": null,
+        "degeneracy_cluster": "NdNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P18GPa_eps+0.015",
+        "base_material": "SmNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 18.0,
+        "inplane_strain": 0.015,
+        "passed_stability": false,
+        "min_interatomic_dist_ang": 1.9189667303203493,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 207.46617639406415,
+          "raman_b1g_peak_mev": 244.0,
+          "rixs_dd_peak_ev": 1.73,
+          "dz2_hole_fraction": 3.197451840229914e-34,
+          "target_mismatch": 1.4277470350490282,
+          "strain_energy_cost": 4.29,
+          "total_uncertainty": 0.8568339241490155
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 12.447970583643848,
+          "raman_b1g_peak_mev": 14.639999999999999,
+          "rixs_dd_peak_ev": 0.0692,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 1.4277470350490282,
+        "strain_energy_cost": 4.29,
+        "pareto_rank": null,
+        "degeneracy_cluster": "SmNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P18GPa_eps+0.000",
+        "base_material": "PrNiO2",
+        "mechanism": "hydrostatic_pressure",
+        "pressure_gpa": 18.0,
+        "inplane_strain": 0.0,
+        "passed_stability": false,
+        "min_interatomic_dist_ang": 1.9051135568674935,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 223.05557437726455,
+          "raman_b1g_peak_mev": 264.0,
+          "rixs_dd_peak_ev": 1.75,
+          "dz2_hole_fraction": 8.663659151062661e-34,
+          "target_mismatch": 1.9657965929981738,
+          "strain_energy_cost": 3.29,
+          "total_uncertainty": 0.9068505285463092
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 13.383334462635872,
+          "raman_b1g_peak_mev": 15.84,
+          "rixs_dd_peak_ev": 0.07,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 1.9657965929981738,
+        "strain_energy_cost": 3.29,
+        "pareto_rank": null,
+        "degeneracy_cluster": "PrNiO2:hydrostatic_pressure",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "NdNiO2_P18GPa_eps+0.000",
+        "base_material": "NdNiO2",
+        "mechanism": "hydrostatic_pressure",
+        "pressure_gpa": 18.0,
+        "inplane_strain": 0.0,
+        "passed_stability": false,
+        "min_interatomic_dist_ang": 1.8954429296752728,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 234.70083203261635,
+          "raman_b1g_peak_mev": 276.0,
+          "rixs_dd_peak_ev": 1.77,
+          "dz2_hole_fraction": 1.6230741419405652e-32,
+          "target_mismatch": 2.3514545119349353,
+          "strain_energy_cost": 3.24,
+          "total_uncertainty": 0.943366484994682
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 14.08204992195698,
+          "raman_b1g_peak_mev": 16.56,
+          "rixs_dd_peak_ev": 0.0708,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 2.3514545119349353,
+        "strain_energy_cost": 3.24,
+        "pareto_rank": null,
+        "degeneracy_cluster": "NdNiO2:hydrostatic_pressure",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P18GPa_eps+0.000",
+        "base_material": "SmNiO2",
+        "mechanism": "hydrostatic_pressure",
+        "pressure_gpa": 18.0,
+        "inplane_strain": 0.0,
+        "passed_stability": false,
+        "min_interatomic_dist_ang": 1.890607616079162,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 240.7729675171804,
+          "raman_b1g_peak_mev": 284.0,
+          "rixs_dd_peak_ev": 1.77,
+          "dz2_hole_fraction": 1.7617346063670794e-34,
+          "target_mismatch": 2.557104906979714,
+          "strain_energy_cost": 3.29,
+          "total_uncertainty": 0.9622913264616193
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 14.446378051030823,
+          "raman_b1g_peak_mev": 17.04,
+          "rixs_dd_peak_ev": 0.0708,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 2.557104906979714,
+        "strain_energy_cost": 3.29,
+        "pareto_rank": null,
+        "degeneracy_cluster": "SmNiO2:hydrostatic_pressure",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "PrNiO2_P18GPa_eps-0.012",
+        "base_material": "PrNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 18.0,
+        "inplane_strain": -0.012,
+        "passed_stability": false,
+        "min_interatomic_dist_ang": 1.8822521941850836,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 251.6770618793291,
+          "raman_b1g_peak_mev": 296.0,
+          "rixs_dd_peak_ev": 1.79,
+          "dz2_hole_fraction": 2.6316143557083475e-33,
+          "target_mismatch": 2.9243742208772194,
+          "strain_energy_cost": 3.93,
+          "total_uncertainty": 0.9975245372405712
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 15.100623712759745,
+          "raman_b1g_peak_mev": 17.759999999999998,
+          "rixs_dd_peak_ev": 0.0716,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 2.9243742208772194,
+        "strain_energy_cost": 3.93,
+        "pareto_rank": null,
+        "degeneracy_cluster": "PrNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "NdNiO2_P18GPa_eps-0.012",
+        "base_material": "NdNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 18.0,
+        "inplane_strain": -0.012,
+        "passed_stability": false,
+        "min_interatomic_dist_ang": 1.8726976145191696,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 264.81658659064504,
+          "raman_b1g_peak_mev": 312.0,
+          "rixs_dd_peak_ev": 1.81,
+          "dz2_hole_fraction": 5.523507671636466e-33,
+          "target_mismatch": 3.3748409925159004,
+          "strain_energy_cost": 3.8800000000000003,
+          "total_uncertainty": 1.0407408572323835
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 15.888995195438703,
+          "raman_b1g_peak_mev": 18.72,
+          "rixs_dd_peak_ev": 0.0724,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 3.3748409925159004,
+        "strain_energy_cost": 3.8800000000000003,
+        "pareto_rank": null,
+        "degeneracy_cluster": "NdNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      },
+      {
+        "candidate_id": "SmNiO2_P18GPa_eps-0.012",
+        "base_material": "SmNiO2",
+        "mechanism": "combined_pressure_strain",
+        "pressure_gpa": 18.0,
+        "inplane_strain": -0.012,
+        "passed_stability": false,
+        "min_interatomic_dist_ang": 1.8679203246862122,
+        "predicted_observables": {
+          "magnon_bandwidth_mev": 271.66787117456494,
+          "raman_b1g_peak_mev": 320.0,
+          "rixs_dd_peak_ev": 1.81,
+          "dz2_hole_fraction": 4.620213296775331e-34,
+          "target_mismatch": 3.600248353936236,
+          "strain_energy_cost": 3.93,
+          "total_uncertainty": 1.0618841750246546
+        },
+        "uncertainties": {
+          "magnon_bandwidth_mev": 16.300072270473894,
+          "raman_b1g_peak_mev": 19.2,
+          "rixs_dd_peak_ev": 0.0724,
+          "dz2_hole_fraction": 0.0016
+        },
+        "target_mismatch": 3.600248353936236,
+        "strain_energy_cost": 3.93,
+        "pareto_rank": null,
+        "degeneracy_cluster": "SmNiO2:combined_pressure_strain",
+        "provenance": "unverified_prediction"
+      }
+    ]
+  },
+  "m5_beamtime_optimizer": {
+    "target_risk_mev": 12.0,
+    "beamtime_saved_hours": 9.0,
+    "beamtime_reduction_fraction": 0.5070422535211268,
+    "wall_time_s": 42.748,
+    "channels": [
+      {
+        "name": "xrd",
+        "technique": "xrd",
+        "beamtime_hours": 0.5,
+        "compute_seconds": 0.2,
+        "noise_sigma": 1.0,
+        "description": "Synchrotron XRD lattice + apical O distance calibration"
+      },
+      {
+        "name": "raman",
+        "technique": "raman",
+        "beamtime_hours": 0.75,
+        "compute_seconds": 0.8,
+        "noise_sigma": 5.5,
+        "description": "B1g two-magnon Raman peak"
+      },
+      {
+        "name": "xas",
+        "technique": "xas",
+        "beamtime_hours": 1.0,
+        "compute_seconds": 0.6,
+        "noise_sigma": 0.04,
+        "description": "Ni L3 XAS satellite-to-mainline ratio"
+      },
+      {
+        "name": "xps",
+        "technique": "xps",
+        "beamtime_hours": 1.5,
+        "compute_seconds": 0.9,
+        "noise_sigma": 0.12,
+        "description": "Ni 2p core XPS main-satellite centroid splitting"
+      },
+      {
+        "name": "rixs",
+        "technique": "rixs",
+        "beamtime_hours": 6.0,
+        "compute_seconds": 3.2,
+        "noise_sigma": 4.5,
+        "description": "Ni L3-edge RIXS dd/CT excitation spectrum"
+      },
+      {
+        "name": "ins",
+        "technique": "ins",
+        "beamtime_hours": 8.0,
+        "compute_seconds": 1.5,
+        "noise_sigma": 4.0,
+        "description": "Inelastic neutron scattering acoustic/optical dispersion"
+      }
+    ],
+    "cost_aware_schedule": [
+      {
+        "step": 1,
+        "chosen_channel": "xrd",
+        "cumulative_beamtime_hours": 0.5,
+        "marginal_eig_nats": 2.2369817385165778,
+        "cumulative_eig_nats": 2.2369817385165778,
+        "eig_per_hour": 4.4739634770331556,
+        "blind_rixs_peak_std_mev": 136.90128020485898,
+        "blind_ins_peak_std_mev": 10.594590267115057
+      },
+      {
+        "step": 2,
+        "chosen_channel": "raman",
+        "cumulative_beamtime_hours": 1.25,
+        "marginal_eig_nats": 1.0338461947350863,
+        "cumulative_eig_nats": 3.270827933251664,
+        "eig_per_hour": 1.3784615929801152,
+        "blind_rixs_peak_std_mev": 136.9003766293531,
+        "blind_ins_peak_std_mev": 3.782691904690421
+      },
+      {
+        "step": 3,
+        "chosen_channel": "xps",
+        "cumulative_beamtime_hours": 2.75,
+        "marginal_eig_nats": 1.1966716980739933,
+        "cumulative_eig_nats": 4.467499631325658,
+        "eig_per_hour": 0.7977811320493289,
+        "blind_rixs_peak_std_mev": 122.76869879290325,
+        "blind_ins_peak_std_mev": 3.782691904690421
+      },
+      {
+        "step": 4,
+        "chosen_channel": "rixs",
+        "cumulative_beamtime_hours": 8.75,
+        "marginal_eig_nats": 2.407728784842908,
+        "cumulative_eig_nats": 6.875228416168566,
+        "eig_per_hour": 0.40128813080715137,
+        "blind_rixs_peak_std_mev": 11.82461790273722,
+        "blind_ins_peak_std_mev": 3.782691904690421
+      },
+      {
+        "step": 5,
+        "chosen_channel": "ins",
+        "cumulative_beamtime_hours": 16.75,
+        "marginal_eig_nats": 0.5595928093100748,
+        "cumulative_eig_nats": 7.434821225478641,
+        "eig_per_hour": 0.06994910116375935,
+        "blind_rixs_peak_std_mev": 11.819640179014446,
+        "blind_ins_peak_std_mev": 2.161587900999529
+      },
+      {
+        "step": 6,
+        "chosen_channel": "xas",
+        "cumulative_beamtime_hours": 17.75,
+        "marginal_eig_nats": 0.013666901895108552,
+        "cumulative_eig_nats": 7.44848812737375,
+        "eig_per_hour": 0.013666901895108552,
+        "blind_rixs_peak_std_mev": 11.80807000906492,
+        "blind_ins_peak_std_mev": 2.161587900999529
+      }
+    ],
+    "eig_only_schedule": [
+      {
+        "step": 1,
+        "chosen_channel": "rixs",
+        "cumulative_beamtime_hours": 6.0,
+        "marginal_eig_nats": 3.508971424999456,
+        "cumulative_eig_nats": 3.508971424999456,
+        "eig_per_hour": 0.5848285708332427,
+        "blind_rixs_peak_std_mev": 12.80445224000636,
+        "blind_ins_peak_std_mev": 22.44422765328539
+      },
+      {
+        "step": 2,
+        "chosen_channel": "ins",
+        "cumulative_beamtime_hours": 14.0,
+        "marginal_eig_nats": 2.149362363258029,
+        "cumulative_eig_nats": 5.658333788257485,
+        "eig_per_hour": 0.2686702954072536,
+        "blind_rixs_peak_std_mev": 12.750962098480604,
+        "blind_ins_peak_std_mev": 2.616064522220772
+      },
+      {
+        "step": 3,
+        "chosen_channel": "xps",
+        "cumulative_beamtime_hours": 15.5,
+        "marginal_eig_nats": 0.8686324781758645,
+        "cumulative_eig_nats": 6.52696626643335,
+        "eig_per_hour": 0.5790883187839097,
+        "blind_rixs_peak_std_mev": 12.581836827698142,
+        "blind_ins_peak_std_mev": 2.616064522220772
+      },
+      {
+        "step": 4,
+        "chosen_channel": "xrd",
+        "cumulative_beamtime_hours": 16.0,
+        "marginal_eig_nats": 0.7362370791010027,
+        "cumulative_eig_nats": 7.263203345534352,
+        "eig_per_hour": 1.4724741582020053,
+        "blind_rixs_peak_std_mev": 11.82007150879538,
+        "blind_ins_peak_std_mev": 2.5562015691717193
+      },
+      {
+        "step": 5,
+        "chosen_channel": "raman",
+        "cumulative_beamtime_hours": 16.75,
+        "marginal_eig_nats": 0.171617879944288,
+        "cumulative_eig_nats": 7.43482122547864,
+        "eig_per_hour": 0.22882383992571734,
+        "blind_rixs_peak_std_mev": 11.819640179014446,
+        "blind_ins_peak_std_mev": 2.161587900999529
+      },
+      {
+        "step": 6,
+        "chosen_channel": "xas",
+        "cumulative_beamtime_hours": 17.75,
+        "marginal_eig_nats": 0.013666901895108552,
+        "cumulative_eig_nats": 7.448488127373748,
+        "eig_per_hour": 0.013666901895108552,
+        "blind_rixs_peak_std_mev": 11.80807000906492,
+        "blind_ins_peak_std_mev": 2.161587900999529
+      }
+    ],
+    "expensive_first_baseline": [
+      {
+        "step": 1,
+        "chosen_channel": "ins",
+        "cumulative_beamtime_hours": 8.0,
+        "marginal_eig_nats": 2.149362363258029,
+        "cumulative_eig_nats": 2.149362363258029,
+        "eig_per_hour": 0.2686702954072536,
+        "blind_rixs_peak_std_mev": 280.6558547866443,
+        "blind_ins_peak_std_mev": 2.616064522220772
+      },
+      {
+        "step": 2,
+        "chosen_channel": "rixs",
+        "cumulative_beamtime_hours": 14.0,
+        "marginal_eig_nats": 3.508971424999456,
+        "cumulative_eig_nats": 5.658333788257485,
+        "eig_per_hour": 0.5848285708332427,
+        "blind_rixs_peak_std_mev": 12.750962098480604,
+        "blind_ins_peak_std_mev": 2.616064522220772
+      },
+      {
+        "step": 3,
+        "chosen_channel": "xps",
+        "cumulative_beamtime_hours": 15.5,
+        "marginal_eig_nats": 0.8686324781758645,
+        "cumulative_eig_nats": 6.52696626643335,
+        "eig_per_hour": 0.5790883187839097,
+        "blind_rixs_peak_std_mev": 12.581836827698142,
+        "blind_ins_peak_std_mev": 2.616064522220772
+      },
+      {
+        "step": 4,
+        "chosen_channel": "xas",
+        "cumulative_beamtime_hours": 16.5,
+        "marginal_eig_nats": 0.013891764202280665,
+        "cumulative_eig_nats": 6.540858030635631,
+        "eig_per_hour": 0.013891764202280665,
+        "blind_rixs_peak_std_mev": 12.570194905104465,
+        "blind_ins_peak_std_mev": 2.616064522220772
+      },
+      {
+        "step": 5,
+        "chosen_channel": "raman",
+        "cumulative_beamtime_hours": 17.25,
+        "marginal_eig_nats": 0.18703479825782576,
+        "cumulative_eig_nats": 6.727892828893457,
+        "eig_per_hour": 0.24937973101043434,
+        "blind_rixs_peak_std_mev": 12.553337101160258,
+        "blind_ins_peak_std_mev": 2.2045943497035894
+      },
+      {
+        "step": 6,
+        "chosen_channel": "xrd",
+        "cumulative_beamtime_hours": 17.75,
+        "marginal_eig_nats": 0.7205952984802928,
+        "cumulative_eig_nats": 7.44848812737375,
+        "eig_per_hour": 1.4411905969605856,
+        "blind_rixs_peak_std_mev": 11.80807000906492,
+        "blind_ins_peak_std_mev": 2.161587900999529
+      }
+    ],
+    "ood_nominal": {
+      "chi2_per_dof": 0.04929320945722415,
+      "mahalanobis_distance": 0.4440414821037519,
+      "ood_detected": false,
+      "recommend_real_experiment": false,
+      "recommended_channel": "none_needed",
+      "reason": "Nominal auxiliary observations agree with physical manifold (chi2/dof=0.05 <= 3.0); reference opt=45.4 meV, RIXS dd=1072.2 meV."
+    },
+    "ood_anomaly": {
+      "chi2_per_dof": 24.118540683118646,
+      "mahalanobis_distance": 9.82212618186483,
+      "ood_detected": true,
+      "recommend_real_experiment": true,
+      "recommended_channel": "rixs",
+      "reason": "Model-span residual chi2/dof=24.12 >> 3.0 indicates unmodeled physics (e.g. charge order or orbital hybridization reconstruction); direct Ni L3 RIXS/INS measurement required."
+    }
+  }
+}

@@ -363,3 +363,24 @@ Audited in [`platform_architecture_audit.md`](platform_architecture_audit.md), i
 ### 18.3 Cross-observable blind prediction (anti-leakage enforced)
 - **Transfer A (XPS + Raman $B_{1g}$ + XAS $\to$ Blind INS & Blind RIXS)**: without touching target INS or RIXS, blind INS $Q=(0.5,0,0)$ peak error dropped from `22.46 meV` to **`2.04 meV`** (`RMSE 0.01525 -> 0.00352`) and blind RIXS $dd$ peak error dropped from `60.0 meV` to **`0.0 meV`** (`RMSE 1.5119 -> 0.0968`).
 - **Transfer B (INS + XAS + XRD $\to$ Blind Raman $B_{1g}$ & Blind XPS)**: blind Raman $B_{1g}$ peak error dropped from `32.67 meV` to **`2.04 meV`** (`RMSE 0.00844 -> 0.00068`) and blind XPS $2p$ RMSE dropped from `0.0167` to **`0.0061`**.
+
+---
+
+<a id="issue4-m4-m5"></a>
+
+## 19. Cross-material generalization, inverse design & beamtime optimization (Issue #4 M4 & M5)
+
+Implemented in [`src/nickelsim/platform/materials_discovery.py`](../src/nickelsim/platform/materials_discovery.py), verified in [`tests/test_issue4_m4_m5_discovery.py`](../tests/test_issue4_m4_m5_discovery.py), and archived via [`benchmarks/run_issue4_m4_m5_discovery_benchmark.py`](../benchmarks/run_issue4_m4_m5_discovery_benchmark.py) ([JSON archive](../benchmarks/results/issue4_m4_m5_discovery_benchmark.json) · [Figure 17](../benchmarks/results/fig17_issue4_m4_m5_discovery.png), wall time `40.07 s`):
+
+### 19.1 M4 cross-material benchmark & out-of-condition extrapolation
+- Evaluated unified LSWT, INS, Fleury–Loudon Raman, and charge-transfer RIXS physics across four distinct material families:
+  1. **Bilayer nickelate (`La3Ni2O7`)**: acoustic mode `3.65 meV` / optical mode `29.79 meV` at `Q=[0.05,0,0]` (`bilayer_splitting = 26.14 meV` in classical LSWT; `J_perp = 64.0 meV` rung dimer scale), Raman $B_{1g}$ `32.0 meV`, $d^8$ CT $dd$ peak `1.06 eV` (`Chen et al., Nat. Commun. 2024` landmark ~`70 meV` spin scale; explicitly noting classical LSWT underestimates strong-dimer optical gap).
+  2. **Infinite-layer nickelate (`NdNiO2`)**: INS zone-boundary `168.0 meV`, Raman $B_{1g}$ `200.73 meV`, $d^9$ CT $dd$ peak `1.66 eV` (`Lu et al., Science 2021`).
+  3. **Parent cuprate (`La2CuO4`)**: INS zone-boundary `286.0 meV`, Raman $B_{1g}$ `374.17 meV`, $d^9$ CT $dd$ peak `1.58 eV` (`Coldea et al. 2001`; `Braicovich et al. 2010`).
+  4. **$d$-Wave Altermagnet (`DWave_Altermagnet`)**: `[H,0,0]` max chiral splitting **`9.755 meV`**, `[H,H,0]` nodal-line residual **`3.55e-14 meV`**, and `[0,K,0]` exact $C_4 T$ sign-reversal residual **`4.26e-14 meV`**.
+- **Out-of-condition extrapolation & negative results**: `BirchMurnaghanEOS` + `HarrisonSuperexchangeModel` covers ambient, `P = 5 GPa`, and $\pm 2\%$ biaxial strain within **`1.71 meV`** max error (`100%` 95% CI coverage), while **explicitly failing** (`52.81 meV` error, outside 95% CI) at `P = 20 GPa` when unmodeled octahedral apical-O straightening ($164^\circ \to 180^\circ$) occurs, and failing when transferring single-layer cuprate `J_perp = 0` blindly to bilayer `La3Ni2O7` (`0.0 meV` vs `26.14 meV` bilayer splitting).
+
+### 19.2 M5 inverse materials design & beamtime EIG optimizer
+- **Target-observable Pareto inverse design** over `NdNiO2` / `PrNiO2` / `SmNiO2` under hydrostatic pressure (`0–18 GPa`) and biaxial strain (`-2.5%` to `+1.5%`): `39` evaluated structures (`30` passing stability + `P <= 15 GPa` constraints), **`7`** Pareto-optimal rank-0 candidates, and **`6`** distinct degenerate tuning clusters achieving near-optimal mismatch without any empirical $T_c$ heuristic.
+- **Cost-aware beamtime optimization (`optimize_experimental_beamtime`)**: real finite-difference Jacobians across 6 channels (`xrd`, `raman`, `xas`, `xps`, `rixs`, `ins`) reach $\le 12\text{ meV}$ blind RIXS/INS uncertainty in **`8.75 h`** (`XRD -> Raman -> XPS -> RIXS`) vs **`17.75 h`** for the `INS+RIXS`-first baseline (**`9.00 h`** / **`50.7%`** beamtime saved).
+- **OOD anomaly gating**: nominal auxiliary probes yield $\chi^2/\text{dof} = \mathbf{0.05}$ (`recommend_real_experiment = False`), whereas unmodeled charge-order/hybridization anomalies trigger $\chi^2/\text{dof} = \mathbf{24.12}$ (`ood_detected = True`, `recommend_real_experiment = True`, recommending `rixs`).

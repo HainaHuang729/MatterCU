@@ -33,6 +33,8 @@ examples/output/
 !benchmarks/results/fig15_issue3_m5_joint_inversion.png
 !benchmarks/results/issue4_m0_m2_platform_benchmark.json
 !benchmarks/results/fig16_issue4_multi_observable_platform.png
+!benchmarks/results/issue4_m4_m5_discovery_benchmark.json
+!benchmarks/results/fig17_issue4_m4_m5_discovery.png
 
 # OS / Editor
 .DS_Store

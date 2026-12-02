@@ -79,6 +79,8 @@ def default_registry() -> PluginRegistry:
         PluginEntry("hmc", "inference", "BSD-3-Clause", ("rixs", "xas", "xps", "raman", "ins"), "implemented", ("numpy", "scipy"), "Fisher-preconditioned HMC with Philox RNG"),
         PluginEntry("mcmc", "inference", "BSD-3-Clause", ("rixs", "xas", "xps", "raman", "ins"), "implemented", ("numpy", "scipy"), "Goodman-Weare affine-invariant ensemble MCMC"),
         PluginEntry("multi_fidelity_emulator", "inference", "BSD-3-Clause", ("rixs",), "implemented", ("numpy", "scipy"), "ResMLP + Matérn-5/2 ARD-GP emulator with OOD native fallback"),
+        PluginEntry("inverse_materials_design", "inference", "BSD-3-Clause", ("rixs", "raman", "ins"), "implemented", ("numpy", "scipy"), "Multi-objective Pareto inverse design over chemical/pressure/strain space"),
+        PluginEntry("beamtime_eig_optimizer", "inference", "BSD-3-Clause", ("rixs", "xas", "xps", "raman", "ins"), "implemented", ("numpy", "scipy"), "Cost-aware EIG experimental scheduling with OOD anomaly detection"),
     ]
     for entry in builtins:
         reg.register(entry)
@@ -118,6 +120,8 @@ def run_platform_doctor() -> dict[str, Any]:
         "rixs_xas_abc_modes": "implemented_verified_edrixs_and_synthetic",
         "rixs_schur_lanczos_ad_gpu_emulator_joint_inv": "implemented_issue3_m0_m5",
         "multi_observable_xps_raman_ins": "implemented_issue4_m2",
+        "cross_material_extrapolation_m4": "implemented_issue4_m4",
+        "inverse_design_and_beamtime_eig_m5": "implemented_issue4_m5",
         "cross_material_real_experiment_rixs_la3ni2o7": "unverified_blind_against_raw_counts",
         "full_dmft_solver_internal": "planned_external_interface_only",
         "band_structure_arpes_model": "planned",
