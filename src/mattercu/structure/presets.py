@@ -160,6 +160,11 @@ def la3ni2o7() -> Material:
     return _load_bundled_cif("La3Ni2O7.cif")
 
 
+def la3ni2o7_i4mmm_primitive() -> Material:
+    """Load stoichiometric Z=1 primitive I4/mmm 12-atom La3Ni2O7 cell (`published_experiment`)."""
+    return _load_bundled_cif("La3Ni2O7_I4mmm_prim.cif")
+
+
 def ndnio2() -> Material:
     """Load bundled NdNiO2 infinite-layer nickelate structural cell (`published_experiment`)."""
     return _load_bundled_cif("NdNiO2.cif")

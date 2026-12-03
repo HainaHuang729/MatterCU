@@ -32,6 +32,9 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "BilayerEmbeddingConfig": ("mattercu.quantum.bilayer_embedding", "BilayerEmbeddingConfig"),
     "BilayerEmbeddingModel": ("mattercu.quantum.bilayer_embedding", "BilayerEmbeddingModel"),
     "run_la3ni2o7_1p6ev_ablation": ("mattercu.quantum.bilayer_embedding", "run_la3ni2o7_1p6ev_ablation"),
+    # Full-orbital Ni2O11 double cluster (Issue #6)
+    "Ni2O11ClusterConfig": ("mattercu.quantum.ni2o11_cluster", "Ni2O11ClusterConfig"),
+    "Ni2O11ClusterModel": ("mattercu.quantum.ni2o11_cluster", "Ni2O11ClusterModel"),
     # Hubbard / spin Hamiltonians (re-exported cleanly)
     "ExchangeBond": ("mattercu.hamiltonian", "ExchangeBond"),
     "HubbardEDResult": ("mattercu.hamiltonian", "HubbardEDResult"),
@@ -40,7 +43,7 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "SpinHamiltonian": ("mattercu.hamiltonian", "SpinHamiltonian"),
 }
 
-_SUBMODULES = frozenset({"atomic", "cluster_multiplet", "schur_embedding", "bilayer_embedding"})
+_SUBMODULES = frozenset({"atomic", "cluster_multiplet", "schur_embedding", "bilayer_embedding", "ni2o11_cluster"})
 
 __all__ = list(_LAZY_MAP.keys())
 

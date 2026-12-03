@@ -1,0 +1,33 @@
+# data_category: published_experiment
+# material_name: La3Ni2O7
+# reference: Stoichiometric symmetric Z=1 bct primitive I4/mmm bilayer representation (a=3.833 A, c=20.510 A; Sun et al., Nature 621, 493 (2023))
+data_La3Ni2O7_I4mmm_prim
+_cell_length_a   10.60711881
+_cell_length_b   10.60711881
+_cell_length_c   10.60711881
+_cell_angle_alpha 29.60890338
+_cell_angle_beta  20.81880417
+_cell_angle_gamma 20.81880417
+
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_nickelsim_spin
+_nickelsim_g_factor
+_nickelsim_magnetic
+_nickelsim_ion_type
+Ni1  Ni  0.00000000  0.09650000  0.09650000  0.5  2.0  true   Ni2+
+Ni2  Ni  0.00000000  0.90350000  0.90350000  0.5  2.0  true   Ni2+
+La1  La  0.00000000  0.50000000  0.50000000  0.0  2.0  false  none
+La2  La  0.00000000  0.68100000  0.68100000  0.0  2.0  false  none
+La3  La  0.00000000  0.31900000  0.31900000  0.0  2.0  false  none
+O1   O   0.00000000  0.00000000  0.00000000  0.0  2.0  false  none
+O2   O   0.00000000  0.20350000  0.20350000  0.0  2.0  false  none
+O3   O   0.00000000  0.79650000  0.79650000  0.0  2.0  false  none
+O4   O   0.50000000  0.09550000  0.59550000  0.0  2.0  false  none
+O5   O   0.50000000  0.90450000  0.40450000  0.0  2.0  false  none
+O6   O   0.50000000  0.59550000  0.09550000  0.0  2.0  false  none
+O7   O   0.50000000  0.40450000  0.90450000  0.0  2.0  false  none

@@ -132,13 +132,13 @@ def parse_qe_hp_output(path: str | Path) -> dict[str, Any]:
     """Parse site-resolved linear-response Hubbard U/V/J values from `hp.x` Hubbard_U output."""
     text = Path(path).read_text(encoding="utf-8")
     sites: list[dict[str, Any]] = []
-    # Matches QE hp.x summary lines such as:
-    # "  1   Ni1   3d    5.1234" or "   1  Ni1  3d  U = 5.1234 eV"
-    pat_u = re.compile(
-        r"^\s*(\d+)\s+([A-Za-z0-9_+-]+)\s+([0-9][spdf]|3d|4d|5d|2p)\s+(?:U\s*=\s*)?([-+]?\d+\.\d+)",
+    # Matches QE 7.x hp.x / *.Hubbard_parameters.dat 8-column rows:
+    # "  1  1  Cu  1  1  Cu  3d  10.2581"
+    pat_qe7 = re.compile(
+        r"^\s*(\d+)\s+\d+\s+([A-Za-z0-9_+-]+)\s+\d+\s+\d+\s+[A-Za-z0-9_+-]+\s+([0-9][spdf]|3d|4d|5d|2p)\s+([-+]?\d+\.\d+)",
         re.IGNORECASE | re.MULTILINE,
     )
-    for m in pat_u.finditer(text):
+    for m in pat_qe7.finditer(text):
         sites.append(
             {
                 "site_index": int(m.group(1)),
@@ -147,6 +147,23 @@ def parse_qe_hp_output(path: str | Path) -> dict[str, Any]:
                 "u_ev": float(m.group(4)),
             }
         )
+
+    if not sites:
+        # Matches compact 4-column summary lines such as:
+        # "  1   Ni1   3d    5.1234" or "   1  Ni1  3d  U = 5.1234 eV"
+        pat_u = re.compile(
+            r"^\s*(\d+)\s+([A-Za-z0-9_+-]+)\s+([0-9][spdf]|3d|4d|5d|2p)\s+(?:U\s*=\s*)?([-+]?\d+\.\d+)",
+            re.IGNORECASE | re.MULTILINE,
+        )
+        for m in pat_u.finditer(text):
+            sites.append(
+                {
+                    "site_index": int(m.group(1)),
+                    "species": m.group(2),
+                    "manifold": m.group(3),
+                    "u_ev": float(m.group(4)),
+                }
+            )
 
     pat_j = re.search(r"Hund(?:'s)?\s+J\s*=\s*([-+]?\d+\.\d+)", text, re.IGNORECASE)
     j_ev = float(pat_j.group(1)) if pat_j else None
@@ -427,7 +444,18 @@ def assemble_ab_initio_rixs_parameters(
         )
 
     if hr_p is not None and hr_p.exists():
-        hr = parse_wannier90_hr(hr_p, orbital_labels=D_ORBITALS if dry_run is False else None)
+        hr_probe = parse_wannier90_hr(hr_p, orbital_labels=None)
+        if hr_probe.orbital_labels is None and hr_probe.num_wann == len(D_ORBITALS) and not dry_run:
+            hr = Wannier90Hamiltonian(
+                num_wann=hr_probe.num_wann,
+                r_vectors=hr_probe.r_vectors,
+                degeneracies=hr_probe.degeneracies,
+                h_r=hr_probe.h_r,
+                orbital_labels=D_ORBITALS,
+                header=hr_probe.header,
+            )
+        else:
+            hr = hr_probe
         extracted = extract_dp_cluster_parameters_from_wannier(hr, d_orbitals=D_ORBITALS)
         cf_diag = np.diag(extracted["crystal_field_hole_ev"]).tolist()
         params["crystal_field_hole_diag_ev"] = ParameterSpec(

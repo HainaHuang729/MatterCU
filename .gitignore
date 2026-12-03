@@ -37,6 +37,11 @@ examples/output/
 !benchmarks/results/fig17_issue4_m4_m5_discovery.png
 !benchmarks/results/issue8_cu_l3_qscan_benchmark.json
 !benchmarks/results/fig18_issue8_cu_l3_qscan.png
+!benchmarks/results/abinitio_srcuo2_phy_summary.json
+!benchmarks/results/abinitio_la3ni2o7_phy_summary.json
+!benchmarks/results/fig19_issue2_mode_a_abinitio.png
+!benchmarks/results/issue6_m1_ni2o11_edrixs_reproduction.json
+!benchmarks/results/fig20_issue6_ni2o11_edrixs_ablation.png
 
 # OS / Editor
 .DS_Store
