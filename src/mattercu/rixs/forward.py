@@ -14,9 +14,10 @@ from mattercu.contracts.rixs_channels import (
     ChannelSource, MissingMicroscopicParameterError, PhononCouplingData, ScanCondition,
     SpectralBlock, loss_profiles,
 )
-from mattercu.contracts.quantum_solver import QuantumSolverProtocol
+from mattercu.contracts.quantum_solver import QuantumSolverProtocol, outgoing_weight
 from mattercu.hamiltonian.spin import SpinHamiltonian
 from mattercu.quantum.cluster_multiplet import NiOClusterRIXSModel
+from mattercu.quantum.fock_problem import FockProblemSolver
 from mattercu.quantum.magnetic_rixs import (
     CuL3KHBlocks, SpinIsometry, dipole_operator, endpoint_exchange_operator, project_cu_l3_vertices,
 )
@@ -36,7 +37,7 @@ class ForwardInputs:
     holstein designate the dipole, exchange and vibronic channels respectively.
     """
     local_solver: QuantumSolverProtocol | None = None
-    cluster: NiOClusterRIXSModel | None = None
+    cluster: NiOClusterRIXSModel | FockProblemSolver | None = None
     spin_hamiltonian: SpinHamiltonian | None = None
     manifold_dim: int | None = None
     kh_blocks: CuL3KHBlocks | None = None
@@ -156,6 +157,8 @@ def _common_local_normalization(data, dim):
             or data.spin_isometry is None or not data.kh_blocks.local
             or len(data.kh_blocks.local) != len(data.spin_isometry.local)):
         return False
+    if hasattr(cluster, "matches_local_block"):
+        return all(cluster.matches_local_block(b, w) for b, w in zip(data.kh_blocks.local, data.spin_isometry.local))
     vi, vn = cluster.evecs_init, cluster.evecs_inter
     subspace = vi[:, :dim] @ vi[:, :dim].conj().T
     h_init = (vi * cluster.evals_init_ev) @ vi.conj().T
@@ -303,8 +306,57 @@ class _CollectiveChannels:
                                             {"model": "scalar_coupling_one_phonon_UCL"})
 
 
+def _local_spectra(solver, requests, absorption, edges, centers, fwhm, want_samples):
+    """Group identical incident Jones vectors, thermal traces and elastic projectors."""
+    mass_cache, xas_cache = {}, {}
+    extended = np.r_[-np.inf, edges, np.inf]
+    batch = getattr(solver, "compute_scan_batch", None)
+    groups = {}
+    for energy, temp, ein, eout, exclude, pp in requests:
+        group = groups.setdefault((temp, ein, exclude, pp), {})
+        group.setdefault(energy, {})[eout] = None
+    for energy, temp, ein in absorption:
+        if not any(key[:2] == (temp, ein) for key in groups):
+            groups.setdefault((temp, ein, 0, False), {})
+    for (temp, ein, exclude, pp), energies in groups.items():
+        options = dict(intrinsic_fwhm_ev=fwhm, temperature_k=temp, exclude_gs_manifold_dim=exclude,
+                       exclude_pp_only=pp, outgoing_aggregation="sum")
+        incoming = np.frombuffer(ein, complex)
+        sa_keys = [key for key in absorption if key[1:] == (temp, ein) and key not in xas_cache]
+        if batch is None:
+            for energy, row in energies.items():
+                for out in row:
+                    args = incoming, np.frombuffer(out, complex)
+                    mass = solver.compute_rixs_2d([energy], extended, *args, bin_integrals=True, **options)[0]
+                    sampled = solver.compute_rixs_2d([energy], centers, *args, **options)[0] if want_samples else None
+                    mass_cache[(energy, temp, ein, out, exclude, pp)] = mass, sampled
+            for key in sa_keys:
+                xas_cache[key] = solver.compute_xas(np.r_[key[0], key[0]-centers], incoming, temp)
+            continue
+        # Atomic tail bins, sample points and self-absorption share the same intermediate projection.
+        xas_axes = [np.r_[key[0], key[0]-centers] for key in sa_keys]
+        xas_axis = np.concatenate(xas_axes) if xas_axes else np.array(list(energies))
+        layouts = [tuple(row) for row in energies.values()]
+        if len(set(layouts)) <= 1:
+            outgoing = np.array([np.frombuffer(p, complex) for p in next(iter(layouts), ())]).reshape(-1, 3)
+        else:
+            outgoing = np.zeros((len(energies), max(map(len, layouts)), 3), complex)
+            for k, layout in enumerate(layouts):
+                outgoing[k, :len(layout)] = [np.frombuffer(p, complex) for p in layout]
+        result = batch(list(energies), extended, incoming, outgoing,
+                       sample_axis_ev=centers if want_samples else None, xas_energies_ev=xas_axis, **options)
+        for k, (energy, row) in enumerate(energies.items()):
+            for a, out in enumerate(row):
+                sampled = result.resolved_samples[k, a] if want_samples else None
+                mass_cache[(energy, temp, ein, out, exclude, pp)] = result.resolved_masses[k, a], sampled
+        for k, key in enumerate(sa_keys):
+            n = len(centers)+1
+            xas_cache[key] = result.xas[k*n:(k+1)*n]
+    return mass_cache, xas_cache
+
+
 def evaluate_scan(config: PredictionConfig, inputs: ForwardInputs | dict, scan_conditions,
-                  loss_edges_ev) -> ChannelSpectrum:
+                  loss_edges_ev, *, outgoing_aggregation="sum") -> ChannelSpectrum:
     """Sum orthogonal analysers and final sectors, then apply a single detector response."""
     validate_prediction_config(config)
     data = ForwardInputs(**inputs) if isinstance(inputs, dict) else inputs
@@ -337,7 +389,7 @@ def evaluate_scan(config: PredictionConfig, inputs: ForwardInputs | dict, scan_c
     trunc = set()
     measured = [{} for _ in scans]
     legacy = np.zeros(shape) if data.legacy_sampled_local else None
-    local_cache, absorption_cache = {}, {}
+    local_requests, absorption_requests = {}, {}
     exclusions = []
     sa = np.ones(shape) if inst.apply_self_absorption else None
 
@@ -394,34 +446,43 @@ def evaluate_scan(config: PredictionConfig, inputs: ForwardInputs | dict, scan_c
                 if spin_present:
                     trunc.add("elastic_P_to_P")
                 key = (scan.ein_ev, scan.temperature_k, ein.tobytes(), eout.tobytes(), exclude, spin_present)
-                if key not in local_cache:
-                    kwargs = dict(intrinsic_fwhm_ev=fwhm, temperature_k=scan.temperature_k,
-                                  exclude_gs_manifold_dim=exclude, outgoing_aggregation="sum",
-                                  exclude_pp_only=spin_present)
-                    mass = data.local_solver.compute_rixs_2d(
-                        [scan.ein_ev], np.r_[-np.inf, edges, np.inf], ein, eout, bin_integrals=True, **kwargs)[0]
-                    sampled = None
-                    if legacy is not None:
-                        sampled = data.local_solver.compute_rixs_2d([scan.ein_ev], centers, ein, eout, **kwargs)[0]
-                    local_cache[key] = mass, sampled
-                mass, sampled = local_cache[key]
-                add("local_dd_ct", row, mass[1:-1]/widths, mass[0]+mass[-1], channels.local_model_type,
-                    channels.quantum_backend, "complement_P_to_P" if spin_present else f"final_index>={exclude}",
-                    "per_absorber")
+                local_requests.setdefault(key, []).append(row)
                 computed.add("local_dd_ct")
-                if legacy is not None:
-                    legacy[row] += sampled / len(analysed_conditions(scan))
         available.append(set.intersection(*analyser_channels))
         exclusions.append(row_exclusions)
         if sa is not None:
             if data.local_solver is None or scan.geometry is None:
                 raise MissingMicroscopicParameterError("Self-absorption requires XAS and scattering angles")
             key = (scan.ein_ev, scan.temperature_k, ein.tobytes())
-            if key not in absorption_cache:
-                mu = data.local_solver.compute_xas(np.r_[scan.ein_ev, scan.ein_ev-centers], ein, scan.temperature_k)
-                absorption_cache[key] = mu
-            mu = absorption_cache[key]
-            sa[row] = self_absorption_factor(mu[0], mu[1:], scan.geometry)
+            absorption_requests.setdefault(key, []).append(row)
+
+    if local_requests or absorption_requests:
+        args = local_requests, absorption_requests, edges, centers, fwhm, legacy is not None
+        previous_reason = getattr(data.local_solver, "reason", None)
+        accepted = getattr(data.local_solver, "accepted_emissions", 0)
+        local, absorption = _local_spectra(data.local_solver, *args)
+        if (previous_reason is None and getattr(data.local_solver, "reason", None)
+                and getattr(data.local_solver, "accepted_emissions", 0) > accepted):
+            # A later polarization can invalidate a candidate after earlier groups finished.
+            local, absorption = _local_spectra(data.local_solver, *args)
+        for key, rows in local_requests.items():
+            mass, sampled = local[key]
+            exclude, pp = key[-2:]
+            for row in rows:
+                add("local_dd_ct", row, mass[1:-1]/widths, mass[0]+mass[-1], channels.local_model_type,
+                    channels.quantum_backend, "complement_P_to_P" if pp else f"final_index>={exclude}",
+                    "per_absorber")
+                if legacy is not None:
+                    legacy[row] += sampled / len(analysed_conditions(scans[row]))
+        for key, rows in absorption_requests.items():
+            mu = absorption[key]
+            for row in rows:
+                sa[row] = self_absorption_factor(mu[0], mu[1:], scans[row].geometry)
+    for row, scan in enumerate(scans):
+        weight = outgoing_weight(outgoing_aggregation, len(analysed_conditions(scan)))
+        for name in densities:
+            densities[name][row] *= weight
+            outside[name][row] *= weight
 
     missing = dict(_ELECTRONIC_GAPS)
     expected = {"one_magnon", "two_magnon", "local_dd_ct"}
@@ -493,7 +554,7 @@ def evaluate_scan(config: PredictionConfig, inputs: ForwardInputs | dict, scan_c
     breakdown = dict(**integrated, out_of_window_weights=tails, spectrum_status="partial" if missing else "complete",
                      exclude_local_gs_manifold_dim=max((d for row in exclusions for d in row), default=0),
                      local_exclusions_by_analyser=exclusions,
-                     double_counting_avoided=True, outgoing_aggregation="sum", intensity_density_unit="per_eV",
+                     double_counting_avoided=True, outgoing_aggregation=outgoing_aggregation, intensity_density_unit="per_eV",
                      intrinsic_final_fwhm_ev=fwhm, instrument=detector_meta,
                      available_by_scan=[sorted(a) for a in available], vertex_diagnostics=collective.diagnostics)
     return ChannelSpectrum(scans, edges, intrinsic, instrument, densities, sources,

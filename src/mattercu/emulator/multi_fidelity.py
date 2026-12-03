@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 from concurrent.futures import ThreadPoolExecutor
 from copy import copy
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, is_dataclass
+from fractions import Fraction
+from math import ceil
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import perf_counter
@@ -20,6 +22,8 @@ from scipy.spatial.distance import cdist
 from scipy.stats import qmc
 
 from mattercu.rixs.evaluation import FrozenExperimentalBenchmark
+from mattercu.contracts.hashing import canonical_hash
+from mattercu.contracts.records import OutOfDistributionError, ValidatedModelRecord
 from mattercu.contracts.prediction_config import ProvenanceViolationError
 from mattercu.uncertainty.gp import GaussianProcessSurrogate
 
@@ -60,8 +64,21 @@ class FidelitySpec:
     eloss_ev: np.ndarray
     ominc_ev: np.ndarray
     provenance: str
+    purpose: Literal["production", "synthetic_benchmark"] = "production"
+    model_hash: str = ""
+    input_hash: str = ""
+    material: str = ""
+    domain: str = ""
+    observable_definition: str = "intrinsic RIXS intensity"
+    validated_records: tuple[ValidatedModelRecord, ...] = ()
+
+    @property
+    def observable_key(self):
+        return canonical_hash([self.observable_definition, self.eloss_ev, self.ominc_ev])
 
     def __post_init__(self) -> None:
+        if self.purpose not in ("production", "synthetic_benchmark"):
+            raise ValueError("Unknown fidelity purpose")
         if self.tier not in ("low", "medium", "high"):
             raise ValueError(f"Unknown fidelity tier {self.tier!r}")
         channels = tuple(self.supported_channels)
@@ -141,7 +158,7 @@ def _validate_provenance(provenance: str, split: str) -> None:
     measured = any(word in label for word in ("experiment", "measured", "measurement"))
     if (spectral and ("target" in label or measured)
             or label in {"reproduction_or_calibration", "published_experiment"}
-            or "target_experiment" in label):
+            or "target_experiment" in label or "target_derived" in label or "target_fit" in label):
         raise ProvenanceViolationError(f"{split} uses a forbidden target or experimental source: {provenance!r}")
 
 
@@ -158,11 +175,17 @@ class SplitIsolationContract:
     min_separation: float = 0.0
     holdout_materials: tuple[str, ...] = ()
     holdout_box: tuple[np.ndarray, np.ndarray] | None = None
+    active_parameters: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         if not np.isfinite(self.min_separation) or self.min_separation < 0:
             raise ValueError("min_separation must be finite and nonnegative")
         materials = self.holdout_materials
+        if self.active_parameters is not None:
+            active = tuple(self.active_parameters)
+            if not active or len(active) != len(set(active)) or set(active)-set(self.bounds.names):
+                raise ValueError("Invalid active parameter names")
+            object.__setattr__(self, "active_parameters", active)
         object.__setattr__(self, "holdout_materials", (materials,) if isinstance(materials, str) else tuple(materials))
         if self.holdout_box is not None:
             lo, hi = (_readonly_array(v) for v in self.holdout_box)
@@ -179,19 +202,24 @@ class SplitIsolationContract:
         train_materials: Sequence[str] | str | None = None,
         calibration_materials: Sequence[str] | str | None = None,
         test_materials: Sequence[str] | str | None = None,
+        X_pool=None, X_tune=None, pool_materials=None, tuning_materials=None, within_material_holdout=False,
     ) -> dict[str, int | float | None]:
         """Audit disjoint coordinate hashes, holdout distance and declared material/region isolation."""
         _validate_provenance(training_provenance, "training")
         _validate_provenance(calibration_provenance, "calibration")
         dimension = len(self.bounds.names)
         designs: list[np.ndarray] = []
-        seen: set[tuple[float, ...]] = set()
-        for name, raw in (("training", X_train), ("calibration", X_cal), ("holdout", X_holdout)):
+        seen = set()
+        columns = [self.bounds.names.index(k) for k in (self.active_parameters or self.bounds.names)]
+        for name, raw, labels in (("training", X_train, train_materials), ("calibration", X_cal, calibration_materials),
+                                  ("holdout", X_holdout, test_materials), ("acquisition pool", X_pool, pool_materials),
+                                  ("tuning", X_tune, tuning_materials)):
             x = np.empty((0, dimension)) if raw is None else np.asarray(raw, dtype=np.float64)
             if x.ndim != 2 or (name == "training" and not len(x)):
                 raise ValueError(f"{name} must be a design matrix with one row per sample")
-            unit = self.bounds.normalize(x)
-            rows = {tuple(row) for row in unit}
+            unit = self.bounds.normalize(x)[:, columns]
+            names = _labels(labels, len(x))
+            rows = {(label, *row) for label, row in zip(names, unit)}
             if len(rows) != len(unit) or rows.intersection(seen):
                 raise SplitLeakageError(f"Duplicate normalized parameter row in {name} or across splits")
             seen.update(rows)
@@ -202,10 +230,10 @@ class SplitIsolationContract:
                 if (name == "holdout" and not inside.all()) or (name != "holdout" and inside.any()):
                     raise SplitLeakageError(f"{name} violates the reserved holdout box")
 
-        train, cal, holdout = designs
+        train, cal, holdout, pool, tune = designs
         minimum = None
         if len(holdout):
-            nearest, _ = cKDTree(np.vstack((train, cal))).query(holdout)
+            nearest, _ = cKDTree(np.vstack((train, cal, pool, tune))).query(holdout)
             minimum = float(nearest.min())
             if minimum < self.min_separation:
                 raise SplitLeakageError(f"Holdout distance {minimum:g} falls below {self.min_separation:g}")
@@ -223,15 +251,18 @@ class SplitIsolationContract:
         reserved = set(self.holdout_materials)
         if reserved and not test_names.issubset(reserved):
             raise SplitLeakageError("Holdout rows have materials outside the declared holdout set")
-        reserved.update(test_names)
+        # A within-material interpolation test reserves active coordinates. Materials
+        # seen only on the test side are still entirely excluded from acquisition.
+        reserved.update(test_names-materials(train_materials, len(train)) if within_material_holdout else test_names)
         if reserved:
-            for labels, design in ((train_materials, train), (calibration_materials, cal)):
+            for labels, design in ((train_materials, train), (calibration_materials, cal),
+                                   (pool_materials, pool), (tuning_materials, tune)):
                 if len(design) and labels is None:
                     raise SplitLeakageError("Material isolation requires labels for training and calibration rows")
                 if reserved.intersection(materials(labels, len(design))):
-                    raise SplitLeakageError("A held-out material occurs in training or calibration")
+                    raise SplitLeakageError("A held-out material occurs in training, calibration, tuning or acquisition pool")
         return {"n_train": len(train), "n_cal": len(cal), "n_holdout": len(holdout),
-                "min_holdout_distance": minimum}
+                "n_pool": len(pool), "n_tune": len(tune), "min_holdout_distance": minimum}
 
 
 def _spectra_batch(spectra: np.ndarray) -> np.ndarray:
@@ -524,8 +555,48 @@ class LocalARDGPResidual:
             self.models.append(self._condition(gp, mode, reference))
 
 
-class OutOfDistributionError(ValueError):
-    """The query triggered an OOD rejection and has no native fallback."""
+def _labels(labels, n, default=""):
+    if labels is None or isinstance(labels, str):
+        return (default if labels is None else labels,)*n
+    if len(labels) != n or not all(isinstance(s, str) and s for s in labels):
+        raise ValueError("Expected a material/domain name per design row")
+    return tuple(labels)
+
+
+def conformal_quantile(scores, coverage):
+    """Split-conformal order statistic with the extra test score at positive infinity."""
+    scores = np.asarray(scores, dtype=float)
+    if (scores.ndim != 1 or not np.isfinite(scores).all() or (scores < 0).any()
+            or not 0 < coverage < 1):
+        raise ValueError("Invalid conformal scores or coverage")
+    k = ceil((len(scores)+1)*Fraction(str(coverage)))
+    return np.inf if k > len(scores) else float(np.partition(scores, k-1)[k-1])
+
+
+@dataclass(frozen=True)
+class ValidatedNativeSolver:
+    record: ValidatedModelRecord
+    solve: Callable[[np.ndarray], np.ndarray]
+
+    def __call__(self, x):
+        return self.solve(x)
+
+
+def _coverage_report(truth, mean, half68, low95, high95):
+    from scipy.stats import binomtest
+    out = {"holdout_count": len(truth), "unassisted_rmse": float(np.sqrt(np.mean((truth-mean)**2)))}
+    for level, inside, width in (
+        (68, abs(truth-mean) <= half68, mean+half68-np.maximum(0., mean-half68)),
+        (95, (truth >= low95) & (truth <= high95), high95-low95),
+    ):
+        count = int(inside.reshape(len(truth), -1).all(axis=1).sum())
+        ci = binomtest(count, len(truth)).proportion_ci(confidence_level=.95)
+        out[f"covered_{level}"] = count
+        out[f"coverage_{level}"] = count/len(truth)
+        out[f"coverage_{level}_ci95"] = [ci.low, ci.high]
+        w = float(np.mean(width))
+        out[f"mean_interval_width_{level}"] = w if np.isfinite(w) else None
+    return out
 
 
 class OODGate:
@@ -577,7 +648,7 @@ class OODGate:
 
 @dataclass(frozen=True)
 class EmulatorPrediction:
-    """Batch predictions with pointwise calibrated half-widths and per-row provenance."""
+    """Spectral means, calibrated half-widths, provenance and per-row error budgets."""
 
     mean_spectra: np.ndarray
     std_spectra: np.ndarray
@@ -589,27 +660,39 @@ class EmulatorPrediction:
     used_native_fallback: np.ndarray
     wall_time_s: float
     provenance: tuple[str, ...]
+    error_budgets: tuple[dict, ...] = ()
 
 
 class MultiFidelityRIXSEmulator:
     """Autoregressive co-kriging of native RIXS spectra on compatible energy grids.
 
     Spectral PCA and the neural/GP regression are learned exclusively from
-    training simulations. Calibration estimates marginal 68% and 95% pixel
-    intervals, as well as empirical support in parameter and latent space.
+    training simulations. Production calibration estimates simultaneous spectral
+    bands after the acquisition design freezes.
     """
 
     def __init__(self, bounds: ParameterBounds, high_spec: FidelitySpec, base_spec: FidelitySpec | None = None,
                  target_channel: ExcitationChannel = "bilayer_dd_ct", *, n_components: int = 8,
                  hidden_width: int = 16, n_blocks: int = 1, max_iter: int = 100, local_k: int = 32,
                  seed: int = 42, min_separation: float = 0.0,
-                 split_contract: SplitIsolationContract | None = None) -> None:
+                 split_contract: SplitIsolationContract | None = None,
+                 validated_records: Sequence[ValidatedModelRecord] = ()) -> None:
         validate_fidelity_compatibility(base_spec or high_spec, high_spec, target_channel)
         for spec in (high_spec, base_spec):
             if spec is not None:
                 _validate_provenance(spec.provenance, "fidelity")
         self.bounds, self.high_spec, self.base_spec = bounds, high_spec, base_spec
         self.target_channel = target_channel
+        self.production = high_spec.purpose == "production"
+        self.records = (*high_spec.validated_records, *validated_records)
+        self.groups = {}
+        self.bands = {}
+        self.coverage_by_material = {}
+        self.frozen = False
+        if self.production:
+            if high_spec.tier != "high":
+                raise ValueError("Production requires a validated high tier")
+            self._record(high_spec.material, high_spec.domain)
         self.split_contract = split_contract or SplitIsolationContract(bounds, min_separation=min_separation)
         contract_bounds = self.split_contract.bounds
         if (contract_bounds.names != bounds.names or not np.array_equal(contract_bounds.lower, bounds.lower)
@@ -619,6 +702,36 @@ class MultiFidelityRIXSEmulator:
         self.backbone = ResMLPBackbone(hidden_width, n_blocks, max_iter, seed=seed)
         self.gp = LocalARDGPResidual(local_k, seed)
         self.ood_gate = OODGate(bounds)
+
+    def _record(self, material, domain, point=None, *, native=None):
+        spec = self.high_spec
+        for record in self.records if native is None else (native,):
+            if (isinstance(record, ValidatedModelRecord) and record.purpose == spec.purpose
+                    and tuple(row[0] for row in record.parameter_bounds) == self.bounds.names
+                    and (record.model_hash, record.input_hash, record.material, record.domain,
+                         record.channel, record.observable_definition) ==
+                        (spec.model_hash, spec.input_hash, material, domain, self.target_channel, spec.observable_key)
+                    and (point is None or record.covers(self.bounds.names, point))):
+                return record.verify()
+        raise OutOfDistributionError(f"No validated model record for {material!r}/{domain!r} and requested observable")
+
+    def _native(self, solver, material, domain, point):
+        if not self.production:
+            self._record(self.high_spec.material, domain, point)
+            if not callable(solver):
+                raise OutOfDistributionError("No synthetic native reference solver available")
+            return solver
+        route = solver.get((material, domain)) if isinstance(solver, dict) else solver
+        if not isinstance(route, ValidatedNativeSolver):
+            raise OutOfDistributionError(f"No validated native solver for {material!r}/{domain!r}")
+        self._record(material, domain, point, native=route.record)
+        return route
+
+    def _split_args(self):
+        return {arg: value for group, (coords, labels) in self.groups.items()
+                for arg, value in ((f"X_{group}", coords),
+                                   ({"pool": "pool_materials", "tune": "tuning_materials",
+                                     "holdout": "test_materials"}[group], labels))}
 
     def _points(self, X: np.ndarray, *, in_bounds: bool = False) -> np.ndarray:
         x = np.atleast_2d(np.asarray(X, dtype=float))
@@ -654,10 +767,40 @@ class MultiFidelityRIXSEmulator:
             X_cal: np.ndarray | None = None, Y_high_cal: np.ndarray | None = None,
             Y_base_cal: np.ndarray | None = None, training_provenance: str = "native_solver_simulation", *,
             calibration_provenance: str = "native_solver_simulation", train_materials: Sequence[str] | None = None,
-            calibration_materials: Sequence[str] | None = None) -> MultiFidelityRIXSEmulator:
+            calibration_materials: Sequence[str] | None = None, X_pool=None, pool_materials=None,
+            X_tune=None, tuning_materials=None, X_holdout=None, test_materials=None) -> MultiFidelityRIXSEmulator:
         """Train on simulations and estimate uncertainty multipliers on isolated calibration rows."""
         # Keep the last fitted model usable if any stage of a refit fails.
         staged = copy(self)
+        if self.frozen:
+            raise ValueError("Active learning and training are frozen after independent calibration")
+        staged.groups = self.groups.copy()
+        if self.production:
+            def keys(coords, labels):
+                return {(m, *row) for m, row in zip(labels, coords)}
+            train_materials = _labels(train_materials, len(X_train), self.high_spec.material)
+            calibration_materials = _labels(calibration_materials, 0 if X_cal is None else len(X_cal),
+                                           self.high_spec.material)
+            training = keys(X_train, train_materials)
+            if hasattr(self, "X_train"):
+                old = keys(self.X_train, self.train_materials)
+                pool = keys(*self.groups["pool"]) if "pool" in self.groups else set()
+                if not old <= training or training-old-pool:
+                    raise SplitLeakageError("New training labels must come from the frozen acquisition pool")
+            for group, coords, labels in (("pool", X_pool, pool_materials), ("tune", X_tune, tuning_materials),
+                                          ("holdout", X_holdout, test_materials)):
+                if coords is not None:
+                    names = _labels(labels, len(coords), self.high_spec.material)
+                    if hasattr(self, "X_train") and (group not in self.groups or
+                            keys(coords, names) != keys(*self.groups[group])):
+                        raise SplitLeakageError(f"Cannot replace frozen {group} design")
+                    staged.groups[group] = (_readonly_array(self._points(coords)), names)
+            if "holdout" not in staged.groups:
+                raise SplitLeakageError("Freeze the blind holdout design before using production labels")
+            if hasattr(self, "X_train") and "pool" in staged.groups:
+                coords, labels = staged.groups["pool"]
+                keep = [(name, *row) not in training for name, row in zip(labels, coords)]
+                staged.groups["pool"] = (_readonly_array(coords[keep]), tuple(np.asarray(labels)[keep]))
         staged.representation = copy(self.representation)
         staged.backbone = copy(self.backbone)
         staged.gp = copy(self.gp)
@@ -675,7 +818,16 @@ class MultiFidelityRIXSEmulator:
         xc = None if X_cal is None else self._points(X_cal, in_bounds=True)
         self.split_contract.validate(x, xc, training_provenance=training_provenance,
                                      calibration_provenance=calibration_provenance, train_materials=train_materials,
-                                     calibration_materials=calibration_materials)
+                                     calibration_materials=calibration_materials, within_material_holdout=self.production,
+                                     **self._split_args())
+        if self.production:
+            designs = [(x, train_materials)]
+            if "pool" in self.groups:
+                designs.append(self.groups["pool"])
+            for coords, names in designs:
+                if coords is not None:
+                    for row, material in zip(coords, names):
+                        self._record(material, self.high_spec.domain, row)
         if (xc is None) != (Y_high_cal is None) or (xc is None and Y_base_cal is not None):
             raise ValueError("Calibration coordinates and high spectra must be provided together")
         y = self._spectra(Y_high_train, len(x))
@@ -698,28 +850,67 @@ class MultiFidelityRIXSEmulator:
         self.reconstruction_sd = np.sqrt(np.mean((y - reconstruction) ** 2, axis=0))
         self.reconstruction_sd = np.maximum(self.reconstruction_sd, max(float(y.max()) * 1e-12, np.finfo(float).tiny))
         self.multiplier_68, self.multiplier_95 = 1., 1.96
-        if xc is not None:
-            yc = self._spectra(Y_high_cal, len(xc))
-            if yc.shape[1:] != self.representation.grid_shape:
-                raise ValueError("Calibration spectrum shape differs from fitted output shape")
-            uc = self.bounds.normalize(xc)
-            gp_mean, gp_var = self.gp.predict(uc)
-            mu, sd = self._spectral_prediction(uc, self._base_latents(Y_base_cal, len(xc)), gp_mean, gp_var)
-            ratios = (np.abs(yc - mu) / sd).ravel()
+        gate_design = xc
+        if self.production:
+            gate_design = self.groups.get("tune", (None,))[0]
+            gate_x = x if gate_design is None else gate_design
+            gate_ratios = self._uncertainty_ratio(self.gp.predict(self.bounds.normalize(gate_x))[1])
+        elif xc is not None:
+            ratios, gp_var = self._standardized_errors(xc, Y_high_cal, Y_base_cal)
             self.multiplier_68, self.multiplier_95 = map(float, np.quantile(ratios, [.68, .95], method="higher"))
             gate_ratios = self._uncertainty_ratio(gp_var)
         else:
             # Prior amplitude bounds the full-GP interpolation uncertainty.
             prior_variance = self.gp.scale ** 2 * np.array([model.signal_variance for model in self.gp.models])
             gate_ratios = self._uncertainty_ratio(prior_variance[None, :])
-        self.ood_gate.fit(x, xc, gate_ratios)
-        self.X_train, self.X_cal = x.copy(), None if xc is None else xc.copy()
+        self.ood_gate.fit(x, gate_design, gate_ratios)
+        self.X_train = _readonly_array(x)
+        self.X_cal = None if xc is None or self.production else _readonly_array(xc)
         self.training_provenance, self.calibration_provenance = training_provenance, calibration_provenance
         self.train_materials = ((train_materials,) * len(x) if isinstance(train_materials, str) else
                                 None if train_materials is None else tuple(train_materials))
         self.calibration_materials = ((calibration_materials,) * (0 if xc is None else len(xc))
                                       if isinstance(calibration_materials, str) else
                                       None if calibration_materials is None else tuple(calibration_materials))
+        if self.production and xc is not None:
+            self.freeze_acquisitions().calibrate(xc, Y_high_cal, Y_base_cal, materials=calibration_materials,
+                                                provenance=calibration_provenance)
+
+    def _standardized_errors(self, x, high, base):
+        truth = self._spectra(high, len(x))
+        if truth.shape[1:] != self.representation.grid_shape:
+            raise ValueError("Calibration spectrum shape differs from fitted output shape")
+        u = self.bounds.normalize(x)
+        mean, var = self.gp.predict(u)
+        mu, sd = self._spectral_prediction(u, self._base_latents(base, len(x)), mean, var)
+        return (np.abs(truth-mu)/sd).reshape(len(x), -1), var
+
+    def freeze_acquisitions(self):
+        """Close the production training, tuning and acquisition designs before opening calibration."""
+        if not self.production or not hasattr(self, "X_train"):
+            raise ValueError("Fit a production model before freezing acquisition")
+        self.frozen = True
+        return self
+
+    def calibrate(self, X_cal, Y_high_cal, Y_base_cal=None, *, materials=None, provenance="native_solver_simulation"):
+        """Calibrate the frozen predictor once. Its regression and OOD thresholds stay fixed."""
+        if not self.production or not self.frozen or self.X_cal is not None:
+            raise ValueError("Independent calibration requires a frozen, uncalibrated production model")
+        x = self._points(X_cal, in_bounds=True)
+        names = _labels(materials, len(x), self.high_spec.material)
+        self.split_contract.validate(self.X_train, x, train_materials=self.train_materials, calibration_materials=names,
+                                     training_provenance=self.training_provenance, calibration_provenance=provenance,
+                                     within_material_holdout=True, **self._split_args())
+        for material, row in zip(names, x):
+            self._record(material, self.high_spec.domain, row)
+        scores = self._standardized_errors(x, Y_high_cal, Y_base_cal)[0].max(axis=1)
+        bands = {}
+        for material in set(names):
+            group = scores[np.asarray(names) == material]
+            bands[material] = (len(group), conformal_quantile(group, .68), conformal_quantile(group, .95))
+        self.X_cal, self.bands = _readonly_array(x), bands
+        self.calibration_materials, self.calibration_provenance = names, provenance
+        return self
 
     def _uncertainty_ratio(self, variances: np.ndarray) -> np.ndarray:
         return np.sqrt(np.mean(variances / self.latent_scale ** 2, axis=1))
@@ -735,8 +926,15 @@ class MultiFidelityRIXSEmulator:
 
     def predict(self, X_query: np.ndarray, Y_base_query: np.ndarray | None = None,
                 native_solver: Callable[[np.ndarray], np.ndarray] | None = None, fallback_on_ood: bool = True,
-                reject_ood_without_solver: bool = False) -> EmulatorPrediction:
-        """Predict a batch; optionally replace each extrapolation with an exact native solve."""
+                reject_ood_without_solver: bool = False, *, materials=None, domains=None, error_budget=None) -> EmulatorPrediction:
+        """Serve released bands or route rejected rows to their certified native domain."""
+        if self.production and not fallback_on_ood:
+            raise ValueError("Production predictions require validated native routing")
+        return self._predict(X_query, Y_base_query, native_solver, fallback_on_ood, reject_ood_without_solver,
+                             materials, domains, error_budget)
+
+    def _predict(self, X_query, Y_base_query=None, native_solver=None, fallback_on_ood=True,
+                 reject_ood_without_solver=False, materials=None, domains=None, error_budget=None):
         started = perf_counter()
         if not hasattr(self, "X_train"):
             raise RuntimeError("Fit the emulator before prediction")
@@ -744,9 +942,33 @@ class MultiFidelityRIXSEmulator:
         u = self.bounds.normalize(x)
         gp_mean, gp_var = self.gp.predict(u)
         flags, scores, reasons = self.ood_gate.evaluate(x, self._uncertainty_ratio(gp_var))
-        if fallback_on_ood and flags.any() and native_solver is None and reject_ood_without_solver:
+        names = _labels(materials, len(x), self.high_spec.material)
+        domains = _labels(domains, len(x), self.high_spec.domain)
+        q68, q95 = np.full(len(x), self.multiplier_68), np.full(len(x), self.multiplier_95)
+        if self.production:
+            reasons = list(reasons)
+            for i, (name, domain) in enumerate(zip(names, domains)):
+                count, q68[i], q95[i] = self.bands.get(name, (0, 1., 1.96))
+                reason = None
+                if domain != self.high_spec.domain or name not in self.train_materials:
+                    reason = "outside_surrogate_domain"
+                elif not count or not np.isfinite(q95[i]):
+                    reason = "insufficient_calibration"
+                elif not self.coverage_by_material.get(name, {}).get("passed"):
+                    reason = "calibration_unverified_or_undercoverage"
+                else:
+                    try:
+                        self._record(name, domain, x[i])
+                    except OutOfDistributionError:
+                        reason = "uncertified_parameter_domain"
+                if reason:
+                    reasons[i] = (*reasons[i], reason)
+                    flags[i] = True
+            reasons = tuple(reasons)
+        if fallback_on_ood and flags.any() and native_solver is None and (self.production or reject_ood_without_solver):
             raise OutOfDistributionError(f"No native solver available for OOD queries {np.flatnonzero(flags).tolist()}")
         fallback = flags & (fallback_on_ood and native_solver is not None)
+        routes = [(i, self._native(native_solver, names[i], domains[i], x[i])) for i in np.flatnonzero(fallback)]
         shape = (len(x), *self.representation.grid_shape)
         mean, sd = np.zeros(shape), np.zeros(shape)
         if not fallback.all():
@@ -754,16 +976,27 @@ class MultiFidelityRIXSEmulator:
             keep = ~fallback
             mean[keep], sd[keep] = self._spectral_prediction(
                 u[keep], base[keep] if isinstance(base, np.ndarray) else base, gp_mean[keep], gp_var[keep])
-        for i in np.flatnonzero(fallback):
-            native = np.asarray(native_solver(x[i]), dtype=float)
+        for i, solve in routes:
+            native = np.asarray(solve(x[i]), dtype=float)
             self._spectra(native[None, ...], 1)
             if native.shape != shape[1:]:
                 raise ValueError("Native solver spectrum shape differs from fitted output shape")
             mean[i] = native
-        width = self.multiplier_95 * sd
-        provenance = tuple("native_solver_fallback" if use else "native_solver_emulator" for use in fallback)
-        return EmulatorPrediction(mean, self.multiplier_68 * sd, np.maximum(0., mean - width), mean + width,
-                                  flags, scores, reasons, fallback, perf_counter() - started, provenance)
+        q68[fallback] = q95[fallback] = 0.
+        expand = (len(x),) + (1,)*(mean.ndim-1)
+        half68, width = q68.reshape(expand)*sd, q95.reshape(expand)*sd
+        prefix = "" if self.production else "synthetic_benchmark_"
+        provenance = tuple(prefix + ("native_solver_fallback" if use else "native_solver_emulator") for use in fallback)
+        budgets = []
+        supplied_budget = asdict(error_budget) if is_dataclass(error_budget) else dict(error_budget or {})
+        for i, used in enumerate(fallback):
+            budget = {"physical": None, "numerical": None, "detector": None, **supplied_budget}
+            budget["emulator"] = 0. if used else budget.get("emulator", float(np.max(half68[i])))
+            if used and "emulator_approximation_mev" in budget:
+                budget["emulator_approximation_mev"] = 0.
+            budgets.append(budget)
+        return EmulatorPrediction(mean, half68, np.maximum(0., mean - width), mean + width,
+                                  flags, scores, reasons, fallback, perf_counter() - started, provenance, tuple(budgets))
 
     @staticmethod
     def _paths(path_prefix_or_dir: str | Path) -> tuple[Path, Path]:
@@ -800,12 +1033,16 @@ class MultiFidelityRIXSEmulator:
         def spec_metadata(spec: FidelitySpec | None) -> dict[str, Any] | None:
             if spec is None:
                 return None
-            return {"tier": spec.tier, "model_kind": spec.model_kind,
-                    "supported_channels": spec.supported_channels, "provenance": spec.provenance}
+            return {k: v for k, v in vars(spec).items() if k not in ("eloss_ev", "ominc_ev", "validated_records")}
 
         box = self.split_contract.holdout_box
         meta = {
-            "format_version": 1, "names": self.bounds.names,
+            "format_version": 2, "names": self.bounds.names,
+            "validated_records": [vars(r) for r in self.records], "frozen": self.frozen,
+            "bands": {m: [n, a if np.isfinite(a) else None, b if np.isfinite(b) else None]
+                      for m, (n, a, b) in self.bands.items()},
+            "coverage_by_material": self.coverage_by_material, "active_parameters": self.split_contract.active_parameters,
+            "groups": {k: [x.tolist(), labels] for k, (x, labels) in self.groups.items()},
             "high_spec": spec_metadata(self.high_spec), "base_spec": spec_metadata(self.base_spec),
             "target_channel": self.target_channel, "n_components": self.representation.n_components,
             "grid_shape": self.representation.grid_shape, "intensity_scale": self.representation.scale,
@@ -838,21 +1075,31 @@ class MultiFidelityRIXSEmulator:
         npz, sidecar = cls._paths(path_prefix_or_dir)
         meta = json.loads(sidecar.read_text(encoding="utf-8"))
         with np.load(npz, allow_pickle=False) as arrays:
-            if meta.get("format_version") != 1 or json.loads(str(arrays["metadata"].item())) != meta:
+            if meta.get("format_version") not in (1, 2) or json.loads(str(arrays["metadata"].item())) != meta:
                 raise ValueError("Unsupported or inconsistent emulator manifest")
 
             def spec(record: dict[str, Any]) -> FidelitySpec:
-                return FidelitySpec(record["tier"], record["model_kind"], tuple(record["supported_channels"]),
-                                    arrays["loss"], arrays["incident"], record["provenance"])
+                fields = dict(record)
+                if meta["format_version"] == 1:
+                    fields["purpose"] = "synthetic_benchmark"
+                return FidelitySpec(**fields, eloss_ev=arrays["loss"], ominc_ev=arrays["incident"])
 
             bounds = ParameterBounds(tuple(meta["names"]), arrays["lower"], arrays["upper"])
             box = meta["holdout_box"]
             contract = SplitIsolationContract(bounds, meta["min_separation"], tuple(meta["holdout_materials"]),
-                                               None if box is None else (np.array(box[0]), np.array(box[1])))
+                                               None if box is None else (np.array(box[0]), np.array(box[1])),
+                                               meta.get("active_parameters"))
             model = cls(bounds, spec(meta["high_spec"]), None if meta["base_spec"] is None else spec(meta["base_spec"]),
                         meta["target_channel"], n_components=meta["n_components"], hidden_width=meta["hidden_width"],
                         n_blocks=meta["n_blocks"], max_iter=meta["max_iter"], local_k=meta["local_k"],
-                        seed=meta["seed"], split_contract=contract)
+                        seed=meta["seed"], split_contract=contract,
+                        validated_records=[ValidatedModelRecord(**r) for r in meta.get("validated_records", [])])
+            model.frozen = meta.get("frozen", False)
+            model.groups = {k: (_readonly_array(x).reshape(-1, len(bounds.names)), tuple(labels))
+                            for k, (x, labels) in meta.get("groups", {}).items()}
+            model.bands = {m: (n, np.inf if a is None else a, np.inf if b is None else b)
+                           for m, (n, a, b) in meta.get("bands", {}).items()}
+            model.coverage_by_material = meta.get("coverage_by_material", {})
             model.representation.grid_shape = tuple(meta["grid_shape"])
             model.representation.scale = meta["intensity_scale"]
             model.representation.mean_, model.representation.components_ = arrays["pca_mean"], arrays["components"]
@@ -899,6 +1146,23 @@ def select_active_learning_batch(
     Calibration points and reserved holdout boxes or materials are ineligible.
     """
     X = np.asarray(X_cand, dtype=float)
+    if not emulator.production:
+        emulator._record(emulator.high_spec.material, emulator.high_spec.domain)
+    if emulator.production:
+        if emulator.frozen:
+            raise ValueError("Active learning is frozen after independent calibration")
+        groups = emulator._split_args()
+        names = _labels(candidate_materials, len(X), emulator.high_spec.material)
+        candidate_materials = names
+        groups.update(X_pool=X, pool_materials=names)
+        emulator.split_contract.validate(emulator.X_train, train_materials=emulator.train_materials,
+                                         within_material_holdout=True, **groups)
+        coords, labels = emulator.groups.get("pool", ((), ()))
+        registered = {(m, *row) for m, row in zip(labels, coords)}
+        for row, name in zip(X, names):
+            if (name, *row) not in registered:
+                raise SplitLeakageError("Candidate absent from frozen acquisition pool")
+            emulator._record(name, emulator.high_spec.domain, row)
     d = len(emulator.bounds.names)
     if X.ndim != 2 or X.shape[1] != d or not np.all(np.isfinite(X)):
         raise ValueError("X_cand must be a finite (n_candidates, n_parameters) matrix")
@@ -910,8 +1174,9 @@ def select_active_learning_batch(
     if weights.shape != (d,) or not np.all(np.isfinite(weights)) or np.any(weights < 0) or not np.any(weights):
         raise ValueError("Provide one finite, nonnegative sensitivity per parameter, with positive sum")
 
-    seen = set(map(tuple, emulator.bounds.normalize(emulator.X_train)))
-    if emulator.X_cal is not None and len(emulator.X_cal):
+    # Production pool membership and active-coordinate uniqueness were verified above.
+    seen = set() if emulator.production else set(map(tuple, emulator.bounds.normalize(emulator.X_train)))
+    if not emulator.production and emulator.X_cal is not None and len(emulator.X_cal):
         seen.update(map(tuple, emulator.bounds.normalize(emulator.X_cal)))
     coords = emulator.bounds.normalize(X)
     eligible = np.all((coords >= 0) & (coords <= 1), axis=1)
@@ -927,20 +1192,24 @@ def select_active_learning_batch(
         eligible &= ~np.isin(labels, reserved)
     eligible_indices: list[int] = []
     for i in np.flatnonzero(eligible):
-        row = tuple(coords[i])
+        row = (names[i], *coords[i]) if emulator.production else tuple(coords[i])
         if row not in seen:
             eligible_indices.append(int(i))
             seen.add(row)
     if len(eligible_indices) < batch_size:
         raise ValueError("Too few distinct eligible candidate points for batch_size")
     pool = np.asarray(eligible_indices, dtype=int)
+    if not emulator.production:
+        for row in X[pool]:
+            emulator._record(emulator.high_spec.material, emulator.high_spec.domain, row)
     base = None
     if Y_base_cand is not None:
         base = np.asarray(Y_base_cand)
         if len(base) != len(X):
             raise ValueError("Y_base_cand must align with X_cand")
         base = base[pool]
-    pred = emulator.predict(X[pool], base, fallback_on_ood=False)
+    pred = emulator._predict(X[pool], base, fallback_on_ood=False,
+                             materials=np.asarray(names)[pool] if emulator.production else None)
     std = pred.std_spectra
     if energy_window is not None:
         lo, hi = energy_window
@@ -995,7 +1264,7 @@ def run_closed_loop_verification(
 ) -> dict[str, Any]:
     """Score unassisted predictions on every holdout, then verify native routing.
 
-    The 68% and 95% coverages are marginal fractions over all spectral bins.
+    Production coverage counts whole spectra in each independent material group.
     A reference landmark is read only for the discrepancy of the high solver.
     Supply a frozen benchmark with exactly one prespecified peak or its energy.
     Timings separate high ED, base ED and prediction given the base spectrum.
@@ -1004,12 +1273,21 @@ def run_closed_loop_verification(
     X = np.atleast_2d(np.asarray(X_holdout, dtype=float))
     if len(X) == 0:
         raise ValueError("Closed-loop verification requires a nonempty holdout")
+    groups = emulator._split_args()
+    names = _labels(test_materials, len(X), emulator.high_spec.material)
+    if emulator.production:
+        if not emulator.frozen or emulator.X_cal is None:
+            raise ValueError("Freeze active learning and calibrate before opening the blind holdout")
+        expected = {(m, *row) for m, row in zip(groups.pop("test_materials"), groups.pop("X_holdout"))}
+        if expected != {(m, *row) for m, row in zip(names, X)}:
+            raise SplitLeakageError("Verification requires the entire frozen blind holdout")
     isolation = emulator.split_contract.validate(
         emulator.X_train, emulator.X_cal, X,
         training_provenance=emulator.training_provenance,
         calibration_provenance=emulator.calibration_provenance,
         train_materials=emulator.train_materials, calibration_materials=emulator.calibration_materials,
-        test_materials=test_materials,
+        test_materials=names if emulator.production else test_materials,
+        within_material_holdout=emulator.production, **groups,
     )
     if emulator.base_spec is not None and base_solver is None:
         raise ValueError("Multi-fidelity verification requires the base solver for the query spectra")
@@ -1018,10 +1296,12 @@ def run_closed_loop_verification(
         raise ValueError("Invalid OOD probe coordinates")
     if len(extra):
         splits = [emulator.X_train, X]
+        splits.extend(coords for coords, _ in emulator.groups.values())
         if emulator.X_cal is not None:
             splits.append(emulator.X_cal)
-        seen = set(map(tuple, emulator.bounds.normalize(np.vstack(splits))))
-        for row in emulator.bounds.normalize(extra):
+        cols = [emulator.bounds.names.index(k) for k in (emulator.split_contract.active_parameters or emulator.bounds.names)]
+        seen = set(map(tuple, emulator.bounds.normalize(np.vstack(splits))[:, cols]))
+        for row in emulator.bounds.normalize(extra)[:, cols]:
             key = tuple(row)
             if key in seen:
                 raise SplitLeakageError("OOD probes must be distinct from all other splits and probes")
@@ -1029,24 +1309,45 @@ def run_closed_loop_verification(
     if isinstance(native_workers, bool) or not isinstance(native_workers, (int, np.integer)) or native_workers < 1:
         raise ValueError("native_workers must be a positive integer")
 
-    def solve_holdout(solver: Callable[[np.ndarray], np.ndarray]) -> np.ndarray:
+    def solve_holdout(solvers) -> np.ndarray:
+        def evaluate(pair):
+            solver, row = pair
+            return solver(row)
+        pairs = zip(solvers, X)
         if native_workers == 1:
-            return np.stack([solver(x) for x in X])
+            return np.stack([evaluate(pair) for pair in pairs])
         with ThreadPoolExecutor(max_workers=int(native_workers)) as workers:
-            return np.stack(list(workers.map(solver, X)))
+            return np.stack(list(workers.map(evaluate, pairs)))
 
+    solvers = [emulator._native(native_solver, m, emulator.high_spec.domain, x) for m, x in zip(names, X)]
     tic = perf_counter()
-    base = solve_holdout(base_solver) if base_solver is not None else None
+    base = solve_holdout([base_solver]*len(X)) if base_solver is not None else None
     base_seconds = perf_counter() - tic if base_solver is not None else 0.0
     tic = perf_counter()
-    reference = solve_holdout(native_solver)
+    reference = solve_holdout(solvers)
     high_seconds = perf_counter() - tic
     query_base = base if emulator.base_spec is not None else None
-    prediction = emulator.predict(X, query_base, fallback_on_ood=False)
+    prediction = emulator._predict(X, query_base, fallback_on_ood=False, materials=test_materials)
     loss = emulator.high_spec.eloss_ev
     errors = _spectral_metrics(reference, prediction.mean_spectra, loss, peak_window=peak_window)
     errors["coverage_68"] = float(np.mean(np.abs(reference - prediction.mean_spectra) <= prediction.std_spectra))
     errors["coverage_95"] = float(np.mean((reference >= prediction.lower_95) & (reference <= prediction.upper_95)))
+    domain_report = {}
+    if emulator.production:
+        coverage = {}
+        for material in sorted(set(names)):
+            rows = np.asarray(names) == material
+            stats = _coverage_report(reference[rows], prediction.mean_spectra[rows], prediction.std_spectra[rows],
+                                     prediction.lower_95[rows], prediction.upper_95[rows])
+            n, _, upper = emulator.bands.get(material, (0, np.inf, np.inf))
+            stats.update(calibration_count=n, passed=bool(n and np.isfinite(upper)
+                         and stats["coverage_68"] >= .68 and stats["coverage_95"] >= .95))
+            coverage[material] = stats
+        emulator.coverage_by_material = coverage
+        domain_report[emulator.high_spec.domain] = coverage
+        for level in (68, 95):
+            errors[f"coverage_{level}"] = sum(s[f"covered_{level}"] for s in coverage.values())/len(X)
+        prediction = emulator._predict(X, query_base, fallback_on_ood=False, materials=names)
     gap = None
     if base is not None:
         gap = _spectral_metrics(reference, base, loss, peak_window=peak_window)
@@ -1078,9 +1379,14 @@ def run_closed_loop_verification(
     probes: list[dict[str, Any]] = []
     fallback_errors: list[float] = []
     flagged = prediction.is_ood
+    if emulator.production:
+        for material, stats in domain_report[emulator.high_spec.domain].items():
+            rows = np.asarray(names) == material
+            stats["fallback_count"] = int(np.count_nonzero(flagged[rows]))
+            stats["fallback_frequency"] = float(np.mean(flagged[rows]))
     if np.any(flagged):
         routed = emulator.predict(X[flagged], None if query_base is None else query_base[flagged],
-                                  native_solver=native_solver)
+                                  native_solver=native_solver, materials=np.asarray(names)[flagged] if emulator.production else None)
         if not np.all(routed.used_native_fallback):
             raise RuntimeError("A flagged holdout did not invoke the requested native solver")
         fallback_errors.append(float(np.max(np.abs(routed.mean_spectra - reference[flagged]))))
@@ -1096,11 +1402,14 @@ def run_closed_loop_verification(
             probes.append({"score": float(routed.ood_scores[i]), "is_ood": bool(routed.is_ood[i]),
                            "used_native_fallback": used, "reasons": list(routed.ood_reasons[i])})
             if used:
-                fallback_errors.append(float(np.max(np.abs(routed.mean_spectra[i] - native_solver(x)))))
+                solve = emulator._native(native_solver, emulator.high_spec.material, emulator.high_spec.domain, x)
+                fallback_errors.append(float(np.max(np.abs(routed.mean_spectra[i] - solve(x)))))
                 if np.any(routed.std_spectra[i] != 0):
                     raise RuntimeError("Native fallback must have zero emulator uncertainty")
     return {
         "split_isolation": isolation, "emulator_error": errors, "fidelity_gap_error": gap,
+        "unassisted_holdout_error": errors.copy(), "coverage_by_domain": domain_report,
+        "holdout_fallback_frequency": float(np.mean(flagged)),
         "physical_model_discrepancy": discrepancy,
         "ood_verification": {"holdout_accepted": int(np.count_nonzero(~flagged)),
                              "holdout_flagged": int(np.count_nonzero(flagged)),

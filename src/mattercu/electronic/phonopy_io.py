@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any, Sequence
 
 import numpy as np
-import yaml
 
 from mattercu.electronic.qe import _ATOMIC_MASSES, generate_qe_scf_input
 from mattercu.structure.crystal import Material, Site
@@ -277,6 +276,8 @@ def compute_harmonic_phonons_from_force_constants(
 
 def parse_phonopy_band_yaml(path: str | Path) -> PhononBandResult:
     """Parse Phonopy `band.yaml` into `PhononBandResult`."""
+    import yaml
+
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     phonon_list = data.get("phonon", [])
     if not phonon_list:
@@ -330,6 +331,8 @@ def parse_phonopy_band_yaml(path: str | Path) -> PhononBandResult:
 
 def parse_phonopy_thermal_yaml(path: str | Path) -> dict[str, np.ndarray]:
     """Parse Phonopy `thermal_properties.yaml` (temperatures, free energy, entropy, Cv)."""
+    import yaml
+
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     props = data.get("thermal_properties", [])
     if not props:

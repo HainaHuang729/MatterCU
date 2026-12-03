@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import shlex
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Sequence
+
+from mattercu.contracts.hashing import canonical_hash, code_tree_hash, file_hash
 
 from mattercu.electronic.downfolding import HamiltonianBuilder
 from mattercu.electronic.phonopy_io import (
@@ -47,6 +49,19 @@ class SlurmConfig:
     mem_gb: int | None = None
     conda_env: str | None = None
     max_retries: int = 0
+    gpus: int | None = None
+    cpus_per_task: int | None = None
+    nodelist: str | None = None
+    array_concurrency: int | None = None
+    signal: str | None = None
+    max_requeues: int = 0
+
+    def __post_init__(self):
+        for value in (self.cpus_per_task, self.array_concurrency):
+            if value is not None and value < 1:
+                raise ValueError("CPU count and array concurrency must be positive")
+        if self.max_requeues < 0 or (self.gpus is not None and self.gpus < 0):
+            raise ValueError("GPU and requeue counts must be nonnegative")
 
     def render_header(self) -> str:
         lines = [
@@ -60,7 +75,14 @@ class SlurmConfig:
         if self.mem_gb is not None:
             lines.append(f"#SBATCH --mem={int(self.mem_gb)}G")
         if self.array:
-            lines.append(f"#SBATCH --array={self.array}")
+            indices = self.array.split("%")[0] + f"%{self.array_concurrency}" if self.array_concurrency else self.array
+            lines.append(f"#SBATCH --array={indices}")
+        for name, value in (("gpus", self.gpus), ("cpus-per-task", self.cpus_per_task),
+                            ("nodelist", self.nodelist), ("signal", self.signal)):
+            if value is not None:
+                lines.append(f"#SBATCH --{name}={value}")
+        if self.max_requeues:
+            lines.append("#SBATCH --requeue")
         if self.account:
             lines.append(f"#SBATCH --account={self.account}")
         lines.append("")
@@ -82,18 +104,26 @@ class SlurmConfig:
         """Render a Slurm array job script with bounded retries and cache-skip checks."""
         if not commands_by_task:
             raise ValueError("commands_by_task must be non-empty.")
-        orig_array = self.array
-        try:
-            self.array = f"0-{len(commands_by_task) - 1}" if not orig_array else orig_array
-            hdr = self.render_header()
-        finally:
-            self.array = orig_array
+        hdr = replace(self, array=self.array or f"0-{len(commands_by_task) - 1}").render_header()
 
         lines = [
             hdr.rstrip("\n"),
             "set -euo pipefail",
-            f'MANIFEST="{manifest_file}"',
+            f'MANIFEST={shlex.quote(manifest_file)}',
             f"MAX_RETRIES={max(int(self.max_retries), 0)}",
+            f"MAX_REQUEUES={self.max_requeues}",
+            'if [[ "$MAX_REQUEUES" -gt 0 && "${SLURM_RESTART_COUNT:-0}" -gt "$MAX_REQUEUES" ]]; then exit 1; fi',
+            'requeue_or_fail() {',
+            '  if [[ -n "${SLURM_JOB_ID:-}" && "${SLURM_RESTART_COUNT:-0}" -lt "$MAX_REQUEUES" ]]; then',
+            '    scontrol requeue "${SLURM_JOB_ID}" && exit 0',
+            '  fi',
+            '  exit 1',
+            '}',
+        ]
+        if self.signal and self.max_requeues:
+            signo = self.signal.split(":")[-1].split("@")[0]
+            lines.append(f"trap requeue_or_fail {shlex.quote(signo)}")
+        lines += [
             "COMMANDS=(",
         ]
         for cmd in commands_by_task:
@@ -104,20 +134,24 @@ class SlurmConfig:
                 'TASK_ID="${SLURM_ARRAY_TASK_ID:-0}"',
                 'CMD="${COMMANDS[$TASK_ID]}"',
                 'DONE_MARKER=".task_${TASK_ID}.done"',
-                'if [[ -f "$DONE_MARKER" ]]; then',
+                'hash_input() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi; }',
+                'fingerprint=$( { printf "%s\\0" "$CMD"; if [[ -f "$MANIFEST" ]]; then cat "$MANIFEST"; fi; } | hash_input )',
+                'if [[ -f "$DONE_MARKER" && "$(cat "$DONE_MARKER")" == "$fingerprint" ]]; then',
                 '  echo "Task $TASK_ID already completed ($DONE_MARKER); skipping."',
                 "  exit 0",
                 "fi",
                 "attempt=0",
                 "while true; do",
-                '  if bash -c "$CMD"; then',
-                '    touch "$DONE_MARKER"',
+                '  bash -c "$CMD" &',
+                '  if wait "$!"; then',
+                '    printf "%s\\n" "$fingerprint" > "$DONE_MARKER.$$"',
+                '    mv "$DONE_MARKER.$$" "$DONE_MARKER"',
                 "    exit 0",
                 "  fi",
                 "  attempt=$((attempt + 1))",
                 '  if [[ "$attempt" -gt "$MAX_RETRIES" ]]; then',
                 '    echo "Task $TASK_ID failed after $attempt attempts; manifest=$MANIFEST" >&2',
-                "    exit 1",
+                "    requeue_or_fail",
                 "  fi",
                 '  echo "Retrying task $TASK_ID (attempt $attempt/$MAX_RETRIES)..." >&2',
                 "done",
@@ -405,9 +439,10 @@ class AbInitioPipeline:
         )
         created["tb2j_sh"] = tb2j_sh
 
+        phonon_inputs = []
         if cfg.run_phonopy:
             d_ph = root / "06_phonopy"
-            generate_phonopy_supercell_inputs(
+            displacements = generate_phonopy_supercell_inputs(
                 self.material,
                 supercell_matrix=cfg.phonopy_supercell,
                 displacement_ang=cfg.phonopy_displacement_ang,
@@ -417,6 +452,7 @@ class AbInitioPipeline:
                 kgrid=cfg.scf_kgrid,
             )
             created["phonopy_dir"] = d_ph
+            phonon_inputs = [d_ph / "phonopy_manifest.json", *(Path(rec["input_path"]) for rec in displacements)]
 
         run_lines = [
             "#!/bin/bash",
@@ -458,6 +494,9 @@ class AbInitioPipeline:
             created["submit_slurm_sh"] = slurm_sh
 
         manifest_path = root / "manifest.json"
+        inputs = {name: str(path.relative_to(root)) for name, path in created.items() if path.is_file()}
+        inputs.update({f"phonopy/{path.name}": str(path.relative_to(root)) for path in phonon_inputs})
+        hashes = {k: file_hash(root / name) for k, name in inputs.items()}
         manifest_path.write_text(
             json.dumps(
                 {
@@ -466,6 +505,9 @@ class AbInitioPipeline:
                     "press_gpa": cfg.press_gpa,
                     "run_vc_relax": cfg.run_vc_relax,
                     "run_phonopy": cfg.run_phonopy,
+                    "input_files": inputs,
+                    "input_sha256": canonical_hash(hashes),
+                    "code_sha256": code_tree_hash(),
                     "files": {k: str(v) for k, v in created.items()},
                 },
                 indent=2,

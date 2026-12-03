@@ -323,8 +323,8 @@ def _embed_pair_transitions(
     return H
 
 
-def _apply_dd_coulomb(basis: list[int], g_dd: np.ndarray, d_offset: int = 0) -> np.ndarray:
-    """Embed 2-hole d-d Slater-Condon interaction (supports 5d or 2-orbital eg blocks)."""
+def _dd_transitions(g_dd):
+    """Antisymmetrized Slater terms grouped by the annihilated pair."""
     n_orb = g_dd.shape[0]
     n_so = 2 * n_orb
     pairs = [(i, j) for i in range(n_so) for j in range(i + 1, n_so)]
@@ -345,17 +345,16 @@ def _apply_dd_coulomb(basis: list[int], g_dd: np.ndarray, d_offset: int = 0) -> 
                 tlist.append((a, b, val))
         if tlist:
             by_pair[(i, j)] = tlist
-    return _embed_pair_transitions(basis, by_pair, d_offset, d_offset, n_so, n_so, same_shell=True)
+    return by_pair
 
 
-def _apply_pd_coulomb(
-    basis: list[int],
-    g_dir: np.ndarray,
-    g_exc: np.ndarray,
-    d_offset: int,
-    p_offset: int,
-) -> np.ndarray:
-    """Embed 2p-3d core-valence Coulomb interaction (supports 5d or 2-orbital eg blocks)."""
+def _apply_dd_coulomb(basis: list[int], g_dd: np.ndarray, d_offset: int = 0) -> np.ndarray:
+    n_so = 2 * len(g_dd)
+    return _embed_pair_transitions(basis, _dd_transitions(g_dd), d_offset, d_offset, n_so, n_so, True)
+
+
+def _pd_transitions(g_dir, g_exc):
+    """Direct and exchange Slater terms for the core-valence interaction."""
     n_d_orb = g_dir.shape[0]
     n_d_so = 2 * n_d_orb
     by_pair: dict[tuple[int, int], list[tuple[int, int, complex]]] = {}
@@ -377,7 +376,12 @@ def _apply_pd_coulomb(
                         tlist.append((dp, pp, val))
             if tlist:
                 by_pair[(d, p)] = tlist
-    return _embed_pair_transitions(basis, by_pair, d_offset, p_offset, n_d_so, 6, same_shell=False)
+    return by_pair
+
+
+def _apply_pd_coulomb(basis, g_dir, g_exc, d_offset, p_offset):
+    return _embed_pair_transitions(basis, _pd_transitions(g_dir, g_exc), d_offset, p_offset,
+                                   2 * len(g_dir), 6, False)
 
 
 def _apply_dipole_d_to_p(
@@ -547,16 +551,8 @@ class EigenstateKH:
 
 
 @dataclass
-class NiOClusterRIXSModel(EigenstateKH):
-    """Exact Slater-Condon and Ni-O charge-transfer cluster Kramers-Heisenberg RIXS/XAS engine.
-
-    Supports five exact diagonalization cluster scopes in one unified hole Fock space:
-      - `atomic_3d9`: 1 d-hole atomic/crystal-field multiplet (`dim_init=10, dim_inter=6`)
-      - `atomic_3d8`: 2 d-hole full Slater-Condon multiplet (`dim_init=45, dim_inter=60`)
-      - `nio6_3d9_ct`: 3d^9 + 3d^10 L ligand-hole cluster (`dim_init=20, dim_inter=6`)
-      - `nio6_3d8_ct`: 3d^8 + 3d^9 L + 3d^10 L^2 full Slater-Condon CT cluster (`dim_init=190, dim_inter=120`)
-      - `bilayer_ni2o_ct`: La3Ni2O7 active-eg bilayer Ni1-O_ap-Ni2 double cluster (`dim_init=210, dim_inter=720`)
-    """
+class ClusterParameters:
+    """Validated orbital parameters shared by dense and bitstring clusters."""
 
     model_type: ClusterModelType = "nio6_3d8_ct"
     crystal_field_ev: np.ndarray = field(
@@ -643,7 +639,6 @@ class NiOClusterRIXSModel(EigenstateKH):
         self._L_d = angular_momentum_d()
         self._L_p = angular_momentum_p()
         self._S_half = spin_matrices_half()
-        self._build_cluster()
 
     def _build_1body_d_and_p(self) -> tuple[np.ndarray, np.ndarray]:
         l_d_eff = (
@@ -661,140 +656,47 @@ class NiOClusterRIXSModel(EigenstateKH):
         h_p = -float(self.zeta_2p_ev) * ls_p
         return 0.5 * (h_d + h_d.conj().T), 0.5 * (h_p + h_p.conj().T)
 
+
+@dataclass
+class NiOClusterRIXSModel(ClusterParameters, EigenstateKH):
+    """Exact Slater-Condon and Ni-O charge-transfer cluster Kramers-Heisenberg RIXS/XAS engine.
+
+    Supports five exact diagonalization cluster scopes in one unified hole Fock space:
+      - `atomic_3d9`: 1 d-hole atomic/crystal-field multiplet (`dim_init=10, dim_inter=6`)
+      - `atomic_3d8`: 2 d-hole full Slater-Condon multiplet (`dim_init=45, dim_inter=60`)
+      - `nio6_3d9_ct`: 3d^9 + 3d^10 L ligand-hole cluster (`dim_init=20, dim_inter=6`)
+      - `nio6_3d8_ct`: 3d^8 + 3d^9 L + 3d^10 L^2 full Slater-Condon CT cluster (`dim_init=190, dim_inter=120`)
+      - `bilayer_ni2o_ct`: La3Ni2O7 active-eg bilayer Ni1-O_ap-Ni2 double cluster (`dim_init=210, dim_inter=720`)
+    """
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        self._build_cluster()
+
     def _build_cluster(self) -> None:
-        h_d1, h_p1 = self._build_1body_d_and_p()
-        t_dp_eff = self._T_dp
-        if self._has_u_d:
-            # Dipole absorption is proportional to p^\dagger d, so d_i = sum_a U_{i,a} d'_a transforms T by U_d^T
-            t_dp_eff = np.array([self._u_d.T @ t_dp_eff[a] for a in range(3)], dtype=np.complex128)
-        if self._has_local_rot:
-            t_dp_eff = np.einsum("ab,bmq->amq", self._local_rot, t_dp_eff)
-        t_so = np.array([np.kron(t_dp_eff[a], np.eye(2, dtype=np.complex128)) for a in range(3)])
-        g_dd = slater_3d_4index_tensor(self.F0_dd_ev, self.F2_dd_ev, self.F4_dd_ev)
-        g_dir, g_exc = slater_2p3d_4index_tensors(self.F0_dp_ev, self.F2_dp_ev, self.G1_dp_ev, self.G3_dp_ev)
-        if self._has_u_d:
-            ud = self._u_d
-            g_dd = np.einsum("ia,jb,ijkl,kc,ld->abcd", ud.conj(), ud.conj(), g_dd, ud, ud)
-            g_dir = np.einsum("ia,ijkl,kc->ajcl", ud.conj(), g_dir, ud)
-            g_exc = np.einsum("ia,ijkl,ld->ajkd", ud.conj(), g_exc, ud)
+        from .fock_problem import build_fock_problem
 
-        if self.model_type == "atomic_3d9":
-            init_b = _generate_combinations(10, 1)
-            inter_b = [m << 10 for m in _generate_combinations(6, 1)]
-            h_init = _apply_one_body(init_b, h_d1, offset=0)
-            h_inter = _apply_one_body(inter_b, h_p1, offset=10)
-            d_abs = _apply_dipole_d_to_p(init_b, inter_b, t_so, d_offset=0, p_offset=10)
-            n_val_orbs = 10
+        problem = build_fock_problem(self)
+        init_b = problem.init_basis.bitstrings[problem.dense_order_init].tolist()
+        inter_b = problem.inter_basis.bitstrings[problem.dense_order_inter].tolist()
+        n_val = problem.n_val_orbitals
 
-        elif self.model_type == "atomic_3d8":
-            init_b = _generate_combinations(10, 2)
-            # Intermediate: 1 d-hole (bits 0..9) x 1 p-hole (bits 10..15)
-            inter_b = [(1 << d) | (1 << (10 + p)) for d in range(10) for p in range(6)]
-            h_init = _apply_one_body(init_b, h_d1, offset=0) + _apply_dd_coulomb(init_b, g_dd, d_offset=0)
-            h_inter = (
-                _apply_one_body(inter_b, h_d1, offset=0)
-                + _apply_one_body(inter_b, h_p1, offset=10)
-                + _apply_pd_coulomb(inter_b, g_dir, g_exc, d_offset=0, p_offset=10)
-            )
-            d_abs = _apply_dipole_d_to_p(init_b, inter_b, t_so, d_offset=0, p_offset=10)
-            n_val_orbs = 10
+        def embed(basis, h1, terms):
+            pairs = {}
+            for i, j, a, b, val in terms:
+                pairs.setdefault((i, j), []).append((a, b, val))
+            h = _apply_one_body(basis, h1)
+            if pairs:
+                h += _embed_pair_transitions(basis, pairs, 0, 0, len(h1), len(h1), same_shell=True)
+            return h
 
-        elif self.model_type == "nio6_3d9_ct":
-            # Valence: bits 0..9 = d_so, bits 10..19 = L_so; Core: bits 20..25 = p_so
-            init_b = _generate_combinations(20, 1)
-            inter_b = [m << 20 for m in _generate_combinations(6, 1)]
-            mean_cf = float(np.real(np.trace(self.crystal_field_ev)) / 5.0)
-            e_l = (mean_cf + float(self.delta_ct_ev)) * np.eye(10, dtype=np.complex128) + np.kron(
-                self._ligand_onsite_5x5, np.eye(2, dtype=np.complex128)
-            )
-            v_hyb = np.kron(self._v_pd_mat, np.eye(2, dtype=np.complex128))
-            h1_val = np.zeros((20, 20), dtype=np.complex128)
-            h1_val[:10, :10] = h_d1
-            h1_val[10:, 10:] = e_l
-            h1_val[:10, 10:] = v_hyb
-            h1_val[10:, :10] = v_hyb.conj().T
-            h_init = _apply_one_body(init_b, h1_val, offset=0)
-            h_inter = _apply_one_body(inter_b, h_p1, offset=20)
-            d_abs = _apply_dipole_d_to_p(init_b, inter_b, t_so, d_offset=0, p_offset=20)
-            n_val_orbs = 20
-
-        elif self.model_type == "nio6_3d8_ct":
-            # Valence: bits 0..9 = d_so, bits 10..19 = L_so (2 holes -> C(20,2)=190)
-            # Intermediate: 1 p-hole (bits 20..25) + 1 valence hole in (d+L) -> 6*20=120
-            init_b = _generate_combinations(20, 2)
-            inter_b = [(1 << v) | (1 << (20 + p)) for v in range(20) for p in range(6)]
-            u_eff_mono = float(self.F0_dd_ev)
-            mean_cf = float(np.real(np.trace(self.crystal_field_ev)) / 5.0)
-            e_l = (mean_cf + u_eff_mono + float(self.delta_ct_ev)) * np.eye(10, dtype=np.complex128) + np.kron(
-                self._ligand_onsite_5x5, np.eye(2, dtype=np.complex128)
-            )
-            v_hyb = np.kron(self._v_pd_mat, np.eye(2, dtype=np.complex128))
-            h1_val = np.zeros((20, 20), dtype=np.complex128)
-            h1_val[:10, :10] = h_d1
-            h1_val[10:, 10:] = e_l
-            h1_val[:10, 10:] = v_hyb
-            h1_val[10:, :10] = v_hyb.conj().T
-
-            h_init = _apply_one_body(init_b, h1_val, offset=0) + _apply_dd_coulomb(init_b, g_dd, d_offset=0)
-            h_inter = (
-                _apply_one_body(inter_b, h1_val, offset=0)
-                + _apply_one_body(inter_b, h_p1, offset=20)
-                + _apply_pd_coulomb(inter_b, g_dir, g_exc, d_offset=0, p_offset=20)
-            )
-            d_abs = _apply_dipole_d_to_p(init_b, inter_b, t_so, d_offset=0, p_offset=20)
-            n_val_orbs = 20
-
-        else:
-            # bilayer_ni2o_ct: active eg basis on 2 Ni sites + bridging apical O_pz:
-            # bits 0..9   : Ni_top full d_so mapped cleanly? Restrict to 10 valence spin-orbitals:
-            #   0..1: Ni1 dz2 (up,dn), 2..3: Ni1 dx2-y2 (up,dn)
-            #   4..5: Ni2 dz2 (up,dn), 6..7: Ni2 dx2-y2 (up,dn)
-            #   8..9: O_ap pz (up,dn)
-            # Core bits 10..15: 2p on Ni1 (couples to local d orbitals 0 [dz2] and 3 [dx2-y2])
-            init_b = _generate_combinations(10, 4)  # dim = 210
-            inter_b = [m | (1 << (10 + p)) for m in _generate_combinations(10, 3) for p in range(6)]  # dim = 720
-            e_dz2 = float(np.real(self.crystal_field_ev[0, 0]))
-            e_dx2 = float(np.real(self.crystal_field_ev[3, 3]))
-            u_mono = float(self.F0_dd_ev)
-            e_oap = 0.5 * (e_dz2 + e_dx2) + u_mono + float(self.delta_apical_ev)
-
-            h1_bi = np.zeros((10, 10), dtype=np.complex128)
-            for s in (0, 1):
-                h1_bi[s, s] = e_dz2
-                h1_bi[2 + s, 2 + s] = e_dx2
-                h1_bi[4 + s, 4 + s] = e_dz2
-                h1_bi[6 + s, 6 + s] = e_dx2
-                h1_bi[8 + s, 8 + s] = e_oap
-                # Apical p_z bridging coupling between Ni1 dz2 and Ni2 dz2 (opposite z-parity sign on lobe)
-                h1_bi[s, 8 + s] = float(self.t_perp_ev)
-                h1_bi[8 + s, s] = float(self.t_perp_ev)
-                h1_bi[4 + s, 8 + s] = -float(self.t_perp_ev)
-                h1_bi[8 + s, 4 + s] = -float(self.t_perp_ev)
-            if self.zeeman_splitting_ev != 0.0:
-                for orb in range(5):
-                    h1_bi[2 * orb, 2 * orb] -= 0.5 * self.zeeman_splitting_ev
-                    h1_bi[2 * orb + 1, 2 * orb + 1] += 0.5 * self.zeeman_splitting_ev
-
-            # Build 2-site Coulomb by projecting 5-orbital g_dd onto (dz2=0, dx2-y2=3) and shifting site indices
-            idx_eg = np.ix_([0, 3], [0, 3], [0, 3], [0, 3])
-            g_eg = g_dd[idx_eg]
-            # Helper embedding for 2-orbital g_eg onto 4-spin-orbital site blocks
-            h_coul = _apply_dd_coulomb(init_b, g_eg, d_offset=0) + _apply_dd_coulomb(init_b, g_eg, d_offset=4)
-            h_inter_coul = _apply_dd_coulomb(inter_b, g_eg, d_offset=0) + _apply_dd_coulomb(inter_b, g_eg, d_offset=4)
-            # Core-hole p on Ni1 (bits 10..15) interacting with Ni1 eg (bits 0..3)
-            g_dir_eg = g_dir[np.ix_([0, 3], [0, 1, 2], [0, 3], [0, 1, 2])]
-            g_exc_eg = g_exc[np.ix_([0, 3], [0, 1, 2], [0, 1, 2], [0, 3])]
-            h_pd_bi = _apply_pd_coulomb(inter_b, g_dir_eg, g_exc_eg, d_offset=0, p_offset=10)
-
-            h_init = _apply_one_body(init_b, h1_bi, offset=0) + h_coul
-            h_inter = _apply_one_body(inter_b, h1_bi, offset=0) + _apply_one_body(inter_b, h_p1, offset=10) + h_inter_coul + h_pd_bi
-            t_eg_so = np.array([np.kron(self._T_dp[a][[0, 3], :], np.eye(2, dtype=np.complex128)) for a in range(3)])
-            d_abs = _apply_dipole_d_to_p(init_b, inter_b, t_eg_so, d_offset=0, p_offset=10)
-            n_val_orbs = 10
-
+        h_init = embed(init_b, problem.h1_init, problem.u2_terms_init)
+        h_inter = embed(inter_b, problem.h1_inter, problem.u2_terms_inter)
+        t_so = problem.dipole_1body[:, n_val:, :n_val].transpose(0, 2, 1)
+        d_abs = _apply_dipole_d_to_p(init_b, inter_b, t_so, 0, n_val)
         self._init_basis = init_b
         self._inter_basis = inter_b
-        self._n_val_orbs = n_val_orbs
+        self._n_val_orbs = n_val
         self._H_init = 0.5 * (h_init + h_init.conj().T)
         self._H_inter = 0.5 * (h_inter + h_inter.conj().T)
 
@@ -812,43 +714,7 @@ class NiOClusterRIXSModel(EigenstateKH):
         self._D_eig = np.array([v_n.conj().T @ d_abs[a] @ v_i for a in range(3)], dtype=np.complex128)
 
     def ground_state_character(self) -> dict[str, float]:
-        """Return orbital/charge-transfer configuration weights for the ground state."""
-        v0_sq = np.abs(self.evecs_init[:, 0]) ** 2
-        if self.model_type in ("atomic_3d9", "atomic_3d8"):
-            n_dh = 1.0 if self.model_type == "atomic_3d9" else 2.0
-            n_dz2 = float(sum(v0_sq[i] * (((m >> 0) & 1) + ((m >> 1) & 1)) for i, m in enumerate(self._init_basis)))
-            n_dx2 = float(sum(v0_sq[i] * (((m >> 6) & 1) + ((m >> 7) & 1)) for i, m in enumerate(self._init_basis)))
-            return {"n_d_holes": n_dh, "n_ligand_holes": 0.0, "n_dz2_holes": n_dz2, "n_dx2y2_holes": n_dx2}
-
-        if self.model_type in ("nio6_3d9_ct", "nio6_3d8_ct"):
-            d_counts = np.array([(m & ((1 << 10) - 1)).bit_count() for m in self._init_basis], dtype=int)
-            l_counts = np.array([((m >> 10) & ((1 << 10) - 1)).bit_count() for m in self._init_basis], dtype=int)
-            n_dz2 = float(sum(v0_sq[i] * (((m >> 0) & 1) + ((m >> 1) & 1)) for i, m in enumerate(self._init_basis)))
-            n_dx2 = float(sum(v0_sq[i] * (((m >> 6) & 1) + ((m >> 7) & 1)) for i, m in enumerate(self._init_basis)))
-            out: dict[str, float] = {
-                "n_d_holes": float(np.sum(v0_sq * d_counts)),
-                "n_ligand_holes": float(np.sum(v0_sq * l_counts)),
-                "n_dz2_holes": n_dz2,
-                "n_dx2y2_holes": n_dx2,
-            }
-            if self.model_type == "nio6_3d8_ct":
-                out["w_d8"] = float(np.sum(v0_sq[d_counts == 2]))
-                out["w_d9L"] = float(np.sum(v0_sq[d_counts == 1]))
-                out["w_d10L2"] = float(np.sum(v0_sq[d_counts == 0]))
-            else:
-                out["w_d9"] = float(np.sum(v0_sq[d_counts == 1]))
-                out["w_d10L"] = float(np.sum(v0_sq[d_counts == 0]))
-            return out
-
-        # bilayer_ni2o_ct
-        d1 = np.array([(m & 0xF).bit_count() for m in self._init_basis], dtype=float)
-        d2 = np.array([((m >> 4) & 0xF).bit_count() for m in self._init_basis], dtype=float)
-        lap = np.array([((m >> 8) & 0x3).bit_count() for m in self._init_basis], dtype=float)
-        return {
-            "n_d_holes_site1": float(np.sum(v0_sq * d1)),
-            "n_d_holes_site2": float(np.sum(v0_sq * d2)),
-            "n_apical_o_holes": float(np.sum(v0_sq * lap)),
-        }
+        return _ground_state_character(self.model_type, self._init_basis, abs(self.evecs_init[:, 0])**2)
 
     def projected_spin_basis(self, dimension):
         """Identity and physical spin generators in the dressed low-energy manifold."""
@@ -895,3 +761,42 @@ class NiOClusterRIXSModel(EigenstateKH):
             memory_budget=self.estimate_memory_budget(),
             truncation_notes=(),
         )
+
+
+def _ground_state_character(model_type, masks, v0_sq) -> dict[str, float]:
+    """Return orbital/charge-transfer configuration weights for the ground state."""
+    if model_type in ("atomic_3d9", "atomic_3d8"):
+        n_dh = 1.0 if model_type == "atomic_3d9" else 2.0
+        n_dz2 = float(sum(v0_sq[i] * (((m >> 0) & 1) + ((m >> 1) & 1)) for i, m in enumerate(masks)))
+        n_dx2 = float(sum(v0_sq[i] * (((m >> 6) & 1) + ((m >> 7) & 1)) for i, m in enumerate(masks)))
+        return {"n_d_holes": n_dh, "n_ligand_holes": 0.0, "n_dz2_holes": n_dz2, "n_dx2y2_holes": n_dx2}
+
+    if model_type in ("nio6_3d9_ct", "nio6_3d8_ct"):
+        d_counts = np.array([(m & ((1 << 10) - 1)).bit_count() for m in masks], dtype=int)
+        l_counts = np.array([((m >> 10) & ((1 << 10) - 1)).bit_count() for m in masks], dtype=int)
+        n_dz2 = float(sum(v0_sq[i] * (((m >> 0) & 1) + ((m >> 1) & 1)) for i, m in enumerate(masks)))
+        n_dx2 = float(sum(v0_sq[i] * (((m >> 6) & 1) + ((m >> 7) & 1)) for i, m in enumerate(masks)))
+        out: dict[str, float] = {
+            "n_d_holes": float(np.sum(v0_sq * d_counts)),
+            "n_ligand_holes": float(np.sum(v0_sq * l_counts)),
+            "n_dz2_holes": n_dz2,
+            "n_dx2y2_holes": n_dx2,
+        }
+        if model_type == "nio6_3d8_ct":
+            out["w_d8"] = float(np.sum(v0_sq[d_counts == 2]))
+            out["w_d9L"] = float(np.sum(v0_sq[d_counts == 1]))
+            out["w_d10L2"] = float(np.sum(v0_sq[d_counts == 0]))
+        else:
+            out["w_d9"] = float(np.sum(v0_sq[d_counts == 1]))
+            out["w_d10L"] = float(np.sum(v0_sq[d_counts == 0]))
+        return out
+
+    # bilayer_ni2o_ct
+    d1 = np.array([(m & 0xF).bit_count() for m in masks], dtype=float)
+    d2 = np.array([((m >> 4) & 0xF).bit_count() for m in masks], dtype=float)
+    lap = np.array([((m >> 8) & 0x3).bit_count() for m in masks], dtype=float)
+    return {
+        "n_d_holes_site1": float(np.sum(v0_sq * d1)),
+        "n_d_holes_site2": float(np.sum(v0_sq * d2)),
+        "n_apical_o_holes": float(np.sum(v0_sq * lap)),
+    }

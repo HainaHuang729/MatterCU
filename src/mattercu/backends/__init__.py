@@ -6,6 +6,14 @@ import importlib
 from typing import Any
 
 _LAZY_MAP: dict[str, tuple[str, str]] = {
+    "build_fock_solver": ("mattercu.backends.fock", "build_fock_solver"),
+    "from_fock_tensors": ("mattercu.backends.fock", "from_fock_tensors"),
+    "estimate_fock_resources": ("mattercu.backends.fock", "estimate"),
+    "prepare_fock_operator": ("mattercu.backends.fock", "prepare"),
+    "ResourceInventory": ("mattercu.backends.fock", "ResourceInventory"),
+    "ResidentOperator": ("mattercu.backends.fock", "ResidentOperator"),
+    "KrylovWorkspace": ("mattercu.backends.fock", "KrylovWorkspace"),
+    "ScanBatchResult": ("mattercu.backends.fock", "ScanBatchResult"),
     "HAS_JAX": ("mattercu.backends.base", "HAS_JAX"),
     "HAS_NUMBA": ("mattercu.backends.base", "HAS_NUMBA"),
     "resolve_backend": ("mattercu.backends.base", "resolve_backend"),
@@ -25,7 +33,7 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "to_dlpack_capsule": ("mattercu.backends.batch_rixs", "to_dlpack_capsule"),
 }
 
-_SUBMODULES = frozenset({"base", "numba_backend", "jax_backend", "batch_rixs"})
+_SUBMODULES = frozenset({"base", "numba_backend", "jax_backend", "batch_rixs", "fock"})
 
 __all__ = list(_LAZY_MAP.keys())
 

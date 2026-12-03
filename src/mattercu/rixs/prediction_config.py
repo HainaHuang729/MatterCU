@@ -6,6 +6,10 @@ from mattercu.contracts.rixs_channels import (
     ChannelSource, MissingMicroscopicParameterError, PhononCouplingData, ScanCondition, SpectralBlock,
 )
 
+from mattercu.contracts.quantum_solver import (
+    FockExecutionConfig, SolverResourcePlan, SolverProfileReport, ProfiledQuantumSolver, ResidentKrylovWorkspace,
+)
+
 import importlib
 from typing import Any
 

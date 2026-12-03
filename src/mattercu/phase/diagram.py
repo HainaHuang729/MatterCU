@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-import h5py
+from mattercu.contracts._hdf5 import require_h5py
 import numpy as np
 
 from mattercu.constants import KB_MEV_PER_K
@@ -50,6 +50,7 @@ class PhaseDiagramResult:
     def to_hdf5(self, path: str | Path) -> None:
         p = Path(path)
         p.parent.mkdir(parents=True, exist_ok=True)
+        h5py = require_h5py()
         with h5py.File(p, "w") as f:
             f.create_dataset("param_values", data=self.param_values)
             f.create_dataset("temperatures_K", data=self.temperatures_K)
@@ -65,6 +66,7 @@ class PhaseDiagramResult:
 
     @classmethod
     def from_hdf5(cls, path: str | Path) -> PhaseDiagramResult:
+        h5py = require_h5py()
         with h5py.File(path, "r") as f:
             b_list = [PhaseBoundaryPoint(**item) for item in json.loads(str(f.attrs["boundaries_json"]))]
             return cls(

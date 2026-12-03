@@ -12,8 +12,8 @@ import os
 import platform
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
-from functools import partial
+from dataclasses import asdict, replace
+from functools import lru_cache, partial
 from importlib.metadata import version
 from pathlib import Path
 from time import perf_counter
@@ -30,6 +30,8 @@ from scipy.linalg import eigvalsh
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial.distance import cdist
+from mattercu.contracts import ValidatedModelRecord
+from mattercu.contracts.hashing import canonical_hash, file_hash
 
 from nickelsim.rixs.bilayer_embedding import BilayerEmbeddingConfig, BilayerEmbeddingModel
 from nickelsim.rixs.schur_embedding import FeshbachSchurSolver
@@ -56,23 +58,31 @@ MODEL_SETTINGS = dict(n_components=6, hidden_width=12, n_blocks=1, max_iter=100,
 SEEDS = dict(initial=42, calibration=43, pool=44, test=45, random=46)
 
 
+@lru_cache(maxsize=1)
 def make_problem() -> tuple[ParameterBounds, FidelitySpec, FidelitySpec]:
     """Return the parameter box, embedded high tier and minimal medium tier."""
     bounds = ParameterBounds(NAMES, np.array([1.1, 0.48, 0.88, 2.7]), np.array([1.5, 0.82, 1.12, 3.3]))
     def spec(tier: Literal["medium", "high"]) -> FidelitySpec:
         return FidelitySpec(tier=tier, model_kind=MODEL_KINDS[tier], supported_channels=("bilayer_dd_ct",),
-                            eloss_ev=LOSS_EV, ominc_ev=INCIDENT_EV, provenance="native_solver_simulation")
-    return bounds, spec("high"), spec("medium")
+                            eloss_ev=LOSS_EV, ominc_ev=INCIDENT_EV, provenance="native_solver_simulation",
+                            purpose="synthetic_benchmark")
+    source = ROOT/"src"/"mattercu"/"quantum"
+    high = replace(spec("high"), material="M4 synthetic bilayer", domain="M4 numerical benchmark",
+                   model_hash=canonical_hash([file_hash(source/name) for name in
+                       ("bilayer_embedding.py", "cluster_multiplet.py", "schur_embedding.py")]),
+                   input_hash=canonical_hash([asdict(BilayerEmbeddingConfig(max_bath_holes=1)), TEMPERATURE_K,
+                                              FWHM_EV, asdict(GEOMETRY), NAMES]),
+                   observable_definition="20 K intrinsic pi-in, mean pi/sigma-out, 0.12 eV FWHM")
+    # These extra numerical probes are outside the AL, calibration and scored test designs.
+    # The one-parameter regression fixes the other three native coordinates at (1.3, .38, 3).
+    ranges = (("ten_dq_ev", 1.1, 1.5), ("t_perp_ev", .48, .92), ("v_planar_bath_ev", .38, 1.25),
+              ("delta_planar_ev", 2.7, 3.3))
+    records = (_reference_record(high, [1.273, .6341, 1.013, 2.979], ranges),
+               _reference_record(high, [1.3, .6341, .38, 3.], (ranges[1],)))
+    return bounds, replace(high, validated_records=records), spec("medium")
 
 
-def native_spectrum(x: np.ndarray, tier: Literal["high", "medium"] = "high", *,
-                    dense: bool = False) -> np.ndarray:
-    """Calculate one native thermal π-in cut, averaging outgoing π and σ.
-
-    The minimal model uses its native dense ED. At the embedded tier, an exact
-    sparse Schur resolvent avoids a full intermediate-state diagonalization for
-    a single incident energy. Both sum over the entire final-state spectrum.
-    """
+def _native_model(x, tier, dense):
     config = BilayerEmbeddingConfig(model_type=MODEL_KINDS[tier], max_bath_holes=1,
                                     provenance="native_solver_simulation", **dict(zip(NAMES, x, strict=True)))
     model = BilayerEmbeddingModel(config)
@@ -89,9 +99,40 @@ def native_spectrum(x: np.ndarray, tier: Literal["high", "medium"] = "high", *,
                                      config.edge_energy_ev, config.gamma_ev,
                                      e_inter_ground=float(ground),
                                      initial_eigensystem=(model.evals_init_ev, model.evecs_init))
+    return model, solver
+
+
+def _cut(solver):
     return solver.compute_rixs_2d(INCIDENT_EV, LOSS_EV, GEOMETRY.polarization_in("pi"),
                                   [GEOMETRY.polarization_out(pol) for pol in ("pi", "sigma")],
                                   intrinsic_fwhm_ev=FWHM_EV, temperature_k=TEMPERATURE_K)[0]
+
+
+def native_spectrum(x: np.ndarray, tier: Literal["high", "medium"] = "high", *,
+                    dense: bool = False) -> np.ndarray:
+    """Calculate one native thermal pi-in cut, averaging outgoing pi and sigma."""
+    return _cut(_native_model(x, tier, dense)[1])
+
+
+def _reference_record(spec, point, ranges):
+    """Check the actual synthetic Schur solver against independent FP64 dense ED."""
+    model, solver = _native_model(point, "high", False)
+    dense, schur = _cut(model), _cut(solver)
+    states = model.evecs_init
+    eigen = np.max(np.linalg.norm(model.H_init @ states-states*model._initial_ed[0], axis=0))
+    rhs = np.tensordot(GEOMETRY.polarization_in("pi"), model.D_abs, axes=1) @ states[:, :1]
+    z = complex(INCIDENT_EV[0], model.gamma_ev)
+    phi = solver._response(rhs, np.eye(len(rhs)), "exact", 0)(z)[0]
+    residual = np.linalg.norm((z-solver.e_inter_shift)*phi-model.H_inter @ phi-rhs)/np.linalg.norm(rhs)
+    data = dict(model_hash=spec.model_hash, input_hash=spec.input_hash, material=spec.material,
+                channel="bilayer_dd_ct", domain=spec.domain, observable_definition=spec.observable_key,
+                purpose=spec.purpose, fit_group="M4 QMC design", validation_group=canonical_hash(point),
+                validation_count=1, parameter_bounds=ranges, probe=point, dense_spectrum_hash=canonical_hash(dense),
+                dense_schur_max_error=float(np.max(abs(dense-schur))), eigen_residual=float(eigen),
+                shifted_residual=float(residual), converged=bool(eigen <= 1e-10 and residual <= 1e-8),
+                validation_passed=bool(np.allclose(dense, schur, rtol=1e-9, atol=1e-10)))
+    payload = json.dumps(data, sort_keys=True)
+    return ValidatedModelRecord.from_evidence(payload, hashlib.sha256(payload.encode()).hexdigest())
 
 
 def _batch(points: np.ndarray, tier: Literal["high", "medium"]) -> np.ndarray:

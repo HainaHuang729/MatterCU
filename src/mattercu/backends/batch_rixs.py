@@ -18,7 +18,7 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any, Callable, Literal, Mapping, Sequence
 
-import h5py
+from mattercu.contracts._hdf5 import require_h5py
 import numpy as np
 from numpy.typing import ArrayLike
 from scipy.integrate import trapezoid
@@ -261,12 +261,14 @@ class BatchCheckpointStore:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.key = _digest([model_hash, numerical_mode, seed])
+        h5py = require_h5py()
         with h5py.File(self.path, "a") as file:
             group = file.require_group(self.key)
             group.attrs.update(model_hash=model_hash, numerical_mode=numerical_mode, seed=str(seed))
 
     def completed_indices(self) -> tuple[int, ...]:
         """Return only fully published row indices."""
+        h5py = require_h5py()
         with h5py.File(self.path, "r") as file:
             return tuple(sorted(int(k) for k in file[self.key] if k.isdecimal()))
 
@@ -277,6 +279,7 @@ class BatchCheckpointStore:
         """Persist outputs and the post-draw Philox state as one immutable row."""
         if index < 0 or int(index) != index or rng_state.get("bit_generator") != "Philox":
             raise ValueError("Expected a nonnegative integer index and NumPy Philox state")
+        h5py = require_h5py()
         with h5py.File(self.path, "a") as file:
             group = file[self.key]
             key = str(int(index))
@@ -298,6 +301,7 @@ class BatchCheckpointStore:
 
     def load(self, index: int) -> tuple[dict[str, Any], np.ndarray, np.ndarray, dict[str, Any]]:
         """Read a completed parameter point and its restorable Philox state."""
+        h5py = require_h5py()
         with h5py.File(self.path, "r") as file:
             row = file[self.key][str(index)]
             return (json.loads(row.attrs["parameters"]), row["spectrum"][...], row["xas"][...],

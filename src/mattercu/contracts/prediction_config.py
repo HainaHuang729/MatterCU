@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Sequence
 
-import yaml
+from mattercu.contracts.quantum_solver import FockExecutionConfig
 
 PredictionMode = Literal["ab_initio", "literature_constrained", "sample_constrained"]
 VALID_PREDICTION_MODES: tuple[str, ...] = (
@@ -218,6 +218,11 @@ class ChannelConfig:
     max_phonon_order: int = 1
     required_channels: list[str] = field(default_factory=list)
     intrinsic_final_fwhm_ev: float | None = None
+    fock_execution: FockExecutionConfig = field(default_factory=FockExecutionConfig)
+
+    def __post_init__(self) -> None:
+        if isinstance(self.fock_execution, dict):
+            self.fock_execution = FockExecutionConfig(**self.fock_execution)
 
 
 @dataclass
@@ -356,12 +361,16 @@ class PredictionConfig:
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> PredictionConfig:
+        import yaml
+
         data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
         if not isinstance(data, dict):
             raise ValueError(f"YAML configuration at {path} must deserialize to a mapping.")
         return cls.from_dict(data)
 
     def to_yaml(self, path: str | Path) -> Path:
+        import yaml
+
         p = Path(path)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(yaml.safe_dump(self.to_dict(), sort_keys=False), encoding="utf-8")

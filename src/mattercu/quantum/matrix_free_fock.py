@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from itertools import combinations
-from typing import Any, Callable, Sequence
+from dataclasses import dataclass, replace
+from functools import cached_property, wraps
+from math import comb
+import os
+import sys
+from time import perf_counter
+from threading import RLock
+from typing import Any, Sequence
 
 import numpy as np
 from scipy.linalg import eigh_tridiagonal
@@ -13,7 +18,7 @@ from scipy.sparse.linalg import LinearOperator, eigsh
 
 from mattercu.contracts.rixs_channels import loss_profiles
 from mattercu.contracts.quantum_solver import (
-    MemoryBudgetExceededError,
+    FockExecutionConfig, MemoryBudgetExceededError, SolverProfileReport, SolverResourcePlan, sample_rng,
     SolverDiagnostics,
     SolverMemoryBudget,
     outgoing_weight,
@@ -41,26 +46,30 @@ def _parity_below(masks: np.ndarray, bit_idx: int) -> np.ndarray:
     return np.where((cnt & 1) == 0, 1.0, -1.0)
 
 
-def validate_conserved_symmetries(h1: np.ndarray, sz_twice: int | None) -> None:
+def validate_conserved_symmetries(h1: np.ndarray, sz_twice: int | None, u2_terms=(), *, core_orbitals=0) -> None:
     """Reject S_z symmetry blocking when spin-orbit or spin-flip terms break S_z conservation.
 
     Assumes alternating `(up, down)` spin-orbital indexing (`2*m` up, `2*m + 1` down).
     """
-    if sz_twice is None:
+    if sz_twice is None and not core_orbitals:
         return
-    h = np.asarray(h1, dtype=np.complex128)
-    n_so = h.shape[0]
-    for p in range(n_so):
-        for q in range(n_so):
-            if (p & 1) != (q & 1) and abs(h[p, q]) > 1e-12:
-                raise ValueError(
-                    f"Cannot restrict Fock basis to fixed S_z (sz_twice={sz_twice}) when "
-                    f"spin-flip / spin-orbit matrix element h1[{p}, {q}]={h[p, q]!r} is non-zero; "
-                    "pass sz_twice=None."
-                )
+    h = np.asarray(h1)
+    core_start = len(h) - core_orbitals
+    for p, q in zip(*np.nonzero(abs(h) > 1e-14)):
+        if sz_twice is not None and (p & 1) != (q & 1):
+            raise ValueError(f"One-body spin-flip h1[{p}, {q}] violates fixed S_z={sz_twice}/2")
+        if (p >= core_start) != (q >= core_start):
+            raise ValueError(f"One-body h1[{p}, {q}] violates fixed core particle number")
+    for i, j, a, b, value in u2_terms:
+        if abs(value) <= 1e-14 or i == j or a == b:
+            continue
+        if sz_twice is not None and (i & 1) + (j & 1) != (a & 1) + (b & 1):
+            raise ValueError(f"Two-body spin-flip u2[{i}, {j}, {a}, {b}] violates fixed S_z={sz_twice}/2")
+        if sum(k >= core_start for k in (i, j)) != sum(k >= core_start for k in (a, b)):
+            raise ValueError(f"Two-body u2[{i}, {j}, {a}, {b}] violates fixed core particle number")
 
 
-@dataclass
+@dataclass(init=False)
 class FockSectorBasis:
     """Sorted uint64 bitstring Fock basis with particle-number, optional core-shell, and S_z sectoring."""
 
@@ -87,8 +96,8 @@ class FockSectorBasis:
         n_occ = int(n_particles)
         n_c_orb = int(core_orbitals)
         n_c_occ = int(n_core_particles)
-        if n_orb <= 0 or n_orb > 63:
-            raise ValueError(f"n_orbitals must be in [1, 63] for uint64 bitstrings, got {n_orb}")
+        if n_orb <= 0 or n_orb > 64 or n_c_orb < 0:
+            raise ValueError(f"Invalid orbital counts for uint64 masks: {n_orb}, core={n_c_orb}")
         if n_val_orb <= 0:
             raise ValueError(f"n_orbitals ({n_orb}) must exceed core_orbitals ({n_c_orb})")
         if n_occ < 0 or n_occ > n_val_orb:
@@ -96,7 +105,7 @@ class FockSectorBasis:
         if n_c_occ < 0 or n_c_occ > n_c_orb:
             raise ValueError(f"n_core_particles={n_c_occ} out of range [0, {n_c_orb}]")
         if h1_for_symmetry_check is not None:
-            validate_conserved_symmetries(h1_for_symmetry_check, sz_twice)
+            validate_conserved_symmetries(h1_for_symmetry_check, sz_twice, core_orbitals=n_c_orb)
 
         self.n_orbitals = n_orb
         self.n_particles = n_occ
@@ -104,63 +113,69 @@ class FockSectorBasis:
         self.core_orbitals = n_c_orb
         self.n_core_particles = n_c_occ
 
-        if bitstrings is not None:
-            bits = np.asarray(bitstrings, np.uint64)
+        if sz_twice is not None and (n_occ + n_c_occ + sz_twice) % 2:
+            raise ValueError("Incompatible particle number and S_z (sz_twice)")
+        self.explicit = bitstrings is not None
+        if self.explicit:
+            raw = np.asarray(bitstrings)
+            if raw.dtype.kind not in "ui" or np.any(raw < 0):
+                raise ValueError("Explicit Fock masks must be unsigned integers")
+            bits = raw.astype(np.uint64, copy=False)
             if bits.ndim != 1 or not len(bits) or np.any(bits[1:] <= bits[:-1]):
                 raise ValueError("Explicit Fock masks must be sorted and distinct")
             if any((int(b) >> n_val_orb).bit_count() != n_c_occ or int(b).bit_count() != n_occ+n_c_occ
                    or int(b).bit_length() > n_orb for b in bits):
                 raise ValueError("Explicit Fock masks disagree with the particle sectors")
-            self.bitstrings = bits
-            return
+            if sz_twice is not None:
+                up = bits & np.uint64(0x5555555555555555)
+                if np.any(2 * _popcount_u64(up) - n_occ - n_c_occ != sz_twice):
+                    raise ValueError("Explicit Fock masks disagree with the declared S_z (sz_twice)")
+            self.bitstrings = bits.copy()
+            self.bitstrings.flags.writeable = False
 
-        if sz_twice is None:
-            val_masks = []
-            for comb in combinations(range(n_val_orb), n_occ):
-                m = 0
-                for bit in comb:
-                    m |= 1 << bit
-                val_masks.append(m)
-            val_arr = np.asarray(val_masks, dtype=np.uint64)
-        else:
-            if (n_val_orb % 2) != 0:
-                raise ValueError("sz_twice requires even number of alternating (up, down) valence spin-orbitals.")
-            n_orb_spatial = n_val_orb // 2
-            if (n_occ + int(sz_twice)) % 2 != 0:
-                raise ValueError(f"Incompatible n_particles={n_occ} and sz_twice={sz_twice}.")
-            n_up = (n_occ + int(sz_twice)) // 2
-            n_dn = n_occ - n_up
-            if n_up < 0 or n_dn < 0 or n_up > n_orb_spatial or n_dn > n_orb_spatial:
-                val_arr = np.zeros(0, dtype=np.uint64)
-            else:
-                up_masks = [sum(1 << (2 * k) for k in comb) for comb in combinations(range(n_orb_spatial), n_up)]
-                dn_masks = [sum(1 << (2 * k + 1) for k in comb) for comb in combinations(range(n_orb_spatial), n_dn)]
-                up_arr = np.asarray(up_masks, dtype=np.uint64)
-                dn_arr = np.asarray(dn_masks, dtype=np.uint64)
-                val_arr = (up_arr[:, None] | dn_arr[None, :]).ravel()
-
-        if n_c_orb > 0:
-            core_masks = []
-            for comb in combinations(range(n_c_orb), n_c_occ):
-                m = 0
-                for bit in comb:
-                    m |= 1 << (n_val_orb + bit)
-                core_masks.append(m)
-            core_arr = np.asarray(core_masks, dtype=np.uint64)
-            arr = (core_arr[:, None] | val_arr[None, :]).ravel()
-        else:
-            arr = val_arr
-
-        arr.sort()
-        self.bitstrings = arr
-
-    @property
+    @cached_property
     def dim(self) -> int:
-        return int(len(self.bitstrings))
+        if self.explicit:
+            return len(self.bitstrings)
+        v = self.n_orbitals - self.core_orbitals
+        if self.sz_twice is None:
+            return comb(v, self.n_particles) * comb(self.core_orbitals, self.n_core_particles)
+        total_up = (self.n_particles + self.n_core_particles + self.sz_twice) // 2
+        def ways(n, k):
+            return comb(n, k) if 0 <= k <= n else 0
+        core_up = (self.n_orbitals + 1)//2 - (v + 1)//2
+        return sum(ways(core_up, c) * ways(self.core_orbitals-core_up, self.n_core_particles-c)
+                   * ways((v+1)//2, total_up-c) * ways(v//2, self.n_particles-total_up+c)
+                   for c in range(self.n_core_particles + 1))
+
+    @cached_property
+    def bitstrings(self) -> np.ndarray:
+        """Enumerate in unsigned numeric order only when a consumer actually needs masks."""
+        v = self.n_orbitals - self.core_orbitals
+        def masks(n, h):
+            if h == 0:
+                yield 0
+                return
+            mask = (1 << h) - 1
+            while mask < 1 << n:
+                yield mask
+                low = mask & -mask
+                carry = mask + low
+                mask = carry | (((mask ^ carry) >> 2) // low)
+        def generate():
+            for core in masks(self.core_orbitals, self.n_core_particles):
+                for val in masks(v, self.n_particles):
+                    mask = (core << v) | val
+                    if self.sz_twice is None or (2 * (mask & 0x5555555555555555).bit_count()
+                            - self.n_particles - self.n_core_particles == self.sz_twice):
+                        yield mask
+        bits = np.fromiter(generate(), dtype=np.uint64, count=self.dim)
+        bits.flags.writeable = False
+        return bits
 
     @property
     def memory_bytes(self) -> int:
-        return int(self.bitstrings.nbytes)
+        return self.dim * 8
 
     def index_of(self, target_masks: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Return `(found_bool_mask, indices)` for uint64 target bitstrings via binary search."""
@@ -177,8 +192,8 @@ class FockSectorBasis:
 class MatrixFreeFockHamiltonian(LinearOperator):
     """Matrix-free normal-ordered fermionic Hamiltonian acting on a uint64 FockSectorBasis.
 
-    Stores ONLY a 1D diagonal vector of size `(dim,)` and nonzero microscopic operator tuples;
-    never materializes an `(dim, dim)` dense matrix.
+    Applies a diagonal vector and microscopic operator tuples. Repeated small-cluster
+    solves may cache the signed destination/source transitions within the memory budget.
     """
 
     def __init__(
@@ -196,8 +211,8 @@ class MatrixFreeFockHamiltonian(LinearOperator):
             raise ValueError(
                 f"h1 shape {self.h1.shape} does not match basis n_orbitals={basis.n_orbitals}"
             )
-        if check_sz_symmetry and basis.sz_twice is not None:
-            validate_conserved_symmetries(self.h1, basis.sz_twice)
+        if check_sz_symmetry:
+            validate_conserved_symmetries(self.h1, basis.sz_twice, u2_terms, core_orbitals=basis.core_orbitals)
 
         self.max_memory_mb = float(max_memory_mb)
         self.materialized_dense_hamiltonian = False
@@ -212,6 +227,8 @@ class MatrixFreeFockHamiltonian(LinearOperator):
             )
 
         bits = basis.bitstrings
+        self._transition_table = None
+        self.transition_bytes = 0
         self.diag_e = np.zeros(self.dim, dtype=np.complex128)
         self.one_body_offdiag: list[tuple[int, int, complex]] = []
         for a in range(basis.n_orbitals):
@@ -251,7 +268,7 @@ class MatrixFreeFockHamiltonian(LinearOperator):
         # bitstrings (8B) + diag_e (16B) + ~4 scratch vectors (64B) = 88 bytes/state
         return float((self.dim * 88) / (1024.0 ** 2))
 
-    def _apply_offdiag_1b(self, v: np.ndarray, out: np.ndarray) -> None:
+    def _one_body_transitions(self):
         bits = self.basis.bitstrings
         for i, a, val in self.one_body_offdiag:
             ui = np.uint64(1 << i)
@@ -272,9 +289,9 @@ class MatrixFreeFockHamiltonian(LinearOperator):
                 sgn = (s1[found] * s2[found]) * val
             else:
                 sgn = (s1 * s2) * val
-            out[dst_idx] += sgn * v[src_idx]
+            yield dst_idx, src_idx, sgn
 
-    def _apply_offdiag_2b(self, v: np.ndarray, out: np.ndarray) -> None:
+    def _two_body_transitions(self):
         bits = self.basis.bitstrings
         for (i, j), targets in self._two_body_by_ij.items():
             ui = np.uint64(1 << i)
@@ -308,71 +325,46 @@ class MatrixFreeFockHamiltonian(LinearOperator):
                     sgn = (s12_loc[found] * s3[found] * s4[found]) * val
                 else:
                     sgn = (s12_loc * s3 * s4) * val
-                out[dst_idx] += sgn * v[s_loc]
+                yield dst_idx, s_loc, sgn
+
+    def prepare_transitions(self, max_bytes: float) -> None:
+        """Cache signed transitions for repeated small-cluster actions, within a byte cap."""
+        rows, columns, values = [], [], []
+        size = 0
+        for transitions in (self._one_body_transitions(), self._two_body_transitions()):
+            for dst, src, val in transitions:
+                size += dst.nbytes + src.nbytes + val.nbytes
+                if size * 3 > max_bytes:
+                    return
+                if len(dst):
+                    rows.append(dst)
+                    columns.append(src)
+                    values.append(val)
+        if rows:
+            dst = np.concatenate(rows)
+            order = dst.argsort(kind="stable")
+            row, starts = np.unique(dst[order], return_index=True)
+            self._transition_table = (row, starts, np.concatenate(columns)[order], np.concatenate(values)[order])
+            self.transition_bytes = sum(a.nbytes for a in self._transition_table)
+
+    def _action(self, x):
+        block = x.ndim == 2
+        out = (self.diag_e[:, None] if block else self.diag_e) * x
+        if self._transition_table is not None:
+            row, starts, src, val = self._transition_table
+            terms = (val[:, None] if block else val) * x[src]
+            out[row] += np.add.reduceat(terms, starts, axis=0)
+        else:
+            for transitions in (self._one_body_transitions(), self._two_body_transitions()):
+                for dst, src, val in transitions:
+                    out[dst] += (val[:, None] if block else val) * x[src]
+        return out
 
     def _matvec(self, x: np.ndarray) -> np.ndarray:
-        v = np.asarray(x, dtype=np.complex128).ravel()
-        out = self.diag_e * v
-        if self.one_body_offdiag:
-            self._apply_offdiag_1b(v, out)
-        if self.two_body_offdiag:
-            self._apply_offdiag_2b(v, out)
-        return out
+        return self._action(np.asarray(x, dtype=np.complex128).ravel())
 
-    def _matmat(self, X: np.ndarray) -> np.ndarray:
-        mat = np.asarray(X, dtype=np.complex128)
-        out = self.diag_e[:, None] * mat
-        bits = self.basis.bitstrings
-        for i, a, val in self.one_body_offdiag:
-            ui = np.uint64(1 << i)
-            ua = np.uint64(1 << a)
-            mask = ((bits & ui) != 0) & ((bits & ua) == 0)
-            src_idx = np.flatnonzero(mask)
-            if len(src_idx) == 0:
-                continue
-            b_src = bits[src_idx]
-            s1 = _parity_below(b_src, i)
-            m1 = b_src ^ ui
-            s2 = _parity_below(m1, a)
-            m2 = m1 | ua
-            found, dst_idx = self.basis.index_of(m2)
-            if not np.all(found):
-                src_idx, dst_idx = src_idx[found], dst_idx[found]
-                sgn = (s1[found] * s2[found]) * val
-            else:
-                sgn = (s1 * s2) * val
-            out[dst_idx] += sgn[:, None] * mat[src_idx]
-        for (i, j), targets in self._two_body_by_ij.items():
-            ui = np.uint64(1 << i)
-            uj = np.uint64(1 << j)
-            src_idx = np.flatnonzero(((bits & ui) != 0) & ((bits & uj) != 0))
-            if len(src_idx) == 0:
-                continue
-            b0 = bits[src_idx]
-            s1 = _parity_below(b0, i)
-            m1 = b0 ^ ui
-            s2 = _parity_below(m1, j)
-            m2 = m1 ^ uj
-            s12 = s1 * s2
-            for a, b, val in targets:
-                ub = np.uint64(1 << b)
-                ua = np.uint64(1 << a)
-                free = ((m2 & ub) == 0) & ((m2 & ua) == 0)
-                if not np.any(free):
-                    continue
-                s_loc, m2_loc, s12_loc = src_idx[free], m2[free], s12[free]
-                s3 = _parity_below(m2_loc, b)
-                m3 = m2_loc | ub
-                s4 = _parity_below(m3, a)
-                m4 = m3 | ua
-                found, dst_idx = self.basis.index_of(m4)
-                if not np.all(found):
-                    s_loc, dst_idx = s_loc[found], dst_idx[found]
-                    sgn = (s12_loc[found] * s3[found] * s4[found]) * val
-                else:
-                    sgn = (s12_loc * s3 * s4) * val
-                out[dst_idx] += sgn[:, None] * mat[s_loc]
-        return out
+    def _matmat(self, x: np.ndarray) -> np.ndarray:
+        return self._action(np.asarray(x, dtype=np.complex128))
 
     def check_hermiticity(self, n_probes: int = 4, seed: int = 0) -> float:
         """Randomized matrix-free Hermitian test max |x^H (H y) - (H x)^H y| / (||x|| ||y||)."""
@@ -528,70 +520,120 @@ def _as_linear_operator(mat_or_op: np.ndarray | csr_matrix | LinearOperator) -> 
     )
 
 
-def _lanczos_tridiagonal(
-    op: LinearOperator,
-    v0: np.ndarray,
-    max_steps: int,
-    tol: float = 1e-12,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
-    """Reorthogonalized Hermitian Lanczos generating orthonormal basis `Q_m` and tridiagonal `(alpha, beta)`."""
+def _timed_matvec(op, x, profile):
+    start = perf_counter()
+    result = op.matvec(x)
+    profile.matvec_count += 1
+    profile.matvec_s += perf_counter() - start
+    return result
+
+
+def _lanczos_tridiagonal(op, v0, max_steps, profile, *, complete=False, tol=1e-12, workspace=None):
+    """Fully reorthogonalized Lanczos. Complete mode restarts at each invariant subspace."""
+    start = perf_counter()
     n = op.shape[0]
     norm0 = float(np.linalg.norm(v0))
-    if norm0 <= 1e-15 or n == 0:
-        return np.zeros((n, 0), dtype=np.complex128), np.zeros(0), np.zeros(0), 0.0
-
-    steps = min(int(max_steps), n)
-    q_cols: list[np.ndarray] = [np.asarray(v0, dtype=np.complex128) / norm0]
-    alphas: list[float] = []
-    betas: list[float] = []
-
+    steps = min(max_steps, n)
+    if norm0 <= 1e-15:
+        return np.empty((n, 0), complex), np.empty(0), np.empty(0), 0.
+    q = np.empty((n, steps), dtype=np.complex128, order="F") if workspace is None else workspace
+    alpha, beta = np.empty(steps), np.empty(steps - 1)
+    q[:, 0] = v0 / norm0
     for j in range(steps):
-        w = np.asarray(op.matvec(q_cols[j]), dtype=np.complex128)
-        alpha = float(np.real(np.vdot(q_cols[j], w)))
-        alphas.append(alpha)
-        if j > 0:
-            w = w - betas[-1] * q_cols[j - 1]
-        w = w - alpha * q_cols[j]
-        # Modified Gram-Schmidt twice for numerical orthogonality against Krylov drift
-        if q_cols:
-            q_mat = np.column_stack(q_cols)
-            w = w - q_mat @ (q_mat.conj().T @ w)
-            w = w - q_mat @ (q_mat.conj().T @ w)
-        beta = float(np.linalg.norm(w))
-        if beta <= float(tol) or j == steps - 1:
+        w = _timed_matvec(op, q[:, j], profile)
+        alpha[j] = np.vdot(q[:, j], w).real
+        w = w - alpha[j] * q[:, j]
+        if j:
+            w -= beta[j-1] * q[:, j-1]
+        ortho_start = perf_counter()
+        basis = q[:, :j+1]
+        for _ in range(2):
+            # (w†Q)† avoids a conjugated copy of the entire basis.
+            w -= basis @ (w.conj() @ basis).conj()
+        profile.reorthogonalization_s += perf_counter() - ortho_start
+        if j + 1 == steps:
             break
-        betas.append(beta)
-        q_cols.append(w / beta)
+        norm = np.linalg.norm(w)
+        if norm <= tol:
+            if not complete:
+                break
+            beta[j] = 0.
+            # Pick a deterministic direction outside all previously spanned blocks.
+            pivot = np.argmin(np.einsum("ij,ij->i", basis.conj(), basis).real)
+            w = np.zeros(n, complex)
+            w[pivot] = 1.
+            for _ in range(2):
+                w -= basis @ (w.conj() @ basis).conj()
+            norm = np.linalg.norm(w)
+        else:
+            beta[j] = norm
+        q[:, j+1] = w / norm
+    profile.krylov_steps += j + 1
+    profile.krylov_s += perf_counter() - start
+    return q[:, :j+1], alpha[:j+1], beta[:j], norm0
 
-    return (
-        np.column_stack(q_cols),
-        np.asarray(alphas, dtype=np.float64),
-        np.asarray(betas, dtype=np.float64),
-        norm0,
-    )
+
+def _projected_eigh(alpha, beta, profile):
+    start = perf_counter()
+    if len(alpha) == 1:
+        result = alpha.copy(), np.ones((1, 1))
+    else:
+        result = eigh_tridiagonal(alpha, beta, lapack_driver="stev")
+    profile.projected_eigensolves += 1
+    profile.projected_eigensolve_s += perf_counter() - start
+    return result
 
 
-def _solve_tridiagonal(alpha: np.ndarray, beta: np.ndarray, shift: complex) -> np.ndarray:
-    """Solve `(shift * I - T_m) y = e_1` stably via dense m x m tridiagonal solve (`m <= ~100`)."""
+def _solve_tridiagonal(alpha: np.ndarray, beta: np.ndarray, shift: complex, profile) -> np.ndarray:
+    """Solve the shifted tridiagonal system with linear workspace."""
     m = len(alpha)
     if m == 0:
         return np.zeros(0, dtype=np.complex128)
-    mat = np.diag(shift - alpha.astype(np.complex128))
-    if m > 1:
-        off = -beta[: m - 1].astype(np.complex128)
-        mat += np.diag(off, 1) + np.diag(off, -1)
-    rhs = np.zeros(m, dtype=np.complex128)
-    rhs[0] = 1.0
-    return np.linalg.solve(mat, rhs)
+    from scipy.linalg import solve_banded
+    start = perf_counter()
+    bands = np.zeros((3, m), complex)
+    bands[0, 1:] = bands[2, :-1] = -beta
+    bands[1] = shift - alpha
+    rhs = np.zeros(m, complex)
+    rhs[0] = 1.
+    y = solve_banded((1, 1), bands, rhs, check_finite=False) if m > 1 else rhs / bands[1]
+    profile.shifted_solves += 1
+    profile.shifted_solve_s += perf_counter() - start
+    return y
 
 
-def _lowest_eigenenergy(op: LinearOperator) -> float:
+def _low_eigenpairs(op, k, profile):
+    """Strict reference Ritz states, including repeated eigenvalues in small complete sectors."""
     n = op.shape[0]
-    if n <= 16:
-        mat = op.matmat(np.eye(n, dtype=np.complex128))
-        return float(np.min(np.linalg.eigvalsh(0.5 * (mat + mat.conj().T))))
-    vals, _ = eigsh(op, k=1, which="SA", tol=1e-9, maxiter=max(1000, 10 * n))
-    return float(np.min(np.real(vals)))
+    rng = sample_rng(0, n, 1)
+    v0 = rng.standard_normal(n) + 1j*rng.standard_normal(n)
+    if n <= 16 or k >= n - 1:
+        q, alpha, beta, _ = _lanczos_tridiagonal(op, v0, n, profile, complete=True, tol=1e-14)
+        values, vectors = _projected_eigh(alpha, beta, profile)
+        return values[:k], q @ vectors[:, :k]
+    measured = LinearOperator(op.shape, dtype=op.dtype, matvec=lambda x: _timed_matvec(op, x, profile))
+    _, vectors = eigsh(measured, k=k, which="SA", v0=v0, tol=1e-13, maxiter=max(1500, 15*n))
+    # Complex ARPACK can return nonorthogonal Ritz vectors in a degenerate manifold.
+    q, _ = np.linalg.qr(vectors)
+    hq = np.column_stack([measured.matvec(v) for v in q.T])
+    start = perf_counter()
+    projected = q.conj().T @ hq
+    values, vectors = np.linalg.eigh((projected + projected.conj().T) * 0.5)
+    profile.projected_eigensolves += 1
+    profile.projected_eigensolve_s += perf_counter() - start
+    return values, q @ vectors
+
+
+def _solver_operation(method):
+    @wraps(method)
+    def measured(self, *args, **kwargs):
+        with self._workspace_lock:
+            start = perf_counter()
+            try:
+                return method(self, *args, **kwargs)
+            finally:
+                self._profile.wall_time_s += perf_counter() - start
+    return measured
 
 
 def build_slater_u2_terms_for_atomic_model(
@@ -609,43 +651,15 @@ def build_slater_u2_terms_for_atomic_model(
     include_pd: bool = False,
 ) -> list[tuple[int, int, int, int, complex]]:
     """Build normal-ordered `(i, j, a, b, val)` 2-body Coulomb terms matching `cluster_multiplet.py`."""
-    from mattercu.quantum.cluster_multiplet import slater_2p3d_4index_tensors, slater_3d_4index_tensor
+    from .cluster_multiplet import _dd_transitions, _pd_transitions, slater_2p3d_4index_tensors, slater_3d_4index_tensor
+    from .fock_problem import _terms
 
-    g_dd = slater_3d_4index_tensor(F0_dd, F2_dd, F4_dd)
-    n_d_so = 2 * n_d_orb
-    pairs = [(i, j) for i in range(n_d_so) for j in range(i + 1, n_d_so)]
-    terms: list[tuple[int, int, int, int, complex]] = []
-    for i, j in pairs:
-        mi, si = divmod(i, 2)
-        mj, sj = divmod(j, 2)
-        for a, b in pairs:
-            ma, sa = divmod(a, 2)
-            mb, sb = divmod(b, 2)
-            val = 0.0j
-            if sa == si and sb == sj:
-                val += g_dd[ma, mb, mi, mj]
-            if sa == sj and sb == si:
-                val -= g_dd[ma, mb, mj, mi]
-            if abs(val) > 1e-14:
-                terms.append((d_offset + i, d_offset + j, d_offset + a, d_offset + b, complex(val)))
-
+    g_dd = slater_3d_4index_tensor(F0_dd, F2_dd, F4_dd)[:n_d_orb, :n_d_orb, :n_d_orb, :n_d_orb]
+    terms = list(_terms(_dd_transitions(g_dd), d_offset, d_offset))
     if include_pd:
-        g_dir, g_exc = slater_2p3d_4index_tensors(F0_dp, F2_dp, G1_dp, G3_dp)
-        for d in range(n_d_so):
-            md_c, sd_c = divmod(d, 2)
-            for p in range(6):
-                mp_c, sp_c = divmod(p, 2)
-                for dp in range(n_d_so):
-                    md_r, sd_r = divmod(dp, 2)
-                    for pp in range(6):
-                        mp_r, sp_r = divmod(pp, 2)
-                        val = 0.0j
-                        if sd_r == sd_c and sp_r == sp_c:
-                            val += g_dir[md_r, mp_r, md_c, mp_c]
-                        if sd_r == sp_c and sp_r == sd_c:
-                            val -= g_exc[md_r, mp_r, mp_c, md_c]
-                        if abs(val) > 1e-14:
-                            terms.append((d_offset + d, p_offset + p, d_offset + dp, p_offset + pp, complex(val)))
+        direct, exchange = slater_2p3d_4index_tensors(F0_dp, F2_dp, G1_dp, G3_dp)
+        terms.extend(_terms(_pd_transitions(direct[:n_d_orb, :, :n_d_orb], exchange[:n_d_orb, :, :, :n_d_orb]),
+                            d_offset, p_offset))
     return terms
 
 
@@ -671,7 +685,23 @@ class MatrixFreeKrylovRIXSSolver:
         e_inter_ground: float | None = None,
         initial_eigensystem: tuple[np.ndarray, np.ndarray] | None = None,
         materialized_dense_hamiltonian: bool = False,
+        dense_input: bool = False,
+        execution: FockExecutionConfig | None = None,
     ) -> None:
+        start = perf_counter()
+        execution = execution or FockExecutionConfig()
+        self._profile = SolverProfileReport(requested=execution)
+        self._spectra = 0
+        self._workspace_lock = RLock()
+        self._workspaces = {}
+        self._capped_sectors = set()
+        self._omitted_population_bound = None
+        self._dense_input = dense_input or any(isinstance(h, np.ndarray) for h in (H_init, H_inter))
+        if (execution.backend, execution.device, execution.precision) != ("numpy", "cpu", "fp64"):
+            reason = f"CPU reference cannot execute {execution.backend}/{execution.device}/{execution.precision}"
+            if execution.fallback == "error":
+                raise ValueError(reason)
+            self._profile.fallback_reason = reason
         self._h_init = _as_linear_operator(H_init)
         self._h_inter = _as_linear_operator(H_inter)
         self._dipole = dipole_action
@@ -684,6 +714,10 @@ class MatrixFreeKrylovRIXSSolver:
         self.thermal_weight_tol = float(thermal_weight_tol)
         self._materialized_dense_hamiltonian = bool(materialized_dense_hamiltonian)
 
+        self._n_retained = (len(initial_eigensystem[0]) if initial_eigensystem is not None
+                            else min(max(1, int(n_init_states)), self.dim_init))
+        if min(self.dim_init, self.dim_inter, self.max_krylov_steps) < 1:
+            raise ValueError("Empty sector or Krylov workspace")
         budget = self.estimate_memory_budget(self.max_memory_mb)
         if budget.exceeds_budget:
             raise MemoryBudgetExceededError(
@@ -691,6 +725,15 @@ class MatrixFreeKrylovRIXSSolver:
                 f"exceeds cap {self.max_memory_mb:.2f} MB (dim_init={self.dim_init}, dim_inter={self.dim_inter})."
             )
 
+        prep_start = perf_counter()
+        if execution.reuse_workspace:
+            available = (self.max_memory_mb - budget.estimated_memory_mb) * 2**20
+            for op in (self._h_init, self._h_inter):
+                if isinstance(op, MatrixFreeFockHamiltonian) and op._transition_table is None:
+                    op.prepare_transitions(available)
+                    available -= 2 * op.transition_bytes
+        self._profile.operator_prep_s = perf_counter() - prep_start
+        eig_start = perf_counter()
         if initial_eigensystem is not None:
             e_raw = np.asarray(initial_eigensystem[0], dtype=np.float64)
             v_raw = np.asarray(initial_eigensystem[1], dtype=np.complex128)
@@ -699,19 +742,7 @@ class MatrixFreeKrylovRIXSSolver:
             self.evals_init_ev = e_raw[order] - self._e0_init_raw
             self.evecs_init = v_raw[:, order]
         else:
-            k_init = min(max(int(n_init_states), 1), self.dim_init)
-            if self.dim_init <= 16 or k_init >= self.dim_init - 1:
-                h_dense = self._h_init.matmat(np.eye(self.dim_init, dtype=np.complex128))
-                e_raw, v_raw = np.linalg.eigh(0.5 * (h_dense + h_dense.conj().T))
-                e_raw = np.real(e_raw[:k_init])
-                v_raw = v_raw[:, :k_init]
-            else:
-                e_raw, v_raw = eigsh(
-                    self._h_init, k=k_init, which="SA", tol=1e-10, maxiter=max(1500, 15 * self.dim_init)
-                )
-                order = np.argsort(np.real(e_raw))
-                e_raw = np.real(e_raw[order])
-                v_raw = v_raw[:, order]
+            e_raw, v_raw = _low_eigenpairs(self._h_init, self._n_retained, self._profile)
             self._e0_init_raw = float(e_raw[0]) if e_init_ground is None else float(e_init_ground)
             self.evals_init_ev = np.asarray(e_raw - self._e0_init_raw, dtype=np.float64)
             self.evecs_init = np.asarray(v_raw, dtype=np.complex128)
@@ -721,10 +752,18 @@ class MatrixFreeKrylovRIXSSolver:
         for idx in range(self.evecs_init.shape[1]):
             psi = self.evecs_init[:, idx]
             e_abs = self._e0_init_raw + self.evals_init_ev[idx]
-            res = float(np.linalg.norm(self._h_init.matvec(psi) - e_abs * psi))
+            res = float(np.linalg.norm(_timed_matvec(self._h_init, psi, self._profile) - e_abs * psi))
             self._max_eigen_residual = max(self._max_eigen_residual, res)
 
-        self._e0_inter_raw = _lowest_eigenenergy(self._h_inter) if e_inter_ground is None else float(e_inter_ground)
+        if e_inter_ground is None:
+            en, vn = _low_eigenpairs(self._h_inter, 1, self._profile)
+            self._e0_inter_raw = float(en[0])
+            residual = np.linalg.norm(_timed_matvec(self._h_inter, vn[:, 0], self._profile) - en[0]*vn[:, 0])
+            self._max_eigen_residual = max(self._max_eigen_residual, float(residual))
+        else:
+            self._e0_inter_raw = float(e_inter_ground)
+        self._profile.eigensolve_s = perf_counter() - eig_start
+        self._profile.wall_time_s = perf_counter() - start
         self._e_inter_shift = self.edge_energy_ev - self._e0_inter_raw
 
         self._last_krylov_steps = 0
@@ -752,8 +791,14 @@ class MatrixFreeKrylovRIXSSolver:
         max_krylov_steps: int = 64,
         max_memory_mb: float = 2048.0,
         n_init_states: int = 16,
+        solver_factory=None,
+        execution: FockExecutionConfig | None = None,
     ) -> MatrixFreeKrylovRIXSSolver:
-        """Build a native bitstring Fock solver strictly from 1-/2-body tensors without dense matrices."""
+        """Build from microscopic tensors. A supplied solver factory owns placement and preflight.
+
+        The public mattercu.backends.from_fock_tensors entry point supplies the resident factory.
+        """
+        start = perf_counter()
         n_inter = n_particles_init if n_particles_inter is None else n_particles_inter
         b_init = FockSectorBasis(
             n_orbitals,
@@ -771,10 +816,20 @@ class MatrixFreeKrylovRIXSSolver:
             n_core_particles=n_core_particles_inter,
             h1_for_symmetry_check=h1_inter,
         )
+        if solver_factory is not None:
+            from .cluster_multiplet import ClusterParameters
+            from .fock_problem import FockProblem
+            problem = FockProblem(ClusterParameters(edge_energy_ev=edge_energy_ev, gamma_ev=gamma_ev),
+                                  b_init, b_inter, None, None, h1_init, h1_inter, tuple(u2_terms_init),
+                                  tuple(u2_terms_inter), dipole_1body, 0, 300., perf_counter()-start, 0.)
+            return solver_factory(problem, execution=execution or FockExecutionConfig(), n_init_states=n_init_states,
+                                  max_krylov_steps=max_krylov_steps, max_memory_mb=max_memory_mb)
+        ops_start = perf_counter()
         h_i = MatrixFreeFockHamiltonian(b_init, h1_init, u2_terms_init, max_memory_mb=max_memory_mb)
         h_n = MatrixFreeFockHamiltonian(b_inter, h1_inter, u2_terms_inter, max_memory_mb=max_memory_mb)
         dip = MatrixFreeDipoleAction(b_init, b_inter, dipole_1body)
-        return cls(
+        operator_prep = perf_counter() - ops_start
+        solver = cls(
             h_i,
             h_n,
             dip,
@@ -784,7 +839,12 @@ class MatrixFreeKrylovRIXSSolver:
             max_memory_mb=max_memory_mb,
             n_init_states=n_init_states,
             materialized_dense_hamiltonian=False,
+            execution=execution,
         )
+        solver._profile.basis_prep_s = ops_start - start
+        solver._profile.operator_prep_s += operator_prep
+        solver._profile.wall_time_s += solver._profile.basis_prep_s + operator_prep
+        return solver
 
     @classmethod
     def from_cluster_model(
@@ -795,9 +855,12 @@ class MatrixFreeKrylovRIXSSolver:
         max_memory_mb: float = 2048.0,
     ) -> MatrixFreeKrylovRIXSSolver:
         """Wrap an existing cluster's sparse CSR operators in the 2-step matrix-free Krylov engine."""
-        h_n_dense = np.asarray(cluster._H_inter, dtype=np.complex128)
-        e_n0 = float(np.min(np.linalg.eigvalsh(0.5 * (h_n_dense + h_n_dense.conj().T))))
-        e_i0 = float(np.min(np.linalg.eigvalsh(0.5 * (cluster._H_init + cluster._H_init.conj().T))))
+        vi = cluster.evecs_init[:, np.argmin(cluster.evals_init_ev)]
+        e_i0 = float(np.vdot(vi, cluster._H_init @ vi).real)
+        e_n0 = None
+        if hasattr(cluster, "evecs_inter") and hasattr(cluster, "evals_inter_ev"):
+            vn = cluster.evecs_inter[:, np.argmin(cluster.evals_inter_ev)]
+            e_n0 = float(np.vdot(vn, cluster._H_inter @ vn).real)
         return cls(
             csr_matrix(cluster._H_init),
             csr_matrix(cluster._H_inter),
@@ -810,15 +873,12 @@ class MatrixFreeKrylovRIXSSolver:
             e_init_ground=e_i0,
             e_inter_ground=e_n0,
             initial_eigensystem=(cluster.evals_init_ev + e_i0, cluster.evecs_init),
-            materialized_dense_hamiltonian=False,
+            dense_input=True,
+            materialized_dense_hamiltonian=True,
         )
 
     def estimate_memory_budget(self, max_memory_mb: float = 2048.0) -> SolverMemoryBudget:
-        dim_max = max(self.dim_init, self.dim_inter, 1)
-        # Bitstrings/CSR overhead + max_krylov_steps complex128 Krylov vectors
-        krylov_bytes = self.max_krylov_steps * dim_max * 16
-        basis_bytes = self.dim_init * 24 + self.dim_inter * 24
-        est_mb = float((krylov_bytes + basis_bytes) / (1024.0 ** 2))
+        est_mb = self.resource_plan().estimated_bytes / 2**20
         dense_mb = float(((self.dim_init ** 2 + self.dim_inter ** 2) * 16) / (1024.0 ** 2))
         return SolverMemoryBudget(
             max_memory_mb=float(max_memory_mb),
@@ -830,11 +890,79 @@ class MatrixFreeKrylovRIXSSolver:
             strategy="matrix_free_2step_krylov",
         )
 
+    def resource_plan(self) -> SolverResourcePlan:
+        ni, nn = self.dim_init, self.dim_inter
+        qi, qn = min(ni, self.max_krylov_steps), min(nn, self.max_krylov_steps)
+        table_bytes = sum(getattr(op, "transition_bytes", 0) for op in (self._h_init, self._h_inter))
+        allocations = dict(initial_q=16*ni*qi, intermediate_q=16*nn*qn,
+                           sector_masks_and_diagonals=24*(ni+nn), retained_states=16*ni*self._n_retained,
+                           action_scratch=96*max(ni, nn), projected_solve=8*max(qi, qn)**2,
+                           transition_tables=table_bytes, transition_gather_scratch=table_bytes)
+        limit = int(self.max_memory_mb*2**20) if np.isfinite(self.max_memory_mb) else None
+        return SolverResourcePlan("numpy", "cpu", "fp64", ni, nn, allocations, limit)
+
+    def profile_report(self) -> SolverProfileReport:
+        p = self._profile
+        rank = next((int(os.environ[k]) for k in ("OMPI_COMM_WORLD_RANK", "PMI_RANK", "SLURM_PROCID")
+                     if k in os.environ), 0)
+        peaks = {}
+        try:
+            import resource
+        except ImportError:
+            pass
+        else:
+            rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            peaks[rank] = int(rss if sys.platform == "darwin" else rss*1024)
+        return replace(p, rank_peak_rss_bytes=peaks,
+                       matvecs_per_s=p.matvec_count/p.matvec_s if p.matvec_s else None,
+                       spectra_per_s=self._spectra/p.wall_time_s if p.wall_time_s else None,
+                       fallback_s=p.wall_time_s if p.fallback_reason else None)
+
+    def _krylov(self, sector, rhs):
+        op = self._h_inter if sector == "intermediate" else self._h_init
+        dim = op.shape[0]
+        if self._profile.requested.reuse_workspace and sector not in self._workspaces:
+            self._workspaces[sector] = np.empty((dim, min(dim, self.max_krylov_steps)), complex, order="F")
+        result = _lanczos_tridiagonal(op, rhs, self.max_krylov_steps, self._profile,
+                                      workspace=self._workspaces.get(sector))
+        steps = len(result[1])
+        self._last_krylov_steps = max(self._last_krylov_steps, steps)
+        if steps == self.max_krylov_steps < dim:
+            self._capped_sectors.add(sector)
+        return result
+
+    def _apply_dipole(self, pol, vector, *, adjoint=False):
+        start = perf_counter()
+        apply = self._dipole.apply_adjoint if adjoint else self._dipole.apply
+        result = apply(pol, vector)
+        self._profile.dipole_count += 1
+        self._profile.dipole_s += perf_counter() - start
+        return result
+
+    def _resolvent(self, v0, q, alpha, beta, norm0, shift):
+        y = _solve_tridiagonal(alpha, beta, shift, self._profile)
+        phi = q @ (norm0 * y)
+        residual = shift*phi - _timed_matvec(self._h_inter, phi, self._profile) - v0
+        self._last_resolvent_residual = max(self._last_resolvent_residual, float(np.linalg.norm(residual)/norm0))
+        return phi
+
     def solver_diagnostics(self) -> SolverDiagnostics:
-        notes: list[str] = []
-        if self._last_krylov_steps >= self.max_krylov_steps and self.dim_inter > self.max_krylov_steps:
-            notes.append(f"krylov_capped_at_{self.max_krylov_steps}_for_dim_{self.dim_inter}")
+        notes = [f"{sector}_krylov_capped_at_{self.max_krylov_steps}" for sector in sorted(self._capped_sectors)]
+        omitted = self.dim_init - len(self.evals_init_ev)
+        if omitted:
+            notes.append(f"thermal_manifold_omits_{omitted}_of_{self.dim_init}_states")
+        policy = self._profile.requested
+        converged = True
+        if self._max_eigen_residual > policy.eigen_tolerance:
+            notes.append("unconverged_eigensolve")
+            converged = False
+        if self._last_resolvent_residual > policy.resolvent_tolerance:
+            notes.append("unconverged_shifted_solve")
+            converged = False
         return SolverDiagnostics(
+            dense_input=self._dense_input, projected_diagonalization=bool(self._profile.projected_eigensolves),
+            omitted_thermal_states=omitted, converged=converged,
+            omitted_thermal_population_upper_bound=self._omitted_population_bound,
             backend="matrix_free_fock",
             hilbert_dim_init=self.dim_init,
             hilbert_dim_inter=self.dim_inter,
@@ -849,10 +977,12 @@ class MatrixFreeKrylovRIXSSolver:
     def _boltzmann_weights(self, temperature_k: float) -> np.ndarray:
         t_k = max(float(temperature_k), 1e-6)
         beta = 1.0 / (8.617333262e-5 * t_k)
-        # Note: if not all initial states were retained, degenerate low manifold dominates low-T physics
         w = np.exp(-np.clip(self.evals_init_ev * beta, 0.0, 500.0))
+        tail = (self.dim_init - len(w)) * w[-1]
+        self._omitted_population_bound = max(self._omitted_population_bound or 0., float(tail / (w.sum() + tail)))
         return w / np.sum(w)
 
+    @_solver_operation
     def compute_xas(
         self,
         ominc_ev: np.ndarray | Sequence[float],
@@ -865,19 +995,20 @@ class MatrixFreeKrylovRIXSSolver:
         xas = np.zeros(len(om_arr), dtype=np.float64)
 
         for idx in active:
-            v0 = self._dipole.apply(eps_in, self.evecs_init[:, idx])
-            q_mat, alpha, beta, norm0 = _lanczos_tridiagonal(self._h_inter, v0, self.max_krylov_steps)
+            v0 = self._apply_dipole(eps_in, self.evecs_init[:, idx])
+            q_mat, alpha, beta, norm0 = self._krylov("intermediate", v0)
             if q_mat.shape[1] == 0:
                 continue
-            self._last_krylov_steps = max(self._last_krylov_steps, int(q_mat.shape[1]))
             e_i = float(self.evals_init_ev[idx])
             for k, om in enumerate(om_arr):
                 shift = complex(float(om) + e_i - self._e_inter_shift, self.gamma_ev)
-                y = _solve_tridiagonal(alpha, beta, shift)
-                g_diag = (norm0 ** 2) * y[0]
+                phi = self._resolvent(v0, q_mat, alpha, beta, norm0, shift)
+                g_diag = np.vdot(v0, phi)
                 xas[k] -= float(weights[idx]) * float(np.imag(g_diag)) / np.pi
+        self._spectra += len(om_arr)
         return np.maximum(xas, 0.0)
 
+    @_solver_operation
     def compute_rixs_2d(
         self,
         ominc_ev: np.ndarray | Sequence[float],
@@ -907,44 +1038,31 @@ class MatrixFreeKrylovRIXSSolver:
             )
         v_excl = self.evecs_init[:, :excl] if excl > 0 else None
 
-        max_steps_used = 0
-        max_res = 0.0
-
         for idx in active:
-            v0 = self._dipole.apply(eps_in, self.evecs_init[:, idx])
-            q_inter, a_inter, b_inter, norm0 = _lanczos_tridiagonal(
-                self._h_inter, v0, self.max_krylov_steps
-            )
+            v0 = self._apply_dipole(eps_in, self.evecs_init[:, idx])
+            q_inter, a_inter, b_inter, norm0 = self._krylov("intermediate", v0)
             if q_inter.shape[1] == 0:
                 continue
-            max_steps_used = max(max_steps_used, int(q_inter.shape[1]))
             e_i = float(self.evals_init_ev[idx])
 
             for k, om in enumerate(om_arr):
                 shift_inter = complex(float(om) - self._e_inter_shift + e_i, self.gamma_ev)
-                y = _solve_tridiagonal(a_inter, b_inter, shift_inter)
-                phi = q_inter @ (norm0 * y)
-
-                # Track resolvent residual on actual intermediate Krylov solution
-                res_vec = shift_inter * phi - self._h_inter.matvec(phi) - v0
-                max_res = max(max_res, float(np.linalg.norm(res_vec)) / max(norm0, 1e-18))
+                phi = self._resolvent(v0, q_inter, a_inter, b_inter, norm0, shift_inter)
 
                 for eout in eout_list:
-                    chi = self._dipole.apply_adjoint(eout, phi)
+                    chi = self._apply_dipole(eout, phi, adjoint=True)
                     if v_excl is not None and (not exclude_pp_only or idx < excl):
                         chi = chi - v_excl @ (v_excl.conj().T @ chi)
-                    q_fin, a_fin, b_fin, chi_norm = _lanczos_tridiagonal(
-                        self._h_init, chi, self.max_krylov_steps
-                    )
-                    if q_fin.shape[1] == 0:
+                    q_fin, a_fin, b_fin, chi_norm = self._krylov("final", chi)
+                    del q_fin
+                    if not len(a_fin):
                         continue
-                    max_steps_used = max(max_steps_used, int(q_fin.shape[1]))
                     a_fin_rel = a_fin - self._e0_init_raw
                     if len(a_fin_rel) == 1:
                         evals_f = a_fin_rel
                         w_all = np.array([chi_norm ** 2], dtype=np.float64)
                     else:
-                        evals_f, evecs_f = eigh_tridiagonal(a_fin_rel, b_fin[: len(a_fin_rel) - 1])
+                        evals_f, evecs_f = _projected_eigh(a_fin_rel, b_fin, self._profile)
                         w_all = (chi_norm ** 2) * (np.abs(evecs_f[0]) ** 2)
                     if energy_cutoff_ev is not None:
                         keep = evals_f <= float(energy_cutoff_ev)
@@ -955,6 +1073,5 @@ class MatrixFreeKrylovRIXSSolver:
                         prof = loss_profiles(el_arr, de_f, intrinsic_fwhm_ev, bin_integrals=bin_integrals)
                         intensity[k] += float(weights[idx] * pol_weight) * (prof @ w_all)
 
-        self._last_krylov_steps = max_steps_used
-        self._last_resolvent_residual = max_res
+        self._spectra += len(om_arr)
         return np.maximum(intensity, 0.0)

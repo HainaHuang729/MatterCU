@@ -1,0 +1,1864 @@
+{
+  "metadata": {
+    "schema_version": 1,
+    "issue": 15,
+    "date": "2026-12-04",
+    "seed": 1506,
+    "code_hash": "8614a4173b8fac2c0fda4ce780af5cfff4c1d491d74bab51665f681f628e878e",
+    "harness_hash": "763e9261d7c38774aabdf34f2ef9149ca7d8bb26c114a9ffd3bd869926ca1e31",
+    "hash_scope": "code_hash identifies the c1 source distribution. harness_hash is the SHA-256 of benchmarks/run_s6_hpc_scaling.py. The macOS checkout has its own code hash.",
+    "comparison_scope": "Every timing ratio uses a baseline_source from the same host and input manifest. c1 and local_mac have different architectures and code fingerprints. a6 supplies a separate hardware probe only.",
+    "protocol": {
+      "warm_repeats": 5,
+      "fixed_steps": 8,
+      "krylov_cap": 64,
+      "ground_state_restarts": 6,
+      "spectrum_change_tolerance": 1e-06,
+      "incident_raw_ev": [
+        -1.0,
+        0.25
+      ],
+      "eigen_tolerance": 1e-10,
+      "resolvent_tolerance": 1e-08,
+      "loss_linspace_ev": [
+        -0.5,
+        5.0,
+        110
+      ],
+      "incoming": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.2
+        ],
+        [
+          0.15,
+          0.0
+        ]
+      ],
+      "outgoing": [
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "timing": "Times in seconds. Crossover measures the end-to-end predictor. Fock scaling measures a ground-state solve and scan. fixed_krylov times the fixed_steps Lanczos block. Mixed scaling warm times include strict replay. parity_s and fallback_s are cumulative and overlap.",
+      "ratios": "warm_time_ratio is baseline warm median divided by this warm median. An unconverged row retains a null strong_speedup from the harness. Weak efficiency compares times as both rank count and sector size double.",
+      "traffic": "Transport bytes are cumulative across the profiled run. peak_vram_bytes retains the allocator high-water mark for each measured rank/device.",
+      "crossover": {
+        "temperature_k": 20.0,
+        "relative_to_edge_ev": [
+          -0.1,
+          0.2
+        ],
+        "retained_states": 16,
+        "krylov_cap_by_case": {
+          "atomic_3d8": 60,
+          "nio6_3d8_ct": 190
+        }
+      },
+      "weak_core_orbitals_by_rank_count": {
+        "1": 3,
+        "2": 6
+      }
+    },
+    "source_sha256": {
+      "c1": {
+        "a800_gemm_p2p.json": "85459bed131290f6e4d6188ab42c190d3f0b006ac44ab2e7ba9e4e70d43ed152",
+        "a800_hw.txt": "2f7ba608871a72048ab5856987043a73573c7e0cb80b7ecc2b08f88613c8c02e",
+        "challenge_gpu1_v32h8_preflight.json": "3b84a2b26ec8a9d50b151dab233f4b07d88102ad1538bfe6278c2dd43f42bd30",
+        "challenge_gpu2_v32h8_cupy_fp64.json": "7facad45d1799727bf9c1b7ec781b842af31e3ca09017d3ea9cc33d1e6f0197f",
+        "crossover_cpu_numba_t1.json": "8cb2e988419462c26b160b284941f8271f78a891bd5a24787d40b8accc46d137",
+        "crossover_cpu_numba_t16.json": "e6460ba717821aece1c412ea3139bee6699d741e4b4b66dcce471be2f2946ce0",
+        "crossover_cpu_numpy_t1.json": "4d050fe3f72b36c428cbe33d9185e4c3183f39aa9ae0e64cd1113d04cca505eb",
+        "crossover_gpu1_cupy_fp64.json": "428572602c69e72f8b5a1dd0502b82d7bdf158dad6b047c63a67bd4ff1e335cb",
+        "crossover_gpu1_cupy_mixed.json": "f1406727598b4a45f365daa4b6c623e0976ce63761891ece94321395beea322a",
+        "crossover_gpu1_torch_fp64.json": "4eaa559fbd4715bf592a75e6d47440e2cc05d8f756d6868183c2a828ee021cab",
+        "mpi_tasks_4rank.json": "1986c5576c223f102e6caa222a68391bec31a2193e1d17a7aef87cc7fdcf66fa",
+        "slurm-493626.err": "8b0acea85a07d58cecc4c7eef868d06f6024559bb4b83daeb1a96ab1a37daffd",
+        "slurm_array_generated_a6.sbatch": "eb20df6cb6e962c6dbd2a292bab1f90ec472ca0f797a4e2c81be4c6d4463fc6e",
+        "slurm_array_live_c1.json": "615b8f96f7d71d1b68116f1250b21bc281fb71626f988e4d8e46d40aaaa4d172",
+        "slurm_array_verify.json": "c750d2e01f2c4ed3cafb098bb224828922996236dcb5e8adbbc319ffde8eb9de",
+        "strong_cpu_s1_numpy_t1.json": "9539ab3bde009e86343994a72519e24ae54d113689f49a21361be4a72de28068",
+        "strong_cpu_v24h6_numba_t16.json": "b1e58ec246e70f19781595c8efedc6ae7eb0b814dbeeb1da130e3ddc9cbb7f01",
+        "strong_gpu1_v24h6_cupy_fp64.json": "7120c0115502e819d7747ebb94f58b72cf6fb68da758e95953d953060eb8cdc3",
+        "strong_gpu1_v24h6_cupy_mixed.json": "c5bb150c50e083b6487cfaa65c5c4fd2cb894ebfb4d04053c4c1465baafb778c",
+        "strong_gpu1_v24h6_torch_fp64.json": "6d67735cbb4ae3d80e9802dc81037b462929dce72a1edb6a08f8547688448d6b",
+        "strong_gpu1_v28h7_cupy_fp64.json": "b8a7ffeb1854c7e7a8c932b72d8cd2241d3f66ede1dae4e9d5ad8276e68f27f4",
+        "strong_gpu1_v28h7_cupy_mixed.json": "6bac7c960e0163e36e0b0b01086ea641e88dfc324bbd498c0783125a8fbe61ce",
+        "strong_gpu1_v28h7_torch_fp64.json": "58010258f02ebf662a688b6dd603b01c57de75c0998f10babda3c9381afc6b7c",
+        "strong_gpu2_v24h6_cupy_fp64.json": "db6b7d4c2d7b21d7f16c714b94e588ecbca0f9c1e483e65a6428e179426a6657",
+        "strong_gpu2_v28h7_cupy_fp64.json": "5c9b690e487396e9a3180b0f657968e7cbd63f44a67960784824b0c3a9c54d19",
+        "strong_gpu2_v28h7_cupy_mixed.json": "c0623485e49a7bb4e70fb756ec90c33db96b3119d203543e532dd0a67cc589a1",
+        "strong_gpu2_v28h7_torch_fp64.json": "34f5a41b53fa250e7b5fad00a8fec7890132e2c1d12956089816df81889de36a",
+        "weak_gpu1_v20h6_cupy_fp64.json": "290e6b101cadb48bc6c0b792c26d785f9f3ab0f1554929eee144e472e65a208e",
+        "weak_gpu1_v24h7_cupy_fp64.json": "d2681d229533e26847b7bea9b4fa1c68d0f6c3d376f4e3b146cbd785bbcbbac4",
+        "weak_gpu1_v26h8_cupy_fp64.json": "c8c231307e1a7aa823a351a84867bcea127d5677b1d75d8ae21ead6752866ff6",
+        "weak_gpu2_v20h6_cupy_fp64.json": "ca377222bf1735072104cc7da7c54057205e15180e5970cd3e1ff1af5ae61cef",
+        "weak_gpu2_v24h7_cupy_fp64.json": "ddab906e37e231576590d1e76340d62b6c1a980a0afa57c9c9385d926249fc72",
+        "weak_gpu2_v26h8_cupy_fp64.json": "61bb2122905203f7b0ad09078f5c88b08d485aad0a6b41484a845be0baf9b318"
+      },
+      "local_mac": {
+        "s6_local_crossover.json": "b7e4367235a66676863ae80369032bbb0807037839a1094a108e03dc0a2781fd"
+      },
+      "campaign_notes": {
+        "spec-s6d-archive.md": "70dc7f7b338c6590ebb7b48b64c12550aff88cb25b6b48266324d1c0ffa692a3"
+      }
+    },
+    "reported_evidence": "spec-s6d-archive.md supplies the a6 probe, c1 socket and memory inventory, GPU pytest job, runtime observations, cancellations, coverage limits and Slurm accounting exit codes. Per-element prefix and timing data come from slurm_array_live_c1.json."
+  },
+  "hardware_probes": {
+    "c1": {
+      "host": "c1",
+      "machine": "x86_64",
+      "cpu_count": 256,
+      "sockets": 2,
+      "ram_mib": 512000,
+      "gpu_count": 4,
+      "gpu_model": "NVIDIA A800-SXM4-80GB",
+      "memory_per_gpu_mib": 81920,
+      "memory_type": "HBM2e",
+      "compute_capability": "8.0",
+      "driver": "565.57.01",
+      "nvlink": {
+        "GPU0-GPU1": "NV4",
+        "other_pairs": "NV2"
+      },
+      "probe_gpu_count": 2,
+      "gemm_4096": {
+        "fp64": {
+          "ms": 8.259516209363937,
+          "tflops": 16.640073097281824
+        },
+        "fp32": {
+          "ms": 8.118952624499798,
+          "tflops": 16.92816300679763
+        }
+      },
+      "fp64_to_fp32_tflops_approx": "1:1.02",
+      "p2p": {
+        "can_0_1": true,
+        "can_1_0": true,
+        "bw_gb_s_0_to_1": 46.93623963725852
+      },
+      "sources": [
+        "a800_hw.txt",
+        "a800_gemm_p2p.json",
+        "spec-s6d-archive.md"
+      ],
+      "software": {
+        "mattercu_abinitio": {
+          "numpy": "2.4.6",
+          "scipy": "1.17.1",
+          "numba": "0.68.1",
+          "mpi4py": "4.1.2"
+        },
+        "astroai_env": {
+          "numpy": "2.4.6",
+          "scipy": "1.17.1",
+          "torch": "2.6.0+cu124",
+          "cupy-cuda12x": "14.2.0"
+        },
+        "nccl": [
+          2,
+          21,
+          5
+        ]
+      }
+    },
+    "a6": {
+      "host": "a6",
+      "gpu_count": 2,
+      "gpu_model": "NVIDIA RTX A6000",
+      "memory_per_gpu_mib": 49140,
+      "memory_type": "GDDR6",
+      "compute_capability": "8.6",
+      "driver": "565.57.01",
+      "nvlink": {
+        "GPU0-GPU1": "NV4"
+      },
+      "gemm_4096": {
+        "fp64": {
+          "ms": 251.18,
+          "tflops": 0.547
+        },
+        "fp32": {
+          "ms": 5.35,
+          "tflops": 25.697
+        }
+      },
+      "fp64_to_fp32_tflops_approx": "1:47",
+      "sources": [
+        "spec-s6d-archive.md"
+      ]
+    },
+    "local_mac": {
+      "platform": "macOS",
+      "host": "AmadeusdeMacBook-Air-10.local",
+      "machine": "arm64",
+      "cpu_count": 8,
+      "code_hash": "db0b7e7c539a77c06f975692ae007d5ebcf95b306e53363992e64e3128f02a6a",
+      "harness_hash": "763e9261d7c38774aabdf34f2ef9149ca7d8bb26c114a9ffd3bd869926ca1e31",
+      "sources": [
+        "s6_local_crossover.json"
+      ],
+      "numpy": "1.26.4"
+    }
+  },
+  "live_gpu_pytest_summary": {
+    "host": "c1",
+    "job_id": 493583,
+    "gpu_count": 2,
+    "gpu_model": "NVIDIA A800-SXM4-80GB",
+    "environment": "astroai_env",
+    "tests": [
+      "tests/test_s6_resident_fock.py",
+      "tests/test_s6_distributed_and_precision.py",
+      "tests/test_s6_architecture_and_dispatch.py",
+      "tests/test_issue7_architecture_boundaries.py"
+    ],
+    "passed": 56,
+    "skipped": 11,
+    "failed": 0,
+    "elapsed_s": 134.34,
+    "missing_dependencies": [
+      "numba",
+      "jax",
+      "mpi4py",
+      "pyyaml"
+    ],
+    "source": "spec-s6d-archive.md",
+    "runtime_portability_fixes": [
+      {
+        "component": "PyTorch 2.6.0+cu124 cuSPARSE SparseCsr",
+        "finding": "SparseCsr @ returned incorrect columns for strided multi-vector RHS slices.",
+        "strided_error": 5.555,
+        "contiguous_error": 4.44e-16,
+        "fix": "Call .contiguous() on strided RHS slices before @.",
+        "path": "src/mattercu/backends/fock/distributed.py"
+      },
+      {
+        "component": "CuPy CUDA peer access",
+        "fix": "Call cupy.cuda.runtime.deviceEnablePeerAccess(peerDevice) with one positional argument.",
+        "path": "benchmarks/run_s6_hpc_scaling.py"
+      },
+      {
+        "component": "conda-forge OpenMPI",
+        "finding": "The system /usr/bin/mpirun or an empty CUDA_VISIBLE_DEVICES caused an abort in mca_btl_smcuda_add_procs.",
+        "launcher": "/home/user/hnhuang/.conda/envs/mattercu_abinitio/bin/mpirun",
+        "OMPI_MCA_btl": "self,vader,tcp",
+        "sources": [
+          "slurm-493626.err",
+          "mpi_tasks_4rank.json",
+          "spec-s6d-archive.md"
+        ]
+      }
+    ]
+  },
+  "crossover": {
+    "c1": {
+      "numba_t1": {
+        "source": "crossover_cpu_numba_t1.json",
+        "input_hash": "3a91da10c985519ad2281322eee7e03e09a9fcef1776c0736c5f7400191342f6",
+        "threads": 1,
+        "ranks": 1,
+        "requested_backend": "numba",
+        "requested_precision": "fp64",
+        "cases": {
+          "atomic_3d8": {
+            "dimensions": [
+              45,
+              60
+            ],
+            "problem_hash": "5c7da1812f26e162c73f55ff3179db831b81aabb095a69786f629097e6c3cceb",
+            "status": "ok",
+            "cold_wall_s": 5.657475618645549,
+            "warm_median_s": 0.36040957644581795,
+            "warm_iqr_s": 0.0008558928966522217,
+            "eigen_residual": 1.631385312619744e-14,
+            "shifted_residual": 2.4544434316211002e-14,
+            "effective_backend": "numba",
+            "effective_device": "cpu",
+            "effective_precision": "fp64",
+            "matvec": {
+              "warm_median_s": 6.195623427629471e-05,
+              "warm_iqr_s": 7.904134690761566e-06
+            },
+            "local_cluster_warm_median_s": 0.09280780982226133
+          },
+          "nio6_3d8_ct": {
+            "dimensions": [
+              190,
+              120
+            ],
+            "problem_hash": "f9b75467fa11f237b9c7e45720a638bcac18676973b4cbb25d7e896cb6283180",
+            "status": "ok",
+            "cold_wall_s": 1.5214385008439422,
+            "warm_median_s": 1.5059465859085321,
+            "warm_iqr_s": 0.0012034308165311813,
+            "eigen_residual": 4.097766025533129e-13,
+            "shifted_residual": 2.2035511601366778e-14,
+            "effective_backend": "numba",
+            "effective_device": "cpu",
+            "effective_precision": "fp64",
+            "matvec": {
+              "warm_median_s": 9.897351264953613e-05,
+              "warm_iqr_s": 1.0339543223381042e-05
+            },
+            "local_cluster_warm_median_s": 0.4903072128072381
+          }
+        }
+      },
+      "numba_t16": {
+        "source": "crossover_cpu_numba_t16.json",
+        "input_hash": "3a91da10c985519ad2281322eee7e03e09a9fcef1776c0736c5f7400191342f6",
+        "threads": 16,
+        "ranks": 1,
+        "requested_backend": "numba",
+        "requested_precision": "fp64",
+        "cases": {
+          "atomic_3d8": {
+            "dimensions": [
+              45,
+              60
+            ],
+            "problem_hash": "5c7da1812f26e162c73f55ff3179db831b81aabb095a69786f629097e6c3cceb",
+            "status": "ok",
+            "cold_wall_s": 5.741957861930132,
+            "warm_median_s": 0.6369336089119315,
+            "warm_iqr_s": 0.02617847453802824,
+            "eigen_residual": 1.631385312619744e-14,
+            "shifted_residual": 2.4544434316211002e-14,
+            "effective_backend": "numba",
+            "effective_device": "cpu",
+            "effective_precision": "fp64",
+            "matvec": {
+              "warm_median_s": 0.00011865142732858658,
+              "warm_iqr_s": 5.660578608512878e-06
+            },
+            "local_cluster_warm_median_s": 0.16078798472881317
+          },
+          "nio6_3d8_ct": {
+            "dimensions": [
+              190,
+              120
+            ],
+            "problem_hash": "f9b75467fa11f237b9c7e45720a638bcac18676973b4cbb25d7e896cb6283180",
+            "status": "ok",
+            "cold_wall_s": 3.1686910409480333,
+            "warm_median_s": 3.058307300321758,
+            "warm_iqr_s": 0.0548577094450593,
+            "eigen_residual": 4.1232674405651087e-13,
+            "shifted_residual": 2.5967284954860917e-14,
+            "effective_backend": "numba",
+            "effective_device": "cpu",
+            "effective_precision": "fp64",
+            "matvec": {
+              "warm_median_s": 0.00010754913091659546,
+              "warm_iqr_s": 6.291083991527557e-06
+            },
+            "local_cluster_warm_median_s": 1.0145027795806527
+          }
+        }
+      },
+      "numpy_t1": {
+        "source": "crossover_cpu_numpy_t1.json",
+        "input_hash": "3a91da10c985519ad2281322eee7e03e09a9fcef1776c0736c5f7400191342f6",
+        "threads": 1,
+        "ranks": 1,
+        "requested_backend": "numpy",
+        "requested_precision": "fp64",
+        "cases": {
+          "atomic_3d8": {
+            "dimensions": [
+              45,
+              60
+            ],
+            "problem_hash": "5c7da1812f26e162c73f55ff3179db831b81aabb095a69786f629097e6c3cceb",
+            "status": "ok",
+            "cold_wall_s": 0.3336306354030967,
+            "warm_median_s": 0.23389779776334763,
+            "warm_iqr_s": 0.00018688663840293884,
+            "eigen_residual": 1.5560801662815867e-14,
+            "shifted_residual": 1.2737106341030733e-14,
+            "effective_backend": "numpy",
+            "effective_device": "cpu",
+            "effective_precision": "fp64",
+            "matvec": {
+              "warm_median_s": 1.975707709789276e-05,
+              "warm_iqr_s": 2.5043264031410217e-06
+            },
+            "local_cluster_warm_median_s": 0.0602283775806427
+          },
+          "nio6_3d8_ct": {
+            "dimensions": [
+              190,
+              120
+            ],
+            "problem_hash": "f9b75467fa11f237b9c7e45720a638bcac18676973b4cbb25d7e896cb6283180",
+            "status": "ok",
+            "cold_wall_s": 0.9586607981473207,
+            "warm_median_s": 0.9032548787072301,
+            "warm_iqr_s": 0.007099246606230736,
+            "eigen_residual": 4.0913338063617693e-13,
+            "shifted_residual": 1.8426223935600168e-14,
+            "effective_backend": "numpy",
+            "effective_device": "cpu",
+            "effective_precision": "fp64",
+            "matvec": {
+              "warm_median_s": 2.1900981664657593e-05,
+              "warm_iqr_s": 3.946945071220398e-06
+            },
+            "local_cluster_warm_median_s": 0.29372062906622887
+          }
+        }
+      },
+      "cupy_fp64": {
+        "source": "crossover_gpu1_cupy_fp64.json",
+        "input_hash": "3a91da10c985519ad2281322eee7e03e09a9fcef1776c0736c5f7400191342f6",
+        "threads": 8,
+        "ranks": 1,
+        "requested_backend": "cupy",
+        "requested_precision": "fp64",
+        "baseline_source": "crossover_cpu_numpy_t1.json",
+        "cases": {
+          "atomic_3d8": {
+            "dimensions": [
+              45,
+              60
+            ],
+            "problem_hash": "5c7da1812f26e162c73f55ff3179db831b81aabb095a69786f629097e6c3cceb",
+            "status": "ok",
+            "cold_wall_s": 6.532098366878927,
+            "warm_median_s": 2.3831443190574646,
+            "warm_iqr_s": 0.014154489152133465,
+            "eigen_residual": 1.0793592737793936e-13,
+            "shifted_residual": 4.6731036223974495e-14,
+            "effective_backend": "cupy",
+            "effective_device": "cuda:0",
+            "effective_precision": "fp64",
+            "matvec": {
+              "warm_median_s": 0.002486099489033222,
+              "warm_iqr_s": 2.4139881134033203e-06,
+              "speedup": 0.007947017882850602
+            },
+            "local_cluster_warm_median_s": 0.6111094681546092,
+            "cpu_to_gpu_speedup": 0.09814671981588358
+          },
+          "nio6_3d8_ct": {
+            "dimensions": [
+              190,
+              120
+            ],
+            "problem_hash": "f9b75467fa11f237b9c7e45720a638bcac18676973b4cbb25d7e896cb6283180",
+            "status": "ok",
+            "cold_wall_s": 10.084948270581663,
+            "warm_median_s": 7.975439168512821,
+            "warm_iqr_s": 0.011236598715186119,
+            "eigen_residual": 3.4523578195648615e-13,
+            "shifted_residual": 7.14246089061869e-14,
+            "effective_backend": "cupy",
+            "effective_device": "cuda:0",
+            "effective_precision": "fp64",
+            "matvec": {
+              "warm_median_s": 0.0024924809113144875,
+              "warm_iqr_s": 8.819624781608582e-07,
+              "speedup": 0.008786820218056325
+            },
+            "local_cluster_warm_median_s": 2.3873812966048717,
+            "cpu_to_gpu_speedup": 0.11325456311839187
+          }
+        }
+      },
+      "cupy_mixed": {
+        "source": "crossover_gpu1_cupy_mixed.json",
+        "input_hash": "3a91da10c985519ad2281322eee7e03e09a9fcef1776c0736c5f7400191342f6",
+        "threads": 8,
+        "ranks": 1,
+        "requested_backend": "cupy",
+        "requested_precision": "mixed",
+        "baseline_source": "crossover_cpu_numpy_t1.json",
+        "cases": {
+          "atomic_3d8": {
+            "dimensions": [
+              45,
+              60
+            ],
+            "problem_hash": "5c7da1812f26e162c73f55ff3179db831b81aabb095a69786f629097e6c3cceb",
+            "status": "ok",
+            "cold_wall_s": 1.9645623629912734,
+            "warm_median_s": 0.9751873519271612,
+            "warm_iqr_s": 0.007283763028681278,
+            "eigen_residual": 8.293512954618191e-15,
+            "shifted_residual": 2.0007814839786736e-14,
+            "effective_backend": "numpy",
+            "effective_device": "cpu",
+            "effective_precision": "fp64",
+            "matvec": {
+              "warm_median_s": 2.5406479835510254e-05,
+              "warm_iqr_s": 2.966262400150299e-06,
+              "speedup": 0.7776392961876832
+            },
+            "local_cluster_warm_median_s": 0.07920864131301641,
+            "cpu_to_gpu_speedup": 0.2398490887941889,
+            "parity_passed": false,
+            "fallback_reason": "candidate shifted_residual 1.5007e-06 exceeds 1e-08",
+            "parity_s": 0.05010551866143942,
+            "fallback_s": 0.30998723208904266,
+            "local_cluster_precision_check": {
+              "parity_passed": false,
+              "fallback_reason": "candidate shifted_residual 1.72731e-06 exceeds 1e-08",
+              "parity_s": 0.12140523456037045,
+              "fallback_s": 0.5171787682920694
+            }
+          },
+          "nio6_3d8_ct": {
+            "dimensions": [
+              190,
+              120
+            ],
+            "problem_hash": "f9b75467fa11f237b9c7e45720a638bcac18676973b4cbb25d7e896cb6283180",
+            "status": "ok",
+            "cold_wall_s": 3.4673449276015162,
+            "warm_median_s": 3.3877212731167674,
+            "warm_iqr_s": 0.05758843198418617,
+            "eigen_residual": 4.0829353000175516e-13,
+            "shifted_residual": 2.5921682835758508e-14,
+            "effective_backend": "numpy",
+            "effective_device": "cpu",
+            "effective_precision": "fp64",
+            "matvec": {
+              "warm_median_s": 2.8893351554870605e-05,
+              "warm_iqr_s": 2.825632691383362e-06,
+              "speedup": 0.7579938112429088
+            },
+            "local_cluster_warm_median_s": 0.43156646005809307,
+            "cpu_to_gpu_speedup": 0.26662609048595626,
+            "parity_passed": false,
+            "fallback_reason": "candidate shifted_residual 1.98504e-06 exceeds 1e-08",
+            "parity_s": 0.20530095230787992,
+            "fallback_s": 1.4241075832396746,
+            "local_cluster_precision_check": {
+              "parity_passed": false,
+              "fallback_reason": "candidate shifted_residual 1.25877e-06 exceeds 1e-08",
+              "parity_s": 0.5758855091407895,
+              "fallback_s": 2.7330926675349474
+            }
+          }
+        }
+      },
+      "torch_fp64": {
+        "source": "crossover_gpu1_torch_fp64.json",
+        "input_hash": "3a91da10c985519ad2281322eee7e03e09a9fcef1776c0736c5f7400191342f6",
+        "threads": 8,
+        "ranks": 1,
+        "requested_backend": "torch",
+        "requested_precision": "fp64",
+        "baseline_source": "crossover_cpu_numpy_t1.json",
+        "cases": {
+          "atomic_3d8": {
+            "dimensions": [
+              45,
+              60
+            ],
+            "problem_hash": "5c7da1812f26e162c73f55ff3179db831b81aabb095a69786f629097e6c3cceb",
+            "status": "ok",
+            "cold_wall_s": 3.521573727019131,
+            "warm_median_s": 2.75742675550282,
+            "warm_iqr_s": 0.0034115538001060486,
+            "eigen_residual": 1.2199518354196744e-13,
+            "shifted_residual": 1.1314713607550702e-14,
+            "effective_backend": "torch",
+            "effective_device": "cuda:0",
+            "effective_precision": "fp64",
+            "matvec": {
+              "warm_median_s": 0.002468246966600418,
+              "warm_iqr_s": 5.618669092655182e-06,
+              "speedup": 0.008004497671926528
+            },
+            "local_cluster_warm_median_s": 0.7136210072785616,
+            "cpu_to_gpu_speedup": 0.08482466389962046
+          },
+          "nio6_3d8_ct": {
+            "dimensions": [
+              190,
+              120
+            ],
+            "problem_hash": "f9b75467fa11f237b9c7e45720a638bcac18676973b4cbb25d7e896cb6283180",
+            "status": "ok",
+            "cold_wall_s": 7.894439822994173,
+            "warm_median_s": 7.740323190577328,
+            "warm_iqr_s": 0.026159525848925114,
+            "eigen_residual": 4.69921698169448e-13,
+            "shifted_residual": 1.9493337604486018e-14,
+            "effective_backend": "torch",
+            "effective_device": "cuda:0",
+            "effective_precision": "fp64",
+            "matvec": {
+              "warm_median_s": 0.002471492625772953,
+              "warm_iqr_s": 6.817281246185303e-07,
+              "speedup": 0.008861439211378637
+            },
+            "local_cluster_warm_median_s": 2.2976025668904185,
+            "cpu_to_gpu_speedup": 0.1166947240403096
+          }
+        }
+      }
+    },
+    "local_mac": {
+      "numpy_t1": {
+        "source": "s6_local_crossover.json",
+        "input_hash": "3a91da10c985519ad2281322eee7e03e09a9fcef1776c0736c5f7400191342f6",
+        "threads": 1,
+        "ranks": 1,
+        "requested_backend": "numpy",
+        "requested_precision": "fp64",
+        "cases": {
+          "atomic_3d8": {
+            "dimensions": [
+              45,
+              60
+            ],
+            "problem_hash": "5c7da1812f26e162c73f55ff3179db831b81aabb095a69786f629097e6c3cceb",
+            "status": "ok",
+            "cold_wall_s": 0.18176350102294236,
+            "warm_median_s": 0.10897616692818701,
+            "warm_iqr_s": 0.0003511670511215925,
+            "eigen_residual": 1.293623865572241e-14,
+            "shifted_residual": 1.7344369785656837e-14,
+            "effective_backend": "numpy",
+            "effective_device": "cpu",
+            "effective_precision": "fp64",
+            "matvec": {
+              "warm_median_s": 8.624978363513947e-06,
+              "warm_iqr_s": 5.83939254283905e-07
+            },
+            "local_cluster_warm_median_s": 0.026603083009831607
+          },
+          "nio6_3d8_ct": {
+            "dimensions": [
+              190,
+              120
+            ],
+            "problem_hash": "f9b75467fa11f237b9c7e45720a638bcac18676973b4cbb25d7e896cb6283180",
+            "status": "ok",
+            "cold_wall_s": 0.6771980420453474,
+            "warm_median_s": 0.6492893749382347,
+            "warm_iqr_s": 0.0018796669319272041,
+            "eigen_residual": 1.3987127542138207e-13,
+            "shifted_residual": 2.0705635559407936e-14,
+            "effective_backend": "numpy",
+            "effective_device": "cpu",
+            "effective_precision": "fp64",
+            "matvec": {
+              "warm_median_s": 9.874929673969746e-06,
+              "warm_iqr_s": 4.1606836020946503e-07
+            },
+            "local_cluster_warm_median_s": 0.22102725005242974
+          }
+        }
+      }
+    }
+  },
+  "strong_scaling": {
+    "host": "c1",
+    "s1_hubbard_ring": {
+      "runs": {
+        "numpy_t1": {
+          "source": "strong_cpu_s1_numpy_t1.json",
+          "ranks": 1,
+          "threads": 1,
+          "transport": "inprocess",
+          "requested_backend": "numpy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            134596
+          ],
+          "status": "ok",
+          "cold_wall_s": 17.717812447808683,
+          "warm_median_s": 17.36651990842074,
+          "warm_iqr_s": 0.003052511252462864,
+          "eigen_residual": 8.821010218795664e-07,
+          "matvec": {
+            "warm_median_s": 0.13744692876935005,
+            "warm_iqr_s": 0.00010618846863508224
+          },
+          "operation": "1 matvec + eigsh(k=1, tol=1e-6)",
+          "eigenvalue": -2.647599458541305,
+          "rank_peak_rss_bytes": {
+            "0": 125759488
+          }
+        }
+      },
+      "challenge": false,
+      "input_hash": "a902e7391d2862dcfe86e8d659047d89d8ccf104a926559e3480ca10daed335a"
+    },
+    "v24h6": {
+      "runs": {
+        "numba_t16": {
+          "source": "strong_cpu_v24h6_numba_t16.json",
+          "ranks": 1,
+          "threads": 16,
+          "transport": "inprocess",
+          "mode": "halo",
+          "requested_backend": "numba",
+          "requested_precision": "fp64",
+          "dimensions": [
+            134596,
+            255024
+          ],
+          "problem_hash": "157c11219db16b39c4d903c12fb09cf6a1a251d11ff4e92a2421a795d510e304",
+          "status": "unconverged",
+          "cold_wall_s": 123.15030403155833,
+          "warm_median_s": 126.40342840272933,
+          "warm_iqr_s": 0.3347123162820935,
+          "eigen_residual": 8.983634406462628e-12,
+          "shifted_residual": 8.002351811692339e-07,
+          "spectrum_relative_change": 1.1083631937397154,
+          "matvec": {
+            "warm_median_s": 0.0014877943322062492,
+            "warm_iqr_s": 6.149336695671082e-05
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.12170507945120335,
+            "warm_iqr_s": 0.005073328502476215
+          },
+          "effective_backend": "numba",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": null,
+          "reorthogonalization_s": 697.2982971295714
+        },
+        "gpu1_cupy_fp64": {
+          "source": "strong_gpu1_v24h6_cupy_fp64.json",
+          "ranks": 1,
+          "threads": 8,
+          "transport": "inprocess",
+          "mode": "halo",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            134596,
+            255024
+          ],
+          "problem_hash": "157c11219db16b39c4d903c12fb09cf6a1a251d11ff4e92a2421a795d510e304",
+          "status": "unconverged",
+          "cold_wall_s": 12.388128660619259,
+          "warm_median_s": 6.919665453955531,
+          "warm_iqr_s": 0.22647775523364544,
+          "eigen_residual": 8.98363002049434e-12,
+          "shifted_residual": 8.002351591447247e-07,
+          "spectrum_relative_change": 1.108363198119442,
+          "matvec": {
+            "warm_median_s": 0.0017522834241390228,
+            "warm_iqr_s": 0.000106077641248703
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.06359848752617836,
+            "warm_iqr_s": 0.00012452341616153717
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 800754688
+          },
+          "reorthogonalization_s": 16.6612391974777
+        },
+        "gpu1_cupy_mixed": {
+          "source": "strong_gpu1_v24h6_cupy_mixed.json",
+          "ranks": 1,
+          "threads": 8,
+          "transport": "inprocess",
+          "mode": "halo",
+          "requested_backend": "cupy",
+          "requested_precision": "mixed",
+          "dimensions": [
+            134596,
+            255024
+          ],
+          "problem_hash": "157c11219db16b39c4d903c12fb09cf6a1a251d11ff4e92a2421a795d510e304",
+          "status": "unconverged",
+          "cold_wall_s": 17.12489383853972,
+          "warm_median_s": 14.044224106706679,
+          "warm_iqr_s": 0.2511286735534668,
+          "eigen_residual": 8.98363002049434e-12,
+          "shifted_residual": 8.002351591447247e-07,
+          "spectrum_relative_change": 1.108363198119442,
+          "matvec": {
+            "warm_median_s": 0.001805923879146576,
+            "warm_iqr_s": 8.042808622121811e-05
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.06349705904722214,
+            "warm_iqr_s": 3.8953498005867004e-05
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 738587648
+          },
+          "reorthogonalization_s": 18.115791073068976,
+          "parity_passed": false,
+          "fallback_reason": "candidate eigen_residual 1.47812e-09 exceeds 1e-10",
+          "parity_s": 41.85824387986213,
+          "fallback_s": 41.09488068521023
+        },
+        "gpu1_torch_fp64": {
+          "source": "strong_gpu1_v24h6_torch_fp64.json",
+          "ranks": 1,
+          "threads": 8,
+          "transport": "inprocess",
+          "mode": "halo",
+          "requested_backend": "torch",
+          "requested_precision": "fp64",
+          "dimensions": [
+            134596,
+            255024
+          ],
+          "problem_hash": "157c11219db16b39c4d903c12fb09cf6a1a251d11ff4e92a2421a795d510e304",
+          "status": "unconverged",
+          "cold_wall_s": 8.048846167512238,
+          "warm_median_s": 6.657385258004069,
+          "warm_iqr_s": 0.012386233545839787,
+          "eigen_residual": 8.983630894144511e-12,
+          "shifted_residual": 8.002351700373407e-07,
+          "spectrum_relative_change": 1.1083631945033672,
+          "matvec": {
+            "warm_median_s": 0.0017503909766674042,
+            "warm_iqr_s": 3.156997263431549e-05
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.06354730296880007,
+            "warm_iqr_s": 2.3463740944862366e-05
+          },
+          "effective_backend": "torch",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/cuda:0": 742391808
+          },
+          "reorthogonalization_s": 15.890149366110563
+        },
+        "gpu2_cupy_fp64_halo": {
+          "source": "strong_gpu2_v24h6_cupy_fp64.json",
+          "ranks": 2,
+          "threads": 8,
+          "transport": "nccl",
+          "mode": "halo",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            134596,
+            255024
+          ],
+          "problem_hash": "157c11219db16b39c4d903c12fb09cf6a1a251d11ff4e92a2421a795d510e304",
+          "status": "unconverged",
+          "cold_wall_s": 4.151032360270619,
+          "warm_median_s": 2.3663356713950634,
+          "warm_iqr_s": 0.00847497209906578,
+          "eigen_residual": 8.983632538299405e-12,
+          "shifted_residual": 8.002351723499036e-07,
+          "spectrum_relative_change": 1.1083631947770745,
+          "matvec": {
+            "warm_median_s": 0.0008396739140152931,
+            "warm_iqr_s": 1.1000782251358032e-05,
+            "speedup": 2.0868618101515874,
+            "efficiency": 1.0434309050757937
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.01693378947675228,
+            "warm_iqr_s": 0.0004600575193762779,
+            "speedup": 3.7557150225287828,
+            "efficiency": 1.8778575112643914
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 416844288,
+            "rank1/1": 413575168
+          },
+          "reorthogonalization_s": 7.628453968092799,
+          "exchange_bytes": 7162262976,
+          "baseline_source": "strong_gpu1_v24h6_cupy_fp64.json",
+          "warm_time_ratio": 2.9242112763638772,
+          "strong_speedup": null,
+          "strong_efficiency": null
+        },
+        "gpu2_cupy_fp64_allgather": {
+          "source": "strong_gpu2_v24h6_cupy_fp64.json",
+          "ranks": 2,
+          "threads": 8,
+          "transport": "nccl",
+          "mode": "allgather",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            134596,
+            255024
+          ],
+          "problem_hash": "157c11219db16b39c4d903c12fb09cf6a1a251d11ff4e92a2421a795d510e304",
+          "status": "unconverged",
+          "cold_wall_s": 3.067285131663084,
+          "warm_median_s": 2.36244990862906,
+          "warm_iqr_s": 0.004447278566658497,
+          "eigen_residual": 8.983632538299405e-12,
+          "shifted_residual": 8.002351723499036e-07,
+          "spectrum_relative_change": 1.1083631947770745,
+          "matvec": {
+            "warm_median_s": 0.0008407356217503548,
+            "warm_iqr_s": 3.005377948284149e-06,
+            "speedup": 2.084226454555223,
+            "efficiency": 1.0421132272776115
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.0167355602607131,
+            "warm_iqr_s": 0.00018829107284545898,
+            "speedup": 3.8002006825834487,
+            "efficiency": 1.9001003412917243
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 426196480,
+            "rank1/1": 422927360
+          },
+          "reorthogonalization_s": 7.552267437800765,
+          "exchange_bytes": 11973206784,
+          "baseline_source": "strong_gpu1_v24h6_cupy_fp64.json",
+          "warm_time_ratio": 2.9290210254536335,
+          "strong_speedup": null,
+          "strong_efficiency": null
+        }
+      },
+      "challenge": false,
+      "input_hash": "7a10c82f16accda11b05aa92fdc397b2004c7a637c13a60bffcbd23fbb04186a",
+      "transport_comparison": {
+        "status": "measured",
+        "source": "strong_gpu2_v24h6_cupy_fp64.json",
+        "allgather_over_halo_matvec_time": 1.001264428627995,
+        "allgather_over_halo_krylov_time": 0.9882938655691142,
+        "halo_bytes": 7162262976,
+        "allgather_bytes": 11973206784
+      }
+    },
+    "v28h7": {
+      "runs": {
+        "gpu1_cupy_fp64": {
+          "source": "strong_gpu1_v28h7_cupy_fp64.json",
+          "ranks": 1,
+          "threads": 8,
+          "transport": "inprocess",
+          "mode": "halo",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            1184040,
+            2260440
+          ],
+          "problem_hash": "0d53942002fc08edc163ab8bbc5bd72805497de06a0d84c79dd0305466aea880",
+          "status": "unconverged",
+          "cold_wall_s": 35.791626770980656,
+          "warm_median_s": 26.130187964066863,
+          "warm_iqr_s": 0.24650653544813395,
+          "eigen_residual": 4.89214073579728e-12,
+          "shifted_residual": 6.610835245461089e-06,
+          "spectrum_relative_change": 0.8753652117909535,
+          "matvec": {
+            "warm_median_s": 0.002042945474386215,
+            "warm_iqr_s": 0.0002024974673986435
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.07537745125591755,
+            "warm_iqr_s": 5.2930787205696106e-05
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 7167564288
+          },
+          "reorthogonalization_s": 73.44478366523981
+        },
+        "gpu1_cupy_mixed": {
+          "source": "strong_gpu1_v28h7_cupy_mixed.json",
+          "ranks": 1,
+          "threads": 8,
+          "transport": "inprocess",
+          "mode": "halo",
+          "requested_backend": "cupy",
+          "requested_precision": "mixed",
+          "dimensions": [
+            1184040,
+            2260440
+          ],
+          "problem_hash": "0d53942002fc08edc163ab8bbc5bd72805497de06a0d84c79dd0305466aea880",
+          "status": "unconverged",
+          "cold_wall_s": 61.87847505416721,
+          "warm_median_s": 45.602149890735745,
+          "warm_iqr_s": 0.06288306601345539,
+          "eigen_residual": 4.89214073579728e-12,
+          "shifted_residual": 6.610835245461089e-06,
+          "spectrum_relative_change": 0.8753652117909535,
+          "matvec": {
+            "warm_median_s": 0.002072541043162346,
+            "warm_iqr_s": 7.770583033561707e-05
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.07475427072495222,
+            "warm_iqr_s": 0.00012126471847295761
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 6619032576
+          },
+          "reorthogonalization_s": 55.721506871283054,
+          "parity_passed": false,
+          "fallback_reason": "candidate eigen_residual 2.97151e-10 exceeds 1e-10",
+          "parity_s": 163.51802660431713,
+          "fallback_s": 156.2750214226544
+        },
+        "gpu1_torch_fp64": {
+          "source": "strong_gpu1_v28h7_torch_fp64.json",
+          "ranks": 1,
+          "threads": 8,
+          "transport": "inprocess",
+          "mode": "halo",
+          "requested_backend": "torch",
+          "requested_precision": "fp64",
+          "dimensions": [
+            1184040,
+            2260440
+          ],
+          "problem_hash": "0d53942002fc08edc163ab8bbc5bd72805497de06a0d84c79dd0305466aea880",
+          "status": "unconverged",
+          "cold_wall_s": 21.550119205377996,
+          "warm_median_s": 12.890393848530948,
+          "warm_iqr_s": 0.12324965931475163,
+          "eigen_residual": 4.892140988775915e-12,
+          "shifted_residual": 6.610835201732011e-06,
+          "spectrum_relative_change": 0.8753652064076369,
+          "matvec": {
+            "warm_median_s": 0.0020755883306264877,
+            "warm_iqr_s": 5.928054451942444e-05
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.0733943022787571,
+            "warm_iqr_s": 4.390440881252289e-05
+          },
+          "effective_backend": "torch",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/cuda:0": 7254048768
+          },
+          "reorthogonalization_s": 35.03361147083342
+        },
+        "gpu2_cupy_fp64_halo": {
+          "source": "strong_gpu2_v28h7_cupy_fp64.json",
+          "ranks": 2,
+          "threads": 8,
+          "transport": "nccl",
+          "mode": "halo",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            1184040,
+            2260440
+          ],
+          "problem_hash": "0d53942002fc08edc163ab8bbc5bd72805497de06a0d84c79dd0305466aea880",
+          "status": "unconverged",
+          "cold_wall_s": 14.283125577494502,
+          "warm_median_s": 5.947770747356117,
+          "warm_iqr_s": 0.004584907554090023,
+          "eigen_residual": 4.892140993385166e-12,
+          "shifted_residual": 6.610835443725922e-06,
+          "spectrum_relative_change": 0.8753652168465602,
+          "matvec": {
+            "warm_median_s": 0.0019738171249628067,
+            "warm_iqr_s": 1.2423843145370483e-05,
+            "speedup": 1.0350226718317235,
+            "efficiency": 0.5175113359158617
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.026844235137104988,
+            "warm_iqr_s": 5.664397031068802e-05,
+            "speedup": 2.8079567501525995,
+            "efficiency": 1.4039783750762997
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 3735430656,
+            "rank1/1": 3710533120
+          },
+          "reorthogonalization_s": 21.837591948919,
+          "exchange_bytes": 62417426304,
+          "baseline_source": "strong_gpu1_v28h7_cupy_fp64.json",
+          "warm_time_ratio": 4.39327423231337,
+          "strong_speedup": null,
+          "strong_efficiency": null
+        },
+        "gpu2_cupy_fp64_allgather": {
+          "source": "strong_gpu2_v28h7_cupy_fp64.json",
+          "ranks": 2,
+          "threads": 8,
+          "transport": "nccl",
+          "mode": "allgather",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            1184040,
+            2260440
+          ],
+          "problem_hash": "0d53942002fc08edc163ab8bbc5bd72805497de06a0d84c79dd0305466aea880",
+          "status": "unconverged",
+          "cold_wall_s": 13.105166737921536,
+          "warm_median_s": 6.041756667196751,
+          "warm_iqr_s": 0.0012014638632535934,
+          "eigen_residual": 4.892140993385166e-12,
+          "shifted_residual": 6.610835443725922e-06,
+          "spectrum_relative_change": 0.8753652168465602,
+          "matvec": {
+            "warm_median_s": 0.002110471948981285,
+            "warm_iqr_s": 4.984252154827118e-05,
+            "speedup": 0.9680040880772357,
+            "efficiency": 0.48400204403861785
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.027797872200608253,
+            "warm_iqr_s": 8.903630077838898e-05,
+            "speedup": 2.711626656599572,
+            "efficiency": 1.355813328299786
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 3818099200,
+            "rank1/1": 3793201664
+          },
+          "reorthogonalization_s": 21.789465841837227,
+          "exchange_bytes": 105504422400,
+          "baseline_source": "strong_gpu1_v28h7_cupy_fp64.json",
+          "warm_time_ratio": 4.324932201579499,
+          "strong_speedup": null,
+          "strong_efficiency": null
+        },
+        "gpu2_cupy_mixed_halo": {
+          "source": "strong_gpu2_v28h7_cupy_mixed.json",
+          "ranks": 2,
+          "threads": 8,
+          "transport": "nccl",
+          "mode": "halo",
+          "requested_backend": "cupy",
+          "requested_precision": "mixed",
+          "dimensions": [
+            1184040,
+            2260440
+          ],
+          "problem_hash": "0d53942002fc08edc163ab8bbc5bd72805497de06a0d84c79dd0305466aea880",
+          "status": "unconverged",
+          "cold_wall_s": 25.78591647837311,
+          "warm_median_s": 10.962548806332052,
+          "warm_iqr_s": 0.034104734659194946,
+          "eigen_residual": 4.892140993385166e-12,
+          "shifted_residual": 6.610835443725922e-06,
+          "spectrum_relative_change": 0.8753652168465602,
+          "matvec": {
+            "warm_median_s": 0.002013731747865677,
+            "warm_iqr_s": 1.9645318388938904e-05,
+            "speedup": 1.0292041357340669,
+            "efficiency": 0.5146020678670334
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.02708785980939865,
+            "warm_iqr_s": 5.978252738714218e-05,
+            "speedup": 2.7596964563075153,
+            "efficiency": 1.3798482281537576
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 3474796544,
+            "rank1/1": 3458940928
+          },
+          "reorthogonalization_s": 21.05784602276981,
+          "exchange_bytes": 34192441920,
+          "parity_passed": false,
+          "fallback_reason": "candidate eigen_residual 2.94769e-10 exceeds 1e-10",
+          "parity_s": 41.89885656069964,
+          "fallback_s": 35.66428610868752,
+          "baseline_source": "strong_gpu1_v28h7_cupy_mixed.json",
+          "warm_time_ratio": 4.159812712933656,
+          "strong_speedup": null,
+          "strong_efficiency": null
+        },
+        "gpu2_torch_fp64_halo": {
+          "source": "strong_gpu2_v28h7_torch_fp64.json",
+          "ranks": 2,
+          "threads": 8,
+          "transport": "nccl",
+          "mode": "halo",
+          "requested_backend": "torch",
+          "requested_precision": "fp64",
+          "dimensions": [
+            1184040,
+            2260440
+          ],
+          "problem_hash": "0d53942002fc08edc163ab8bbc5bd72805497de06a0d84c79dd0305466aea880",
+          "status": "unconverged",
+          "cold_wall_s": 11.30891928076744,
+          "warm_median_s": 3.844763269647956,
+          "warm_iqr_s": 0.005287122912704945,
+          "eigen_residual": 4.892140718943553e-12,
+          "shifted_residual": 6.6108352558359495e-06,
+          "spectrum_relative_change": 0.8753652187437615,
+          "matvec": {
+            "warm_median_s": 0.0018392270430922508,
+            "warm_iqr_s": 3.0827708542346954e-05,
+            "speedup": 1.1285112071519174,
+            "efficiency": 0.5642556035759587
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.026180570013821125,
+            "warm_iqr_s": 0.00012307893484830856,
+            "speedup": 2.803388247085954,
+            "efficiency": 1.401694123542977
+          },
+          "effective_backend": "torch",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/cuda:0": 3772776448,
+            "rank1/cuda:1": 3739222016
+          },
+          "reorthogonalization_s": 15.529821818694472,
+          "exchange_bytes": 62417426304,
+          "baseline_source": "strong_gpu1_v28h7_torch_fp64.json",
+          "warm_time_ratio": 3.3527145742086875,
+          "strong_speedup": null,
+          "strong_efficiency": null
+        }
+      },
+      "challenge": false,
+      "input_hash": "a1f9bb65c0badfaf924119d8bda29c7960cb1539a014b2d42cb80d1eef9ed316",
+      "transport_comparison": {
+        "status": "measured",
+        "source": "strong_gpu2_v28h7_cupy_fp64.json",
+        "allgather_over_halo_matvec_time": 1.0692337817370257,
+        "allgather_over_halo_krylov_time": 1.0355248364735532,
+        "halo_bytes": 62417426304,
+        "allgather_bytes": 105504422400
+      }
+    },
+    "v32h8": {
+      "runs": {
+        "gpu1_cupy_fp64_preflight": {
+          "source": "challenge_gpu1_v32h8_preflight.json",
+          "ranks": 1,
+          "threads": 8,
+          "transport": "inprocess",
+          "mode": "halo",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            10518300,
+            20195136
+          ],
+          "problem_hash": "3cbf069667de317f2cc9e2956c7850d978ca3d9fbf346edbc5912d97ddf3e6fb",
+          "status": "admitted",
+          "dry_run": true,
+          "limiting_allocation": "csr_construction",
+          "limiting_allocation_bytes": 46144867584,
+          "estimated_bytes": 58223590674,
+          "memory_limit_bytes": 63917441024,
+          "memory_headroom": 0.15,
+          "host_limit_bytes": 389714852659
+        },
+        "gpu2_cupy_fp64_halo": {
+          "source": "challenge_gpu2_v32h8_cupy_fp64.json",
+          "ranks": 2,
+          "threads": 8,
+          "transport": "nccl",
+          "mode": "halo",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            10518300,
+            20195136
+          ],
+          "problem_hash": "3cbf069667de317f2cc9e2956c7850d978ca3d9fbf346edbc5912d97ddf3e6fb",
+          "status": "unconverged",
+          "cold_wall_s": 145.6262227371335,
+          "warm_median_s": 46.11428303737193,
+          "warm_iqr_s": 0.0029288101941347122,
+          "eigen_residual": 2.280793191889749e-07,
+          "shifted_residual": 6.590545002605476e-06,
+          "spectrum_relative_change": 1.2826642003531885,
+          "matvec": {
+            "warm_median_s": 0.01076127402484417,
+            "warm_iqr_s": 0.00013310741633176804
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.13486298825591803,
+            "warm_iqr_s": 0.00012422259896993637
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 33754322944,
+            "rank1/1": 33534564864
+          },
+          "reorthogonalization_s": 173.84980371501297,
+          "exchange_bytes": 582039219552
+        }
+      },
+      "challenge": true,
+      "input_hash": "8c0eafb506072ac3a3bbdd847c78b2fb22ed4ae68a05d560f67629f010f24f7e",
+      "transport_comparison": {
+        "status": "halo_only",
+        "source": "challenge_gpu2_v32h8_cupy_fp64.json",
+        "halo_bytes": 582039219552,
+        "allgather_bytes": null
+      }
+    }
+  },
+  "weak_scaling": {
+    "host": "c1",
+    "v20h6": {
+      "runs": {
+        "gpu1_cupy_fp64": {
+          "source": "weak_gpu1_v20h6_cupy_fp64.json",
+          "ranks": 1,
+          "threads": 8,
+          "transport": "inprocess",
+          "mode": "halo",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            116280,
+            116280
+          ],
+          "problem_hash": "c383117b6d72b268c6fda602795b59dcc1d65822ee259fb4b49b0c1a2d6a43da",
+          "status": "ok",
+          "cold_wall_s": 7.674293648451567,
+          "warm_median_s": 6.74197101034224,
+          "warm_iqr_s": 0.0030140606686472893,
+          "eigen_residual": 1.7928253838550302e-12,
+          "shifted_residual": 1.1510744364719478e-14,
+          "spectrum_relative_change": 7.816101947847045e-15,
+          "matvec": {
+            "warm_median_s": 0.0018414007499814034,
+            "warm_iqr_s": 2.8012320399284363e-05
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.06339921709150076,
+            "warm_iqr_s": 5.7087279856204987e-05
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 401199616
+          },
+          "reorthogonalization_s": 16.118062027730048
+        },
+        "gpu2_cupy_fp64_halo": {
+          "source": "weak_gpu2_v20h6_cupy_fp64.json",
+          "ranks": 2,
+          "threads": 8,
+          "transport": "nccl",
+          "mode": "halo",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            232560,
+            232560
+          ],
+          "problem_hash": "1a01a4b810e0464ae511b853a52b782e9f0622522143f4f286b0fe29ac5545ad",
+          "status": "ok",
+          "cold_wall_s": 4.274243915453553,
+          "warm_median_s": 2.727513302117586,
+          "warm_iqr_s": 0.01864723116159439,
+          "eigen_residual": 2.270464192480517e-12,
+          "shifted_residual": 2.1163047149159696e-14,
+          "spectrum_relative_change": 1.509316238204936e-14,
+          "matvec": {
+            "warm_median_s": 0.0012591062113642693,
+            "warm_iqr_s": 4.278495907783508e-06,
+            "speedup": 1.4624665761804203,
+            "efficiency": 1.4624665761804203
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.02057094033807516,
+            "warm_iqr_s": 0.0002601649612188339,
+            "speedup": 3.0819795327564043,
+            "efficiency": 3.0819795327564043
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 411454976,
+            "rank1/1": 411786752
+          },
+          "reorthogonalization_s": 7.446855259127915,
+          "exchange_bytes": 12353587200,
+          "baseline_source": "weak_gpu1_v20h6_cupy_fp64.json",
+          "warm_time_ratio": 2.4718379943767497,
+          "weak_efficiency": 2.4718379943767497
+        },
+        "gpu2_cupy_fp64_allgather": {
+          "source": "weak_gpu2_v20h6_cupy_fp64.json",
+          "ranks": 2,
+          "threads": 8,
+          "transport": "nccl",
+          "mode": "allgather",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            232560,
+            232560
+          ],
+          "problem_hash": "1a01a4b810e0464ae511b853a52b782e9f0622522143f4f286b0fe29ac5545ad",
+          "status": "ok",
+          "cold_wall_s": 3.438155493699014,
+          "warm_median_s": 2.7247024215757847,
+          "warm_iqr_s": 0.013478254899382591,
+          "eigen_residual": 2.270464192480517e-12,
+          "shifted_residual": 2.1163047149159696e-14,
+          "spectrum_relative_change": 1.509316238204936e-14,
+          "matvec": {
+            "warm_median_s": 0.001259426586329937,
+            "warm_iqr_s": 1.0559335350990295e-05,
+            "speedup": 1.4620945515747628,
+            "efficiency": 1.4620945515747628
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.02086497750133276,
+            "warm_iqr_s": 0.0008095698431134224,
+            "speedup": 3.038547110220996,
+            "efficiency": 3.038547110220996
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 417036800,
+            "rank1/1": 417368576
+          },
+          "reorthogonalization_s": 7.341868658550084,
+          "exchange_bytes": 18530380800,
+          "baseline_source": "weak_gpu1_v20h6_cupy_fp64.json",
+          "warm_time_ratio": 2.4743880127809104,
+          "weak_efficiency": 2.4743880127809104
+        }
+      },
+      "challenge": false,
+      "input_hash": "bd866b10491159c15ade775f5b062e8c50e057703af9e7ff71e4d71cdf47f064",
+      "transport_comparison": {
+        "status": "measured",
+        "source": "weak_gpu2_v20h6_cupy_fp64.json",
+        "allgather_over_halo_matvec_time": 1.0002544463388205,
+        "allgather_over_halo_krylov_time": 1.0142938124570493,
+        "halo_bytes": 12353587200,
+        "allgather_bytes": 18530380800
+      }
+    },
+    "v24h7": {
+      "runs": {
+        "gpu1_cupy_fp64": {
+          "source": "weak_gpu1_v24h7_cupy_fp64.json",
+          "ranks": 1,
+          "threads": 8,
+          "transport": "inprocess",
+          "mode": "halo",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            1038312,
+            1038312
+          ],
+          "problem_hash": "c35985622cf7c1270b8a372ddd3b20bddf74f5b97ecf2b546cf06ff51bfb3b68",
+          "status": "ok",
+          "cold_wall_s": 25.390566784888506,
+          "warm_median_s": 19.850947316735983,
+          "warm_iqr_s": 0.04139880370348692,
+          "eigen_residual": 2.59249391310779e-11,
+          "shifted_residual": 1.7289469073155988e-13,
+          "spectrum_relative_change": 2.0550957707701394e-15,
+          "matvec": {
+            "warm_median_s": 0.001954833045601845,
+            "warm_iqr_s": 9.046867489814758e-05
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.07399606332182884,
+            "warm_iqr_s": 4.5144930481910706e-05
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 3644583424
+          },
+          "reorthogonalization_s": 55.11895840149373
+        },
+        "gpu2_cupy_fp64_halo": {
+          "source": "weak_gpu2_v24h7_cupy_fp64.json",
+          "ranks": 2,
+          "threads": 8,
+          "transport": "nccl",
+          "mode": "halo",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            2076624,
+            2076624
+          ],
+          "problem_hash": "59784de1ef29a22cedb318406d80e36514fb9b43497bbeb562e34a0105382def",
+          "status": "ok",
+          "cold_wall_s": 19.097568559460342,
+          "warm_median_s": 10.236962135881186,
+          "warm_iqr_s": 0.001980382949113846,
+          "eigen_residual": 3.000563832827357e-11,
+          "shifted_residual": 2.280912442359939e-13,
+          "spectrum_relative_change": 1.482364162522713e-14,
+          "matvec": {
+            "warm_median_s": 0.005711202509701252,
+            "warm_iqr_s": 1.021847128868103e-05,
+            "speedup": 0.34228046410213886,
+            "efficiency": 0.34228046410213886
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.059182033874094486,
+            "warm_iqr_s": 0.0001383395865559578,
+            "speedup": 1.2503129493530103,
+            "efficiency": 1.2503129493530103
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 3737966080,
+            "rank1/1": 3739055104
+          },
+          "reorthogonalization_s": 23.44200465362519,
+          "exchange_bytes": 101671511040,
+          "baseline_source": "weak_gpu1_v24h7_cupy_fp64.json",
+          "warm_time_ratio": 1.9391443529088757,
+          "weak_efficiency": 1.9391443529088757
+        },
+        "gpu2_cupy_fp64_allgather": {
+          "source": "weak_gpu2_v24h7_cupy_fp64.json",
+          "ranks": 2,
+          "threads": 8,
+          "transport": "nccl",
+          "mode": "allgather",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            2076624,
+            2076624
+          ],
+          "problem_hash": "59784de1ef29a22cedb318406d80e36514fb9b43497bbeb562e34a0105382def",
+          "status": "ok",
+          "cold_wall_s": 18.062952876091003,
+          "warm_median_s": 10.402057032100856,
+          "warm_iqr_s": 0.003812055103480816,
+          "eigen_residual": 3.000563832827357e-11,
+          "shifted_residual": 2.280912442359939e-13,
+          "spectrum_relative_change": 1.482364162522713e-14,
+          "matvec": {
+            "warm_median_s": 0.005923939868807793,
+            "warm_iqr_s": 3.334134817123413e-05,
+            "speedup": 0.3299886712042639,
+            "efficiency": 0.3299886712042639
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.06090582441538572,
+            "warm_iqr_s": 0.00021940842270851135,
+            "speedup": 1.2149258963669216,
+            "efficiency": 1.2149258963669216
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 3787805696,
+            "rank1/1": 3788894720
+          },
+          "reorthogonalization_s": 23.352072552777827,
+          "exchange_bytes": 152507266560,
+          "baseline_source": "weak_gpu1_v24h7_cupy_fp64.json",
+          "warm_time_ratio": 1.9083674753441318,
+          "weak_efficiency": 1.9083674753441318
+        }
+      },
+      "challenge": false,
+      "input_hash": "7055dae4473684e94775ee198f0646092adb011a2e6e78fb6cc804c8931c78e2",
+      "transport_comparison": {
+        "status": "measured",
+        "source": "weak_gpu2_v24h7_cupy_fp64.json",
+        "allgather_over_halo_matvec_time": 1.0372491360173584,
+        "allgather_over_halo_krylov_time": 1.0291269229604119,
+        "halo_bytes": 101671511040,
+        "allgather_bytes": 152507266560
+      }
+    },
+    "v26h8": {
+      "runs": {
+        "gpu1_cupy_fp64": {
+          "source": "weak_gpu1_v26h8_cupy_fp64.json",
+          "ranks": 1,
+          "threads": 8,
+          "transport": "inprocess",
+          "mode": "halo",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            4686825,
+            4686825
+          ],
+          "problem_hash": "6225536868c48ce8e5ca2244d5482908e6c7e82f012ddcc507c22a6a4b5ed2d8",
+          "status": "ok",
+          "cold_wall_s": 94.84145353082567,
+          "warm_median_s": 68.83298920094967,
+          "warm_iqr_s": 0.0804448239505291,
+          "eigen_residual": 1.4410024963959325e-12,
+          "shifted_residual": 1.4630858531026228e-14,
+          "spectrum_relative_change": 1.4554120868404923e-14,
+          "matvec": {
+            "warm_median_s": 0.003189053386449814,
+            "warm_iqr_s": 1.5116296708583832e-05
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.17279580794274807,
+            "warm_iqr_s": 0.00025192741304636
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 16673187840
+          },
+          "reorthogonalization_s": 195.022699826397
+        },
+        "gpu2_cupy_fp64_halo": {
+          "source": "weak_gpu2_v26h8_cupy_fp64.json",
+          "ranks": 2,
+          "threads": 8,
+          "transport": "nccl",
+          "mode": "halo",
+          "requested_backend": "cupy",
+          "requested_precision": "fp64",
+          "dimensions": [
+            9373650,
+            9373650
+          ],
+          "problem_hash": "9eb195c5c719c29a98cdae7431a9ae973278d13609748774d030c8fa514da7e0",
+          "status": "ok",
+          "cold_wall_s": 94.62894233223051,
+          "warm_median_s": 46.797519464977086,
+          "warm_iqr_s": 0.006012003868818283,
+          "eigen_residual": 2.4994572183899367e-12,
+          "shifted_residual": 2.3228159843321643e-14,
+          "spectrum_relative_change": 1.455412086840496e-14,
+          "matvec": {
+            "warm_median_s": 0.023599866777658463,
+            "warm_iqr_s": 0.000426354818046093,
+            "speedup": 0.13513014359338796,
+            "efficiency": 0.13513014359338796
+          },
+          "fixed_krylov": {
+            "warm_median_s": 0.23240368627011776,
+            "warm_iqr_s": 9.189173579216003e-05,
+            "speedup": 0.7435157794438392,
+            "efficiency": 0.7435157794438392
+          },
+          "effective_backend": "cupy",
+          "effective_precision": "fp64",
+          "peak_vram_bytes": {
+            "rank0/0": 17116535808,
+            "rank1/1": 17099627008
+          },
+          "reorthogonalization_s": 103.53771385550499,
+          "exchange_bytes": 497928288000,
+          "baseline_source": "weak_gpu1_v26h8_cupy_fp64.json",
+          "warm_time_ratio": 1.470868327806643,
+          "weak_efficiency": 1.470868327806643
+        }
+      },
+      "challenge": true,
+      "input_hash": "fa99b969ae89f466014b3a5d6658994ee48d77919b093d9e92b59083a8cc2596",
+      "transport_comparison": {
+        "status": "halo_only",
+        "source": "weak_gpu2_v26h8_cupy_fp64.json",
+        "halo_bytes": 497928288000,
+        "allgather_bytes": null
+      }
+    }
+  },
+  "orchestration": {
+    "mpi_tasks_4rank": {
+      "source": "mpi_tasks_4rank.json",
+      "host": "c1",
+      "ranks": 4,
+      "transport": "mpi",
+      "backend": "numpy",
+      "rank_hosts": [
+        "c1",
+        "c1",
+        "c1",
+        "c1"
+      ],
+      "complete": true,
+      "recovered_prefix": 4,
+      "cold_or_resumed_wall_s": 5.788322202861309,
+      "checkpoint_resume": {
+        "warm_median_s": 0.0033088959753513336,
+        "warm_iqr_s": 3.90736386179924e-05
+      },
+      "epoch": "epoch-36a05d48d391b8a557e53a680f381f964445bb546c6423bde34b5c230bbeee6e.json"
+    },
+    "slurm_array": {
+      "verify_source": "slurm_array_verify.json",
+      "verify_host": "c1",
+      "verify_elements": 4,
+      "generated_script": "slurm_array_generated_a6.sbatch",
+      "generated_script_nodelist": "a6",
+      "live": {
+        "source": "slurm_array_live_c1.json",
+        "host": "c1",
+        "job_id": "493641",
+        "job_array": "493641_[0-3]",
+        "array_spec": "0-3%2",
+        "partition": "c",
+        "backend": "cupy",
+        "device": "cuda",
+        "precision": "fp64",
+        "exit_code_source": "spec-s6d-archive.md",
+        "complete": true,
+        "recovered_prefix": 4,
+        "checkpoint_resume_med_s": 0.00681905634701252,
+        "epoch": "epoch-0342e4d2168e03481987af73a0b37a208ca6438214f55df0653c0fa269e41caa.json",
+        "elements": [
+          {
+            "array_task_id": 0,
+            "complete": false,
+            "recovered_prefix": 1,
+            "cold_or_resumed_wall_s": 5.712326082400978,
+            "checkpoint_resume_med_s": 0.0019158301874995232,
+            "exit_code": "0:0"
+          },
+          {
+            "array_task_id": 1,
+            "complete": false,
+            "recovered_prefix": 2,
+            "cold_or_resumed_wall_s": 11.344904710538685,
+            "checkpoint_resume_med_s": 0.0024646027013659477,
+            "exit_code": "0:0"
+          },
+          {
+            "array_task_id": 2,
+            "complete": false,
+            "recovered_prefix": 3,
+            "cold_or_resumed_wall_s": 5.871745474636555,
+            "checkpoint_resume_med_s": 0.0029333261772990227,
+            "exit_code": "0:0"
+          },
+          {
+            "array_task_id": 3,
+            "complete": true,
+            "recovered_prefix": 4,
+            "cold_or_resumed_wall_s": 11.333760673180223,
+            "checkpoint_resume_med_s": 0.00681905634701252,
+            "exit_code": "0:0"
+          }
+        ]
+      }
+    }
+  },
+  "negative_results_and_gaps": [
+    {
+      "topic": "small_cluster_crossover",
+      "status": "cpu_faster",
+      "finding": "For initial dimensions 45 and 190, single-thread c1 NumPy has the lowest warm predictor time of all six c1 configurations. Both CuPy mixed requests returned NumPy FP64 after failing the shifted-residual gate."
+    },
+    {
+      "topic": "strong_spectrum_convergence",
+      "status": "unconverged",
+      "finding": "With krylov_cap=64, the two-GPU halo spectrum changes are 1.10836 (v24h6), 0.87537 (v28h7) and 1.28266 (v32h8), above 1e-6. Their ground-state residuals are 8.983632538299405e-12, 4.892140993385166e-12 and 2.280793191889749e-7. The shifted residual exceeds 1e-8 in each case."
+    },
+    {
+      "topic": "strong_mixed_precision",
+      "status": "fp64_fallback",
+      "finding": "v24h6 on one GPU and v28h7 on one and two GPUs failed the 1e-10 eigen-residual gate. The v28h7 candidates reached 2.97151e-10 and 2.94769e-10 respectively. One-GPU cumulative parity/fallback costs were 163.52/156.28 s and two-GPU costs were 41.90/35.66 s. Strict replay still returned unconverged spectra."
+    },
+    {
+      "topic": "strong_elapsed_time",
+      "status": "unconverged",
+      "finding": "CuPy FP64 halo warm spectrum time ratios of 2.92 (v24h6) and 4.39 (v28h7) describe fixed-cap execution. Row sharding halves the vector working set per GPU, and the profiles show shorter reorthogonalization time. Improved cache residency is a possible explanation. Hardware cache counters were not collected."
+    },
+    {
+      "topic": "weak_matvec",
+      "status": "slower",
+      "finding": "Weak v24h7 and v26h8 matvecs slowed on two GPUs. For v26h8, 3.19 to 23.60 ms gives a 0.135 time ratio, the fixed Krylov block also slowed, and the full warm scan fell from 68.83 to 46.80 s."
+    },
+    {
+      "topic": "v24h6_cpu_numpy_t1",
+      "status": "cancelled",
+      "host": "c1",
+      "warm_median_s": null,
+      "reason": "Single-thread NumPy remained incomplete after more than eight minutes.",
+      "source": "spec-s6d-archive.md"
+    },
+    {
+      "topic": "v28h7_cpu_numba",
+      "status": "cancelled",
+      "host": "c1",
+      "warm_median_s": null,
+      "reason": "The CPU baseline was cancelled to avoid occupying a GPU allocation for a projected CPU loop of over an hour.",
+      "source": "spec-s6d-archive.md"
+    },
+    {
+      "topic": "challenge_coverage",
+      "status": "partial",
+      "finding": "v32h8 has a one-GPU memory preflight and a two-GPU halo execution. A measured one-GPU time and allgather comparisons for v32h8 and weak v26h8 are unavailable."
+    },
+    {
+      "topic": "jax",
+      "status": "unavailable",
+      "finding": "JAX was absent on phy-gpus and local macOS.",
+      "source": "spec-s6d-archive.md"
+    },
+    {
+      "topic": "multi_node_rdma_roce",
+      "status": "not_evaluated",
+      "finding": "The campaign covers a single-node two-GPU NVLink solve and single-node four-rank MPI task fan-out. CUHK CHPC requires interactive Duo 2FA.",
+      "source": "spec-s6d-archive.md"
+    },
+    {
+      "topic": "material_surrogate_release",
+      "status": "not_evaluated",
+      "finding": "The release tests exercise synthetic labels, simultaneous spectral coverage and native routing. These scaling runs supply no held-out material validation of a surrogate."
+    }
+  ],
+  "local_verification": {
+    "host": "local_mac",
+    "command": "VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=/Users/amadeus/Documents/ChatGPT/工作/NickelSim/src /opt/homebrew/anaconda3/bin/python -m pytest -q",
+    "pytest_summary": {
+      "passed": 308,
+      "skipped": 27,
+      "failed": 0,
+      "warnings": 4,
+      "elapsed_s": 152.52,
+      "output": "308 passed, 27 skipped, 4 warnings in 152.52s (0:02:32)"
+    },
+    "skips_by_dependency": {
+      "edrixs": 2,
+      "jax": 7,
+      "torch": 12,
+      "mpi4py": 1,
+      "cupy": 5
+    },
+    "warning_reason": "Deprecated nickelsim compatibility package and CLI.",
+    "timing_scope": "Full local suite run used to populate the archive. The post-edit verification reruns the same command and has its own wall time."
+  }
+}

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-import h5py
+from mattercu.contracts._hdf5 import require_h5py
 import numpy as np
 from scipy.integrate import trapezoid
 
@@ -201,6 +201,7 @@ class RIXSSpectrum:
         """Write versioned RIXSSpectrum and full provenance metadata to HDF5."""
         p = Path(path)
         p.parent.mkdir(parents=True, exist_ok=True)
+        h5py = require_h5py()
         with h5py.File(p, "w") as f:
             f.create_dataset("q_rlu", data=self.q_rlu)
             f.create_dataset("q_cart", data=self.q_cart)
@@ -217,6 +218,7 @@ class RIXSSpectrum:
     @classmethod
     def from_hdf5(cls, path: str | Path) -> RIXSSpectrum:
         """Load RIXSSpectrum from a versioned HDF5 file."""
+        h5py = require_h5py()
         with h5py.File(path, "r") as f:
             return cls(
                 q_rlu=np.array(f["q_rlu"], dtype=np.float64),

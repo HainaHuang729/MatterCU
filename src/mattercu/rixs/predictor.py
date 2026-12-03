@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Sequence
 
-import h5py
+from mattercu.contracts._hdf5 import require_h5py
 import numpy as np
 from scipy.integrate import trapezoid
 from scipy.signal import find_peaks
@@ -21,12 +21,13 @@ from mattercu.contracts.prediction_config import (
     ProvenanceViolationError,
     validate_prediction_config,
 )
-from mattercu.contracts.quantum_solver import MemoryBudgetExceededError
+from mattercu.contracts.quantum_solver import MemoryBudgetExceededError, ProfiledQuantumSolver, sample_rng, SEED_SCHEME
 from mattercu.electronic.abinitio_params import MissingMicroscopicParameterError
 from mattercu.contracts.rixs_channels import PhononCouplingData, ScanCondition, bin_edges_from_centers
 from mattercu.hamiltonian.spin import ExchangeBond, SpinHamiltonian
 from mattercu.quantum.cluster_multiplet import EigenstateKH, NiOClusterRIXSModel
-from mattercu.quantum.matrix_free_fock import MatrixFreeKrylovRIXSSolver
+from mattercu.quantum.fock_problem import build_fock_problem
+from mattercu.backends.fock import build_fock_solver
 from mattercu.quantum.ni2o11_cluster import (
     HAS_EDRIXS as HAS_NI2O11_EDRIXS,
     Ni2O11ClusterModel,
@@ -292,9 +293,23 @@ class RIXSPredictionResult:
     channel_spectra: dict[str, np.ndarray] = field(default_factory=dict)
     loss_edges_ev: np.ndarray | None = None
 
+    def to_npz(self, path: str | Path) -> Path:
+        """Write scan arrays, channel spectra and UQ bands alongside their JSON provenance."""
+        p = Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        arrays = {name: v for name, v in vars(self).items() if isinstance(v, np.ndarray)}
+        arrays.update({"channel_" + k: v for k, v in self.channel_spectra.items()})
+        arrays.update({"uq_" + k: v for k, v in self.uq_bands.items() if isinstance(v, np.ndarray)})
+        summary = {k: v for k, v in self.uq_bands.items() if not isinstance(v, np.ndarray)}
+        with p.open("wb") as stream:
+            np.savez(stream, **arrays, uq_summary=json.dumps(summary), metadata=json.dumps(self.metadata),
+                     scan_conditions=json.dumps([s.to_dict() for s in self.scan_conditions]))
+        return p
+
     def to_hdf5(self, path: str | Path) -> Path:
         p = Path(path)
         p.parent.mkdir(parents=True, exist_ok=True)
+        h5py = require_h5py()
         with h5py.File(p, "w") as f:
             f.create_dataset("ominc_ev", data=self.ominc_ev)
             f.create_dataset("eloss_ev", data=self.eloss_ev)
@@ -351,6 +366,7 @@ class RIXSPredictionResult:
     @classmethod
     def from_hdf5(cls, path: str | Path):
         """Load both condition-resolved predictions and legacy map-only files."""
+        h5py = require_h5py()
         with h5py.File(path, "r") as f:
             def read_json(key, default):
                 name = key+"_json"
@@ -478,7 +494,8 @@ class RIXSPredictionResult:
 class UnifiedRIXSPredictor:
     """Shared A/B/C Kramers-Heisenberg + collective response + UQ prediction engine."""
 
-    def __init__(self, library: LiteratureLibrary | None = None) -> None:
+    def __init__(self, library: LiteratureLibrary | None = None, *, fock_solver_factory=build_fock_solver) -> None:
+        self.fock_solver_factory = fock_solver_factory
         self.library = library or LiteratureLibrary()
 
     def _prepare_parameters(
@@ -589,11 +606,11 @@ class UnifiedRIXSPredictor:
         return np.asarray(value, dtype=np.complex128)
 
     @staticmethod
-    def _build_cluster_model(
+    def _cluster_parameters(
         cfg: PredictionConfig,
         prov: dict[str, Any],
         overrides: dict[str, Any] | None = None,
-    ) -> NiOClusterRIXSModel:
+    ) -> dict[str, Any]:
         p = {k: v.value for k, v in cfg.parameters.items()}
         if overrides:
             p.update(overrides)
@@ -632,7 +649,7 @@ class UnifiedRIXSPredictor:
             else None
         )
 
-        return NiOClusterRIXSModel(
+        return dict(
             model_type=cfg.channels.local_model_type,  # type: ignore[arg-type]
             crystal_field_ev=cf_mat,
             zeta_3d_ev=float(p["zeta_3d_ev"]),
@@ -659,15 +676,28 @@ class UnifiedRIXSPredictor:
         )
 
     @classmethod
+    def _build_cluster_model(cls, cfg, prov, overrides=None):
+        return NiOClusterRIXSModel(**cls._cluster_parameters(cfg, prov, overrides))
+
     def _build_local_solver(
-        cls,
+        self,
         cfg: PredictionConfig,
         prov: dict[str, Any],
         geom: RIXSGeometry,
         overrides: dict[str, Any] | None = None,
-    ) -> tuple[Any, NiOClusterRIXSModel | None]:
+    ) -> tuple[Any, Any]:
         """Instantiate the configured quantum solver backend and check pre-flight memory budget."""
         backend = str(cfg.channels.quantum_backend)
+        if backend == "matrix_free_fock":
+            if cfg.channels.local_model_type == "ni2o11_40orb" or cfg.channels.use_external_edrixs:
+                raise ValueError("External EDRIXS requires its own quantum backend")
+            problem = build_fock_problem(**self._cluster_parameters(cfg, prov, overrides),
+                                         temperature_k=cfg.temperature_k,
+                                         manifold_dim=cfg.channels.exclude_local_gs_manifold_dim)
+            solver = self.fock_solver_factory(problem, execution=cfg.channels.fock_execution,
+                                              max_krylov_steps=cfg.channels.max_krylov_steps,
+                                              max_memory_mb=cfg.channels.max_solver_memory_mb)
+            return solver, solver
         if backend == "edrixs_ni2o11" or cfg.channels.local_model_type == "ni2o11_40orb":
             eff_params = dict(cfg.parameters)
             if overrides:
@@ -724,7 +754,7 @@ class UnifiedRIXSPredictor:
             )
             return adapter, None
 
-        cluster = cls._build_cluster_model(cfg, prov, overrides=overrides)
+        cluster = self._build_cluster_model(cfg, prov, overrides=overrides)
         if backend == "dense":
             solver: Any = cluster
         elif backend == "schur":
@@ -732,12 +762,6 @@ class UnifiedRIXSPredictor:
         elif backend == "lanczos":
             solver = DirectLanczosRIXSSolver.from_cluster_model(
                 cluster, default_max_steps=int(cfg.channels.max_krylov_steps)
-            )
-        elif backend == "matrix_free_fock":
-            solver = MatrixFreeKrylovRIXSSolver.from_cluster_model(
-                cluster,
-                max_krylov_steps=int(cfg.channels.max_krylov_steps),
-                max_memory_mb=float(cfg.channels.max_solver_memory_mb),
             )
         else:
             raise ValueError(f"Unsupported quantum_backend '{backend}'")
@@ -863,52 +887,61 @@ class UnifiedRIXSPredictor:
         data.legacy_sampled_local = (legacy_grid and cfg.channels.include_local_multiplet
                                      and not cfg.channels.include_collective_magnon and not cfg.channels.include_collective_phonon
                                      and data.block_provider is None)
-        if conditions is None:
-            qlist = cfg.geometry.q_rlu_list
-            qref = qlist[len(qlist)//2]
-            base = ScanCondition(geom.omega_in_ev, qref, geom, cfg.geometry.crystal_orientation,
-                                 cfg.geometry.pol_in, cfg.geometry.pol_out, cfg.temperature_k)
-            grid = np.asarray(cfg.geometry.ominc_ev)
-            anchor = grid[0]
-            if solver is not None:
-                xas = solver.compute_xas(grid, forward.analysed_conditions(base)[0].polarizations()[0], cfg.temperature_k)
-                anchor = float(grid[np.argmax(xas)])
-            rows = {}
-            def append(energy, q, pol):
-                row = replace(base, ein_ev=float(energy), geometry=replace(geom, omega_in_ev=float(energy)),
-                              q_rlu=q, pol_in=pol)
-                rows.setdefault(json.dumps(row.to_dict(), sort_keys=True), row)
-            for energy in grid:
-                for q in [qref, *qlist]:
-                    append(energy, q, base.pol_in)
-            for pol in ("pi", "sigma", "CL", "CR"):
-                append(anchor, qref, pol)
-            conditions = tuple(rows.values())
+        def evaluate(conditions):
+            if conditions is None:
+                qlist = cfg.geometry.q_rlu_list
+                qref = qlist[len(qlist)//2]
+                base = ScanCondition(geom.omega_in_ev, qref, geom, cfg.geometry.crystal_orientation,
+                                     cfg.geometry.pol_in, cfg.geometry.pol_out, cfg.temperature_k)
+                grid = np.asarray(cfg.geometry.ominc_ev)
+                anchor = grid[0]
+                if solver is not None:
+                    xas = solver.compute_xas(grid, forward.analysed_conditions(base)[0].polarizations()[0], cfg.temperature_k)
+                    anchor = float(grid[np.argmax(xas)])
+                rows = {}
+                def append(energy, q, pol):
+                    row = replace(base, ein_ev=float(energy), geometry=replace(geom, omega_in_ev=float(energy)),
+                                  q_rlu=q, pol_in=pol)
+                    rows.setdefault(json.dumps(row.to_dict(), sort_keys=True), row)
+                for energy in grid:
+                    for q in [qref, *qlist]:
+                        append(energy, q, base.pol_in)
+                for pol in ("pi", "sigma", "CL", "CR"):
+                    append(anchor, qref, pol)
+                conditions = tuple(rows.values())
 
-        spectrum = forward.evaluate_scan(cfg, data, conditions, bin_edges_from_centers(eloss))
-        scans = spectrum.scan_conditions
-        def fixed(scan, varying):
-            fields = scan.to_dict()
-            if fields["geometry"]:
-                fields["geometry"].pop("omega_in_ev")
-            for key in varying:
-                fields.pop(key)
-            return fields
-        def matching(scan, varying):
-            ref = fixed(scan, varying)
-            return [i for i, s in enumerate(scans) if fixed(s, varying) == ref]
-        map_rows = matching(scans[0], ("ein_ev",))
-        rows_by_energy = {scans[i].ein_ev: i for i in map_rows}
-        map_rows = [rows_by_energy[e] for e in sorted(rows_by_energy)]
-        grid = np.array([scans[i].ein_ev for i in map_rows])
-        first = scans[map_rows[0]]
-        ein = forward.analysed_conditions(first)[0].polarizations()[0]
-        xas = solver.compute_xas(grid, ein, first.temperature_k) if solver is not None else np.zeros(len(grid))
-        if solver is None:
-            spectrum.missing_channels.append("xas")
-            spectrum.channel_sources["xas"] = dict(status="missing", reason="No local XAS solver for the supplied channels")
-        return dict(solver=solver, spectrum=spectrum, map_rows=map_rows, matching=matching,
-                    xas_intrinsic=xas, grid=grid, extra_assumptions=extra, input_hashes=data.input_hashes)
+            spectrum = forward.evaluate_scan(cfg, data, conditions, bin_edges_from_centers(eloss))
+            scans = spectrum.scan_conditions
+            def fixed(scan, varying):
+                fields = scan.to_dict()
+                if fields["geometry"]:
+                    fields["geometry"].pop("omega_in_ev")
+                for key in varying:
+                    fields.pop(key)
+                return fields
+            def matching(scan, varying):
+                ref = fixed(scan, varying)
+                return [i for i, s in enumerate(scans) if fixed(s, varying) == ref]
+            map_rows = matching(scans[0], ("ein_ev",))
+            rows_by_energy = {scans[i].ein_ev: i for i in map_rows}
+            map_rows = [rows_by_energy[e] for e in sorted(rows_by_energy)]
+            grid = np.array([scans[i].ein_ev for i in map_rows])
+            first = scans[map_rows[0]]
+            ein = forward.analysed_conditions(first)[0].polarizations()[0]
+            xas = solver.compute_xas(grid, ein, first.temperature_k) if solver is not None else np.zeros(len(grid))
+            if solver is None:
+                spectrum.missing_channels.append("xas")
+                spectrum.channel_sources["xas"] = dict(status="missing", reason="No local XAS solver for the supplied channels")
+            return dict(solver=solver, spectrum=spectrum, map_rows=map_rows, matching=matching,
+                        xas_intrinsic=xas, grid=grid, extra_assumptions=extra, input_hashes=data.input_hashes)
+
+        previous_reason = getattr(solver, "reason", None)
+        accepted = getattr(solver, "accepted_emissions", 0)
+        state = evaluate(conditions)
+        if previous_reason is None and getattr(solver, "reason", None) and getattr(solver, "accepted_emissions", 0) > accepted:
+            # Re-select the nominal resonance and replay all emitted channels on strict fallback.
+            state = evaluate(conditions)
+        return state
 
     def predict(
         self,
@@ -918,6 +951,7 @@ class UnifiedRIXSPredictor:
         edrixs_workdir: str | Path | None = None,
         *, conditions: Sequence[ScanCondition] | None = None,
         channel_inputs: forward.ForwardInputs | dict | None = None,
+        parameter_rng: np.random.Generator | None = None,
     ) -> RIXSPredictionResult:
         """Predict declared scans. The legacy energy map fixes all coordinates except E_in."""
         supplied = vars(channel_inputs) if isinstance(channel_inputs, forward.ForwardInputs) else channel_inputs
@@ -935,7 +969,25 @@ class UnifiedRIXSPredictor:
             conditions = tuple(ScanCondition.from_dict(c) if isinstance(c, dict) else c for c in conditions)
         args = dict(channel_inputs=channel_inputs, phonon_bands=phonon_bands,
                     edrixs_workdir=edrixs_workdir, legacy_grid=legacy_grid)
-        nominal = self._evaluate_forward_state(cfg, prov, mat, conditions=conditions, **args)
+        scalar_unc_params = [
+            k for k, v in sorted(cfg.parameters.items())
+            if isinstance(v.value, (int, float)) and v.uncertainty > 0.0 and k not in ("edge_energy_ev", "scf_total_energy_ry")
+        ]
+        vector_unc_params = (
+            [
+                k for k, v in sorted(cfg.parameters.items())
+                if isinstance(v.value, (list, tuple, np.ndarray)) and v.uncertainty > 0.0
+            ]
+            if cfg.uncertainty.vector_uncertainty_enabled
+            else []
+        )
+        cov_names = list((cfg.uncertainty.parameter_covariance or {}).get("names", []))
+        sampled_names = sorted(set(scalar_unc_params) | set(vector_unc_params) | {n.split("[")[0] for n in cov_names})
+
+        # A manifest can evaluate one global sample as its own recoverable task.
+        overrides = (_sample_parameter_overrides(cfg, parameter_rng, scalar_unc_params, vector_unc_params)
+                     if parameter_rng is not None else None)
+        nominal = self._evaluate_forward_state(cfg, prov, mat, conditions=conditions, overrides=overrides, **args)
         spec = nominal["spectrum"]
         scans = spec.scan_conditions
         solver = nominal["solver"]
@@ -987,37 +1039,29 @@ class UnifiedRIXSPredictor:
         peak_table.sort(key=lambda r: r["height"], reverse=True)
 
         # Unified single-ForwardModel full-channel UQ (scalar, vector, correlated covariance)
-        rng = np.random.default_rng(int(cfg.uncertainty.seed))
         uq_slices: list[np.ndarray] = [res_slice.copy()]
         uq_maps: list[np.ndarray] = [spec.instrument_spectrum] if cfg.uncertainty.propagate_full_2d_uq else []
         uq_peaks: list[float] = [float(eloss[int(np.argmax(res_slice))])]
 
-        scalar_unc_params = [
-            k for k, v in cfg.parameters.items()
-            if isinstance(v.value, (int, float)) and v.uncertainty > 0.0 and k not in ("edge_energy_ev", "scf_total_energy_ry")
-        ]
-        vector_unc_params = (
-            [
-                k for k, v in cfg.parameters.items()
-                if isinstance(v.value, (list, tuple, np.ndarray)) and v.uncertainty > 0.0
-            ]
-            if cfg.uncertainty.vector_uncertainty_enabled
-            else []
-        )
-        cov_names = list((cfg.uncertainty.parameter_covariance or {}).get("names", []))
-        sampled_names = sorted(set(scalar_unc_params) | set(vector_unc_params) | {n.split("[")[0] for n in cov_names})
-
         n_mc_executed = 0
+        unconverged_samples = []
+        omitted_thermal_states = 0
         converged_mcse = False
         peak_mcse_mev = 0.0
         quantile_band_mcse = 0.0
-        if cfg.uncertainty.propagate_parameter_uq and (scalar_unc_params or vector_unc_params or cov_names):
+        if parameter_rng is None and cfg.uncertainty.propagate_parameter_uq and sampled_names:
             n_budget = min(max(int(cfg.uncertainty.n_mc_samples), 4), max(int(cfg.uncertainty.max_mc_samples), 4))
             mcse_tol = float(cfg.uncertainty.mcse_tol_mev)
             q_tol = float(cfg.uncertainty.quantile_mcse_tol)
             for idx_mc in range(n_budget):
+                rng = sample_rng(cfg.uncertainty.seed, idx_mc, 0)
                 ov = _sample_parameter_overrides(cfg, rng, scalar_unc_params, vector_unc_params)
                 draw = self._evaluate_forward_state(cfg, prov, mat, conditions=scans, overrides=ov, **args)
+                if isinstance(draw["solver"], ProfiledQuantumSolver):
+                    diag = draw["solver"].solver_diagnostics()
+                    omitted_thermal_states = max(omitted_thermal_states, diag.omitted_thermal_states)
+                    if not diag.converged:
+                        unconverged_samples.append(idx_mc)
                 drawn_spectrum = draw["spectrum"].instrument_spectrum
                 d_slice = drawn_spectrum[reference_row]
                 uq_slices.append(d_slice)
@@ -1066,12 +1110,15 @@ class UnifiedRIXSPredictor:
             "peak_mcse_mev": peak_mcse_mev,
             "quantile_band_mcse": quantile_band_mcse,
             "n_mc_executed": int(n_mc_executed),
+            "unconverged_sample_ids": unconverged_samples,
+            "max_omitted_thermal_states": omitted_thermal_states,
             "converged_mcse": bool(converged_mcse),
             "sampled_parameters": sampled_names,
             "correlated_covariance_used": bool(cov_names),
             "channels_recomputed_in_uq": True,
             "uq_type": "unified_forward_model_full_channel",
             "rng_seed": int(cfg.uncertainty.seed),
+            "seed_scheme": SEED_SCHEME,
         }
         if uq_maps:
             map_stack = np.stack(uq_maps, axis=0)
@@ -1081,6 +1128,7 @@ class UnifiedRIXSPredictor:
                 uq_bands["map_"+name] = values[map_rows]
 
         diag_dict = solver.solver_diagnostics().to_dict() if hasattr(solver, "solver_diagnostics") else {}
+        solver_profile = solver.profile_report().to_dict() if isinstance(solver, ProfiledQuantumSolver) else None
         prov["assumptions_used"] = sorted(set(extra_assumptions))
         widths = np.diff(spec.loss_edges_ev)
         total = max(float(np.sum(spec.intrinsic_spectrum @ widths)), 1e-30)
@@ -1126,7 +1174,8 @@ class UnifiedRIXSPredictor:
             missing_channels=spec.missing_channels,
             scan_conditions=scans, intrinsic_spectrum=spec.intrinsic_spectrum,
             instrument_spectrum=spec.instrument_spectrum, channel_sources=spec.channel_sources,
-            truncations=spec.truncations, channel_spectra=spec.channels, loss_edges_ev=spec.loss_edges_ev,
+            truncations=sorted(set(spec.truncations).union(diag_dict.get("truncation_notes", ()))),
+            channel_spectra=spec.channels, loss_edges_ev=spec.loss_edges_ev,
             assumptions_used=prov["assumptions_used"],
             provenance_report=prov,
             parameters={k: v.to_dict() for k, v in cfg.parameters.items()},
@@ -1149,5 +1198,7 @@ class UnifiedRIXSPredictor:
                 "legacy_map_convention": "sampled_local_analyser_mean" if spec.legacy_local_density is not None else "scan_slice",
                 "input_hashes": nominal["input_hashes"],
                 "solver_diagnostics": diag_dict,
+                **({"solver_profile": solver_profile, "resource_plan": solver.resource_plan().to_dict()}
+                   if solver_profile is not None else {}),
             },
         )

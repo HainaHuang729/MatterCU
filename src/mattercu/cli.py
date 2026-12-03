@@ -32,6 +32,7 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
         help="Run unified A/B/C RIXS prediction (ab_initio, literature_constrained, sample_constrained).",
     )
     pred_p.add_argument("config", type=str, help="Path to PredictionConfig YAML file.")
+    pred_p.add_argument("--format", choices=("hdf5", "npz"), default="hdf5", help="Prediction array format.")
     pred_p.add_argument(
         "--mode",
         choices=["ab_initio", "literature_constrained", "sample_constrained"],
@@ -106,7 +107,7 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     if args.command == "predict-rixs":
         import yaml
         from mattercu.contracts.prediction_config import PredictionConfig
-        from mattercu.rixs.predictor import UnifiedRIXSPredictor
+        from mattercu.workflows import build_predictor
 
         cfg_path = Path(args.config)
         raw_yaml = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
@@ -124,9 +125,12 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
         elif not isinstance(raw_yaml, dict) or "strict_physics" not in raw_yaml:
             cfg.strict_physics = True
 
-        result = UnifiedRIXSPredictor().predict(cfg)
+        result = build_predictor().predict(cfg)
         out_dir = Path(args.out_dir)
-        h5_path = result.to_hdf5(out_dir / "rixs_prediction.h5")
+        if args.format == "npz":
+            array_path = result.to_npz(out_dir / "rixs_prediction.npz")
+        else:
+            array_path = result.to_hdf5(out_dir / "rixs_prediction.h5")
         csv_paths = result.to_csv(out_dir)
         png_path = result.plot_2d_map(out_dir / "rixs_2d_prediction.png")
         rep_path = result.write_report(out_dir / "rixs_provenance_report.json")
@@ -134,7 +138,7 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
             f"Completed {result.mode} ({result.evaluation_class}) RIXS prediction for "
             f"{result.material} [{result.edge}] | data_category={result.provenance_report['data_category']}"
         )
-        print(f"Outputs: {h5_path}, {csv_paths['slice_csv']}, {png_path}, {rep_path}")
+        print(f"Outputs: {array_path}, {csv_paths['slice_csv']}, {png_path}, {rep_path}")
         return 0
 
     if args.command == "doctor":

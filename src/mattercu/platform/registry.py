@@ -96,8 +96,8 @@ def _pkg_version(pkg: str) -> str | None:
 
 def run_platform_doctor() -> dict[str, Any]:
     """Inspect core dependencies, optional HPC/ab-initio tools, plugin registry, and capability matrix."""
-    core_pkgs = ("numpy", "scipy", "matplotlib", "h5py", "pyyaml")
-    opt_pkgs = ("numba", "jax", "ase", "pymatgen", "spglib", "phonopy", "edrixs")
+    core_pkgs = ("numpy", "scipy", "matplotlib", "pyyaml")
+    opt_pkgs = ("h5py", "mpi4py", "numba", "jax", "ase", "pymatgen", "spglib", "phonopy", "edrixs")
     cli_bins = ("pw.x", "hp.x", "wannier90.x", "pw2wannier90.x", "TB2J_wann.py", "phonopy")
 
     core_status = {p: _pkg_version(p) for p in core_pkgs}

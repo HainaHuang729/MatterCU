@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any, Sequence
 
-import h5py
+from mattercu.contracts._hdf5 import require_h5py
 import numpy as np
 
 from mattercu.constants import HBAR_MEV_PS
@@ -338,6 +338,7 @@ def _load_external_source(source: str | Path | dict[str, Any]) -> dict[str, Any]
     p = Path(source)
     if p.suffix in (".h5", ".hdf5"):
         out: dict[str, Any] = {}
+        h5py = require_h5py()
         with h5py.File(p, "r") as f:
             for k in f.keys():
                 out[k] = np.array(f[k])

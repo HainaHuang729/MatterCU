@@ -6,6 +6,8 @@ import importlib
 from typing import Any
 
 _LAZY_MAP: dict[str, tuple[str, str]] = {
+    "ValidatedNativeSolver": ("mattercu.emulator.multi_fidelity", "ValidatedNativeSolver"),
+    "conformal_quantile": ("mattercu.emulator.multi_fidelity", "conformal_quantile"),
     "EmulatorPrediction": ("mattercu.emulator.multi_fidelity", "EmulatorPrediction"),
     "ExcitationChannel": ("mattercu.emulator.multi_fidelity", "ExcitationChannel"),
     "FidelitySpec": ("mattercu.emulator.multi_fidelity", "FidelitySpec"),

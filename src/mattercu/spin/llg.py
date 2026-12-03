@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import h5py
+from mattercu.contracts._hdf5 import require_h5py
 import numpy as np
 
 from mattercu.constants import HBAR_MEV_PS, KB_MEV_PER_K
@@ -216,6 +216,7 @@ class LLGSimulator:
 
         p = Path(path)
         p.parent.mkdir(parents=True, exist_ok=True)
+        h5py = require_h5py()
         with h5py.File(p, "w") as f:
             f.create_dataset("spins", data=self.spins)
             f.attrs["step_count"] = self.step_count
@@ -230,6 +231,7 @@ class LLGSimulator:
         """Restore spin configuration, time, step count, and RNG state from HDF5."""
         import json
 
+        h5py = require_h5py()
         with h5py.File(path, "r") as f:
             loaded_spins = np.array(f["spins"], dtype=np.float64)
             if loaded_spins.shape != self.spins.shape:

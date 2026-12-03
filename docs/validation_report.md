@@ -533,3 +533,82 @@ The ED fixture has three rows at 0 K, including a matched $\sigma,\pi$ pair and 
 - **Historical evidence.** The Issue #8 SCO **`0.211057 -> 0.005039`** metric is recovery of an injected synthetic DHO by a target-fitted DHO. That comparison is **in-sample**. The historical **86.71 meV** private cross-material transfer MAE remains independently unverified in the public repo. No authorized external manifest was available for S4, so its private evaluation is `not_evaluated`. [Issue #8 synthetic archive](../benchmarks/results/issue8_cu_l3_qscan_benchmark.json) · [historical report](#issue6-issue8) · [S4 evidence status](../benchmarks/results/s4_microscopic_rixs_benchmark.json)
 
 **Test verification.** The full single-threaded suite finished with **250 passed, 5 skipped, 0 failed** in 148.88 s. Three skips require JAX and two require external `edrixs`. The four warnings concern the deprecated `nickelsim` compatibility API. Regenerating the S4 archive produced a byte-identical JSON file. [Frozen CLI and archive tests](../tests/test_s4_frozen_benchmark.py) · [S4 results](../benchmarks/results/s4_microscopic_rixs_benchmark.json)
+
+---
+
+<a id="s6-hpc-scaling"></a>
+
+## 25. Wave 2 S6 HPC scaling, resident GPU Krylov, distributed strong/weak scaling & surrogate release (Issue #15)
+
+On `phy-gpus` node `c1`, one-thread NumPy finished both small-cluster predictions faster than any tested A800 configuration. On the larger fixed-size `v28h7` problem, two A800s reduced the warm CuPy FP64 spectrum time from **26.13019 to 5.94777 s**. Both spectra were `unconverged` at the frozen Krylov cap. The archive records source-file SHA-256 digests, the code and harness fingerprints, seed **1506**, and the median and interquartile range of five warm repetitions. [S6 benchmark archive](../benchmarks/results/s6_hpc_scaling_summary.json) · [benchmark harness](../benchmarks/run_s6_hpc_scaling.py)
+
+### 25.1 Hardware and small-cluster crossover
+
+The dual-socket `c1` host had 256 logical CPUs, 512000 MiB RAM and four NVIDIA A800-SXM4-80GB GPUs with 81920 MiB HBM2e each (CC 8.0). GPU0–GPU1 reported NV4 and the other pairs NV2. The two-device probe measured **46.936 GB/s** from GPU0 to GPU1. The separate `a6` probe used two NVIDIA RTX A6000s with 49140 MiB GDDR6 each (CC 8.6, NV4). Both hosts used driver 565.57.01. The FP64:FP32 throughput ratios within the two hosts were approximately **1:1.02** and **1:47**, respectively. [Hardware inventories and GEMM probes](../benchmarks/results/s6_hpc_scaling_summary.json)
+
+| Host | 4096 × 4096 FP64 GEMM (ms) | FP64 (TFLOPS) | FP32 GEMM (ms) | FP32 (TFLOPS) |
+| --- | ---: | ---: | ---: | ---: |
+| c1, A800 | 8.26 | 16.640 | 8.12 | 16.928 |
+| a6, RTX A6000 | 251.18 | 0.547 | 5.35 | 25.697 |
+
+The crossover measures the complete predictor at 20 K. The headings give the initial and intermediate sector dimensions. All reported speedups use measurements from the same host. The eight-core arm64 macOS baseline has its own code fingerprint and supplies an independent timing reference. [Crossover records](../benchmarks/results/s6_hpc_scaling_summary.json) · [resident predictor tests](../tests/test_s6_resident_fock.py)
+
+| Host | Requested execution | Atomic 3d8, 45 × 60 (s) | NiO6 3d8 CT, 190 × 120 (s) |
+| --- | --- | ---: | ---: |
+| c1 | NumPy, one thread | **0.233898** | **0.903255** |
+| c1 | Numba, one thread | 0.360410 | 1.505947 |
+| c1 | Numba, 16 threads | 0.636934 | 3.058307 |
+| c1 | One A800, CuPy FP64 | 2.383144 | 7.975439 |
+| c1 | One A800, CuPy mixed, NumPy FP64 fallback | 0.975187 | 3.387721 |
+| c1 | One A800, Torch FP64 | 2.757427 | 7.740323 |
+| local macOS | NumPy, one thread | 0.108976 | 0.649289 |
+
+The two strict CuPy predictor times give CPU-to-GPU speedups of **0.09815×** and **0.11325×**. Both mixed predictors exceeded the `1e-8` shifted-residual gate and returned strict CPU results. The archive distinguishes the predictor's parity and fallback times from those of the standalone cluster scan. [Crossover precision profiles](../benchmarks/results/s6_hpc_scaling_summary.json)
+
+### 25.2 Resident Krylov and strong scaling
+
+The resident solver retains the Lanczos vectors on the execution device. Its tests exercise the inner recurrence with host transfers disabled and check XAS and analyser-resolved RIXS against dense ED. The scaling harness times one initial-sector matvec, an eight-step Lanczos block, and the ground-state solve plus spectrum separately. It measures the change from 32 to 64 spectrum steps against a `1e-6` tolerance. The two-GPU runs partition rows across one `c1` node and use NCCL over NVLink. [Resident Krylov](../src/mattercu/backends/fock/krylov.py) · [distributed operator](../src/mattercu/backends/fock/distributed.py) · [distributed tests](../tests/test_s6_distributed_and_precision.py)
+
+| Strong case (initial × intermediate) | One A800 CuPy FP64 (s) | Two, halo (s) | Two, allgather (s) | Halo time ratio | Two-GPU halo spectrum change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v24h6 (134,596 × 255,024) | 6.91967 | 2.36634 | 2.36245 | 2.92× | 1.10836 |
+| v28h7 (1,184,040 × 2,260,440) | 26.13019 | 5.94777 | 6.04176 | 4.39× | 0.87537 |
+| v32h8 (10,518,300 × 20,195,136) | preflight only | 46.11428 | unmeasured | — | 1.28266 |
+
+All three strong spectra have **`status="unconverged"`**. Their two-GPU halo ground-state residuals were `8.983632538299405e-12`, `4.892140993385166e-12` and `2.280793191889749e-7`, respectively. The shifted residuals also exceeded `1e-8` in all three cases. The one-A800 `v32h8` preflight admitted an estimated 58,223,590,674 device bytes under a 63,917,441,024-byte budget. Its largest individual allocation was host CSR construction at 46,144,867,584 bytes. Only the two-GPU run measured a spectrum time. [Strong spectra, residuals and preflight](../benchmarks/results/s6_hpc_scaling_summary.json)
+
+- **CPU anchors.** On `c1`, the 134,596-state S1 Hubbard ring took **17.36652 s** for a NumPy matvec plus `eigsh(k=1, tol=1e-6)`, with eigen-residual `8.821010218795664e-7`. The 16-thread Numba `v24h6` scan took **126.40343 s**. The one-thread NumPy `v24h6` run was cancelled after more than eight minutes without a completed baseline. The `v28h7` CPU Numba baseline was also cancelled to avoid occupying the GPU allocation for a projected CPU loop of over an hour. [CPU records and cancellations](../benchmarks/results/s6_hpc_scaling_summary.json)
+- **Torch and mixed precision.** Torch FP64 took **6.65739 s** on one A800 for `v24h6` and **12.89039 / 3.84476 s** on one / two A800s for `v28h7`. CuPy mixed failed the `1e-10` eigen-residual gate at `1.47812e-9` for one-GPU `v24h6` and at `2.97151e-10 / 2.94769e-10` for one / two GPUs on `v28h7`. All three returned `effective_precision="fp64"`. For `v28h7` the cumulative parity times were **163.52 / 41.90 s**, including **156.28 / 35.66 s** spent on replays that supplied fallback results. The warm mixed-request medians including verification were **45.60215 / 10.96255 s**. [Precision checks and timings](../benchmarks/results/s6_hpc_scaling_summary.json) · [parity gates](../src/mattercu/backends/fock/precision.py)
+- **Timing interpretation.** The table divides one-GPU time by two-GPU time for the fixed-cap spectrum. The harness leaves the convergence-qualified `strong_speedup` null. For `v28h7`, the isolated matvec improved **1.035×**, the fixed Krylov block **2.808×**, and cumulative reorthogonalization time fell from **73.44 to 21.84 s**. Row partitioning halves each GPU's vector working set. The timings are consistent with improved residency during orthogonalization. The campaign did not measure cache hits. [Matvec, Krylov and reorthogonalization profiles](../benchmarks/results/s6_hpc_scaling_summary.json)
+
+### 25.3 Weak scaling and transport traffic
+
+The weak fixtures use three core orbitals on one A800 and six on two A800s. This doubles both sector dimensions and keeps the rows per rank fixed. Each pair below gives the one-GPU and two-GPU halo warm medians for CuPy FP64. All measured weak runs, including the two allgather controls, have **`status="ok"`**. [Weak timings, residuals and per-device VRAM](../benchmarks/results/s6_hpc_scaling_summary.json)
+
+| Weak case | States per sector, one → two GPUs | Matvec (ms) | Fixed Krylov (ms) | Full spectrum (s) | Two-GPU halo spectrum change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v20h6 | 116,280 → 232,560 | 1.8414 → 1.2591 | 63.3992 → 20.5709 | 6.74197 → 2.72751 | 1.50932e-14 |
+| v24h7 | 1,038,312 → 2,076,624 | 1.9548 → 5.7112 | 73.9961 → 59.1820 | 19.85095 → 10.23696 | 1.48236e-14 |
+| v26h8 | 4,686,825 → 9,373,650 | 3.1891 → 23.5999 | 172.7958 → 232.4037 | 68.83299 → 46.79752 | 1.45541e-14 |
+
+On the `v26h8` challenge the matvec time ratio was **0.13513×**, while the full-spectrum weak efficiency ($T_1/T_2$) was **1.47087**. Peak allocator VRAM was 16,673,187,840 bytes on one GPU and 17,116,535,808 / 17,099,627,008 bytes across the two ranks. The table below gives cumulative profiled exchange bytes. The paired controls measured both transports on the same case. [Traffic and memory profiles](../benchmarks/results/s6_hpc_scaling_summary.json)
+
+| Two-A800 CuPy FP64 case | Halo (bytes) | Allgather (bytes) |
+| --- | ---: | ---: |
+| Strong v24h6 | 7,162,262,976 | 11,973,206,784 |
+| Strong v28h7 | 62,417,426,304 | 105,504,422,400 |
+| Strong v32h8 | 582,039,219,552 | unmeasured |
+| Weak v20h6 | 12,353,587,200 | 18,530,380,800 |
+| Weak v24h7 | 101,671,511,040 | 152,507,266,560 |
+| Weak v26h8 | 497,928,288,000 | unmeasured |
+
+### 25.4 Recovery, runtime portability and surrogate release
+
+- **MPI and Slurm.** Four CPU MPI ranks on `c1` recovered the four-task prefix in **5.788322202861309 s** cold-or-resumed wall time. Warm checkpoint recovery took **0.0033088959753513336 s** (median). The generated `a6` array script passed all four element-selection checks. The live CuPy FP64 array `493641_[0-3]` ran on **`c1`** with `--array=0-3%2`. Slurm accounting recorded four `0:0` exits. The four snapshots recovered prefixes 1, 2, 3 and 4. Element 3 published the complete epoch and measured a **0.00681905634701252 s** checkpoint-resume median. [Orchestration records](../benchmarks/results/s6_hpc_scaling_summary.json) · [recovery and archive tests](../tests/test_s6_recovery.py)
+- **CUDA and MPI portability.** PyTorch `2.6.0+cu124` cuSPARSE CSR multiplication silently returned incorrect columns for strided multi-vector right-hand sides. Calling `.contiguous()` before `@` reduced the observed error from **5.555 to 4.44e-16**. The CuPy peer probe calls `deviceEnablePeerAccess(peerDevice)` with one positional argument. Conda-forge OpenMPI aborted in `mca_btl_smcuda_add_procs` with the system launcher or an empty `CUDA_VISIBLE_DEVICES`. The successful four-rank run used `/home/user/hnhuang/.conda/envs/mattercu_abinitio/bin/mpirun` with `OMPI_MCA_btl=self,vader,tcp`. [Distributed CSR multiply](../src/mattercu/backends/fock/distributed.py) · [peer probe](../benchmarks/run_s6_hpc_scaling.py) · [runtime evidence](../benchmarks/results/s6_hpc_scaling_summary.json)
+- **Surrogate release.** Synthetic fixtures exercise checksummed native-solver evidence for the model, inputs, material, domain and observable. The tests detect overlap between training, acquisition, tuning, calibration and holdout coordinates. They freeze acquisition before checking simultaneous whole-spectrum coverage and exercise both undercoverage and out-of-domain routing to a matching validated native solver. The fallback preserves the physical, numerical and detector error budgets. Material-level surrogate validation remains unevaluated in this campaign. [Release tests](../tests/test_s6_surrogate_release.py) · [multi-fidelity emulator](../src/mattercu/emulator/multi_fidelity.py)
+- **Coverage.** The live evidence covers single-node two-GPU NVLink and single-node four-rank MPI fan-out. Multi-node RDMA/RoCE scaling remains unevaluated. CUHK CHPC requires interactive Duo 2FA. JAX was absent on both `phy-gpus` and local macOS. [Negative results and coverage gaps](../benchmarks/results/s6_hpc_scaling_summary.json)
+
+**Test verification.** On two A800s, Slurm job `493583` ran the resident, distributed/precision, dispatch and Issue #7 architecture tests with **56 passed, 11 skipped, 0 failed in 134.34 s**. The skips reflect missing `numba`, `jax`, `mpi4py` and `pyyaml` in `astroai_env`. [Live GPU test record](../benchmarks/results/s6_hpc_scaling_summary.json) · [architecture boundaries](../tests/test_issue7_architecture_boundaries.py)
+
+**Local verification.** The full single-threaded macOS run recorded in the archive finished with **308 passed, 27 skipped, 0 failed** and **4 warnings** in **152.52 s**. The skips required Torch (12), JAX (7), CuPy (5), external `edrixs` (2) or `mpi4py` (1). The warnings concern the deprecated `nickelsim` package and CLI. [Local pytest record](../benchmarks/results/s6_hpc_scaling_summary.json) · [Archive integrity tests](../tests/test_s6_recovery.py)

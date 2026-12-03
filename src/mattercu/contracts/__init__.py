@@ -33,6 +33,8 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "UncertaintyConfig": ("mattercu.contracts.prediction_config", "UncertaintyConfig"),
     "validate_prediction_config": ("mattercu.contracts.prediction_config", "validate_prediction_config"),
     # Platform records
+    "ValidatedModelRecord": ("mattercu.contracts.records", "ValidatedModelRecord"),
+    "OutOfDistributionError": ("mattercu.contracts.records", "OutOfDistributionError"),
     "EvaluationClass": ("mattercu.contracts.records", "EvaluationClass"),
     "ExperimentSpec": ("mattercu.contracts.records", "ExperimentSpec"),
     "HamiltonianSpec": ("mattercu.contracts.records", "HamiltonianSpec"),
@@ -50,6 +52,11 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "UnsupportedOperatorChannelError": ("mattercu.contracts.schemas", "UnsupportedOperatorChannelError"),
     "validate_parameter_source": ("mattercu.contracts.schemas", "validate_parameter_source"),
     # Unified quantum solver contracts
+    "FockExecutionConfig": ("mattercu.contracts.quantum_solver", "FockExecutionConfig"),
+    "SolverResourcePlan": ("mattercu.contracts.quantum_solver", "SolverResourcePlan"),
+    "SolverProfileReport": ("mattercu.contracts.quantum_solver", "SolverProfileReport"),
+    "ProfiledQuantumSolver": ("mattercu.contracts.quantum_solver", "ProfiledQuantumSolver"),
+    "ResidentKrylovWorkspace": ("mattercu.contracts.quantum_solver", "ResidentKrylovWorkspace"),
     "VALID_QUANTUM_BACKENDS": ("mattercu.contracts.quantum_solver", "VALID_QUANTUM_BACKENDS"),
     "MemoryBudgetExceededError": ("mattercu.contracts.quantum_solver", "MemoryBudgetExceededError"),
     "SolverMemoryBudget": ("mattercu.contracts.quantum_solver", "SolverMemoryBudget"),

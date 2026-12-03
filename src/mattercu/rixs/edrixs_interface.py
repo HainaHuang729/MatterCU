@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Sequence
 
-import h5py
+from mattercu.contracts._hdf5 import require_h5py
 import numpy as np
 
 from mattercu.constants import validate_data_category
@@ -416,6 +416,7 @@ def parse_edrixs_output(
     }
 
     if p.suffix in (".h5", ".hdf5"):
+        h5py = require_h5py()
         with h5py.File(p, "r") as f:
             if "omega_loss_mev" in f and "intensity" in f and "omega_in_ev" in f.attrs:
                 spec = RIXSSpectrum.from_hdf5(p)
@@ -426,12 +427,12 @@ def parse_edrixs_output(
             inten = np.asarray(f["intensity"], dtype=np.float64)
             omega_in = float(f.attrs.get("omega_in_ev", geometry.omega_in_ev))
     elif p.suffix == ".npz":
-        data = np.load(p)
-        eloss_ev = np.asarray(data["eloss_ev"], dtype=np.float64)
-        inten = np.asarray(data["intensity"], dtype=np.float64)
-        if inten.ndim == 3:
-            inten = inten[:, :, 0]
-        omega_in = float(data["ominc_ev"][0]) if "ominc_ev" in data else float(geometry.omega_in_ev)
+        with np.load(p, allow_pickle=False) as data:
+            eloss_ev = np.asarray(data["eloss_ev"], dtype=np.float64)
+            inten = np.asarray(data["intensity"], dtype=np.float64)
+            if inten.ndim == 3:
+                inten = inten[:, :, 0]
+            omega_in = float(data["ominc_ev"][0]) if "ominc_ev" in data else float(geometry.omega_in_ev)
     else:
         arr = np.loadtxt(p, dtype=np.float64)
         if arr.ndim == 1:

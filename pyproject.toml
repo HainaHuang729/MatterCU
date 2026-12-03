@@ -39,15 +39,16 @@ dependencies = [
     "scipy>=1.10",
     "matplotlib>=3.7",
     "pyyaml>=6.0",
-    "h5py>=3.8",
 ]
 
 [project.optional-dependencies]
+hdf5 = ["h5py>=3.8"]
+mpi = ["mpi4py>=3.1"]
 structure = ["ase>=3.22", "pymatgen>=2023.1", "spglib>=2.0"]
 hpc = ["numba>=0.58"]
 gpu = ["jax>=0.4"]
 abinitio = ["phonopy>=2.20", "edrixs>=0.0.6"]
-dev = ["pytest>=7.0", "ruff>=0.4"]
+dev = ["h5py>=3.8", "pytest>=7.0", "ruff>=0.4"]
 
 [project.scripts]
 mattercu = "mattercu.cli:main"

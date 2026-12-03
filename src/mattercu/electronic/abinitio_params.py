@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from dataclasses import asdict, dataclass, field
@@ -12,6 +11,7 @@ from typing import Any, Literal, Sequence
 import numpy as np
 
 from mattercu.contracts.prediction_config import ParameterSpec
+from mattercu.contracts.hashing import artifact_hash, canonical_hash, code_tree_hash, file_hash
 from mattercu.electronic.downfolding import (
     MissingMicroscopicParameterError,
     ModelDownfolding,
@@ -438,10 +438,21 @@ class AbInitioCacheManifest:
     material: str
     input_sha256: str
     stages: dict[str, dict[str, Any]] = field(default_factory=dict)
+    input_files: dict[str, str] = field(default_factory=dict)
 
     @staticmethod
     def hash_file(path: str | Path) -> str:
-        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+        return file_hash(Path(path))
+
+    def _inputs(self, input_sha256):
+        files = dict(self.input_files)
+        prepared = self.workdir / "manifest.json"
+        if prepared.is_file():
+            files.update(json.loads(prepared.read_text()).get("input_files", {}))
+        return canonical_hash([self.material, input_sha256, self._file_hashes(files)])
+
+    def _file_hashes(self, paths):
+        return {key: artifact_hash(self.workdir / path) for key, path in paths.items()}
 
     def record_stage(
         self,
@@ -450,23 +461,31 @@ class AbInitioCacheManifest:
         artifacts: dict[str, str] | None = None,
         software_version: str = "",
         notes: str = "",
+        *, code_sha256: str | None = None,
     ) -> None:
+        paths = dict(artifacts or {})
+        existing = {k: path for k, path in paths.items() if (self.workdir / path).exists()}
         self.stages[stage] = {
             "converged": bool(converged),
-            "artifacts": dict(artifacts or {}),
+            "artifacts": paths,
+            "artifact_sha256": self._file_hashes(existing) if converged else {},
+            "canonical_input_sha256": self._inputs(self.input_sha256) if converged else None,
+            "code_sha256": code_sha256 or code_tree_hash(),
             "software_version": software_version,
             "notes": notes,
         }
 
-    def is_stage_complete(self, stage: str) -> bool:
+    def is_stage_complete(self, stage: str, *, input_sha256: str | None = None, code_sha256: str | None = None) -> bool:
         info = self.stages.get(stage)
         if not info or not info.get("converged", False):
             return False
-        for rel in info.get("artifacts", {}).values():
-            p = Path(rel) if Path(rel).is_absolute() else (self.workdir / rel)
-            if not p.exists():
-                return False
-        return True
+        try:
+            return (info.get("code_sha256") == (code_sha256 or code_tree_hash())
+                    and info.get("canonical_input_sha256") == self._inputs(
+                        self.input_sha256 if input_sha256 is None else input_sha256)
+                    and info.get("artifact_sha256") == self._file_hashes(info["artifacts"]))
+        except (OSError, ValueError, KeyError):
+            return False
 
     def save(self, filename: str = "abinitio_manifest.json") -> Path:
         self.workdir.mkdir(parents=True, exist_ok=True)
@@ -477,6 +496,7 @@ class AbInitioCacheManifest:
                     "workdir": str(self.workdir),
                     "material": self.material,
                     "input_sha256": self.input_sha256,
+                    "input_files": self.input_files,
                     "stages": self.stages,
                 },
                 indent=2,
@@ -492,6 +512,7 @@ class AbInitioCacheManifest:
             workdir=Path(raw["workdir"]),
             material=raw["material"],
             input_sha256=raw["input_sha256"],
+            input_files=dict(raw.get("input_files", {})),
             stages=dict(raw.get("stages", {})),
         )
 
