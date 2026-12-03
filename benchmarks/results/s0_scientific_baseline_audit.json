@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0.0",
+  "benchmark_id": "s0_scientific_baseline_audit",
+  "git_commit": "c82265404774a0ccfe0bfe3737510997f84aab0b",
+  "manifest_id": "chen2024_la3ni2o7_zenodo_13955595",
+  "manifest_sha256": "741256e89cd9bc6c20028e1e38ea678680aa8d5c4592f2d67eb06af2eb9cf194",
+  "manifest_file_count": 26,
+  "environment": {
+    "python": "3.11.7",
+    "numpy": "1.26.4",
+    "scipy": "1.11.4",
+    "platform": "macOS-26.7.1-arm64-arm-64bit"
+  },
+  "numerical_convergence_audit": {
+    "error_class": "numerical_discretization_only",
+    "finest_step_mev": 1.0,
+    "peak_budget_mev": 1.0,
+    "second_finest_subgrid_peak_err_mev": 0.004235717831369001,
+    "second_finest_area_rel_err": 7.101549240727317e-07,
+    "meets_peak_budget": true,
+    "grid_convergence": [
+      {
+        "step_mev": 20.0,
+        "n_points": 131,
+        "discrete_peak_ev": 1.5800000000000003,
+        "subgrid_peak_ev": 1.584785217607121,
+        "discrete_peak_err_mev": 6.0000000000011156,
+        "subgrid_peak_err_mev": 1.6443851364327244,
+        "area_rel_err": 0.0012926332404543507
+      },
+      {
+        "step_mev": 10.0,
+        "n_points": 261,
+        "discrete_peak_ev": 1.5899999999999992,
+        "subgrid_peak_ev": 1.5871094769910477,
+        "discrete_peak_err_mev": 3.999999999997783,
+        "subgrid_peak_err_mev": 0.679874247493828,
+        "area_rel_err": 2.3005815973234253e-05
+      },
+      {
+        "step_mev": 5.0,
+        "n_points": 521,
+        "discrete_peak_ev": 1.5850000000000015,
+        "subgrid_peak_ev": 1.5864109956293957,
+        "discrete_peak_err_mev": 0.9999999999998899,
+        "subgrid_peak_err_mev": 0.01860711415813121,
+        "area_rel_err": 5.678265093469084e-06
+      },
+      {
+        "step_mev": 2.0,
+        "n_points": 1301,
+        "discrete_peak_ev": 1.5860000000000014,
+        "subgrid_peak_ev": 1.5864338384613852,
+        "discrete_peak_err_mev": 0.0,
+        "subgrid_peak_err_mev": 0.004235717831369001,
+        "area_rel_err": 7.101549240727317e-07
+      },
+      {
+        "step_mev": 1.0,
+        "n_points": 2601,
+        "discrete_peak_ev": 1.5860000000000014,
+        "subgrid_peak_ev": 1.5864296027435538,
+        "discrete_peak_err_mev": 0.0,
+        "subgrid_peak_err_mev": 0.0,
+        "area_rel_err": 0.0
+      }
+    ],
+    "thermal_truncation": {
+      "temperature_k": 20.0,
+      "n_states_evaluated": 190,
+      "highest_state_ev": 15.233839105445847,
+      "boundary_boltzmann_weight": 0.0
+    }
+  },
+  "strict_physics_counterexamples": {
+    "hp_only_rejected_in_strict": true,
+    "partial_crpa_rejected_in_strict": true,
+    "explicit_assumption_rejected_in_strict": true
+  },
+  "all_gates_passed": true,
+  "scope_note": "Measures strictly numerical discretization convergence and provenance counterexample rejection; this is NOT a measure of real experimental RIXS accuracy."
+}

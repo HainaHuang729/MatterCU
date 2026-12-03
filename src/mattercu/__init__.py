@@ -172,6 +172,8 @@ _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
     'FrozenExperimentalBenchmark': ('mattercu.rixs.evaluation', 'FrozenExperimentalBenchmark'),
     'evaluate_prediction_blind': ('mattercu.rixs.evaluation', 'evaluate_prediction_blind'),
     'compare_abc_modes': ('mattercu.rixs.evaluation', 'compare_abc_modes'),
+    'verify_public_benchmark_manifest': ('mattercu.rixs.evaluation', 'verify_public_benchmark_manifest'),
+    'audit_rixs_numerical_convergence': ('mattercu.rixs.evaluation', 'audit_rixs_numerical_convergence'),
     'edrixs_config_from_atomic_model': ('mattercu.rixs.edrixs_interface', 'edrixs_config_from_atomic_model'),
     'edrixs_config_from_wannier': ('mattercu.rixs.edrixs_interface', 'edrixs_config_from_wannier'),
     'export_edrixs_inputs': ('mattercu.rixs.edrixs_interface', 'export_edrixs_inputs'),

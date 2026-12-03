@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,6 +14,13 @@ import numpy as np
 from scipy.integrate import trapezoid
 from scipy.signal import find_peaks
 
+from mattercu.contracts.prediction_config import (
+    ParameterSpec,
+    PredictionConfig,
+    ProvenanceViolationError,
+    validate_prediction_config,
+)
+from mattercu.electronic.abinitio_params import MissingMicroscopicParameterError
 from mattercu.hamiltonian.groundstate import neel_state
 from mattercu.hamiltonian.spin import ExchangeBond, SpinHamiltonian
 from mattercu.quantum.atomic import AtomicRIXSModel
@@ -27,11 +35,6 @@ from mattercu.rixs.literature_library import (
     calibrate_from_reference_material,
 )
 from mattercu.rixs.operator import ScatteringOperator
-from mattercu.contracts.prediction_config import (
-    ParameterSpec,
-    PredictionConfig,
-    validate_prediction_config,
-)
 from mattercu.rixs.response import CollectiveResponse, contract_rixs_response
 from mattercu.inference.sample_constraints import (
     SampleConstraintResult,
@@ -91,15 +94,33 @@ def _resolve_material(config: PredictionConfig, extra_assumptions: list[str] | N
     return mat
 
 
-def _build_afm_spin_hamiltonian(mat: Material, j_mev: float) -> SpinHamiltonian:
-    """Reuse NickelSim's validated bilayer/square Heisenberg models tailored to lattice params."""
+def _build_afm_spin_hamiltonian(
+    mat: Material,
+    j_mev: float,
+    j_parallel_mev: float | None = None,
+    *,
+    strict_physics: bool = False,
+    extra_assumptions: list[str] | None = None,
+) -> SpinHamiltonian:
+    """Reuse MatterCU's validated bilayer/square Heisenberg models tailored to lattice params."""
     ni_indices = [i for i, s in enumerate(mat.sites) if s.species == "Ni"]
     a_lat = float(np.linalg.norm(mat.lattice[0]))
     c_lat = float(np.linalg.norm(mat.lattice[2]))
     if "327" in mat.name or len(ni_indices) >= 2:
+        if j_parallel_mev is None:
+            if strict_physics:
+                raise MissingMicroscopicParameterError(
+                    "strict_physics=True forbids empirical bilayer J_parallel = max(0.08*J_perp, 2.5 meV); "
+                    "provide TB2J exchange.out or explicit 'j_parallel_mev'."
+                )
+            j_par = max(0.08 * float(j_mev), 2.5)
+            if extra_assumptions is not None:
+                extra_assumptions.append("empirical_bilayer_j_parallel_0p08_ratio")
+        else:
+            j_par = float(j_parallel_mev)
         ham = SpinHamiltonian.la3ni2o7_bilayer_model(
             J_perp=float(j_mev),
-            J_parallel=max(0.08 * float(j_mev), 2.5),
+            J_parallel=j_par,
             a=a_lat if a_lat < 5.0 else a_lat / np.sqrt(2.0),
             c=c_lat,
         )
@@ -278,6 +299,7 @@ class UnifiedRIXSPredictor:
                     edge=cfg.edge,
                     workdir=cfg.abinitio_workdir,
                     dry_run=cfg.dry_run,
+                    strict_physics=cfg.strict_physics,
                 )
                 for k, v in assembled.items():
                     cfg.parameters.setdefault(k, v)
@@ -296,11 +318,15 @@ class UnifiedRIXSPredictor:
         # under strict_physics=True forbid auto-filling heuristic 0.75 * HF Slater reductions.
         ref = get_atomic_edge_reference(cfg.edge)
         if cfg.strict_physics:
-            required_slater = ("F2_dd_ev", "F4_dd_ev", "F2_dp_ev", "G1_dp_ev", "G3_dp_ev")
-            missing_slater = [k for k in required_slater if k not in cfg.parameters]
+            required_slater = ("F0_dp_ev", "F2_dd_ev", "F4_dd_ev", "F2_dp_ev", "G1_dp_ev", "G3_dp_ev")
+            missing_slater = [
+                k for k in required_slater
+                if k not in cfg.parameters or cfg.parameters[k].empirical_fallback
+            ]
             if missing_slater:
                 raise MissingMicroscopicParameterError(
-                    f"strict_physics=True forbids silent 0.75*HF Slater reduction fallbacks; missing {missing_slater}."
+                    f"strict_physics=True forbids silent 0.75*HF Slater reduction or empirical fallbacks; "
+                    f"missing/empirical {missing_slater}."
                 )
             defaults_core = {
                 "edge_energy_ev": (ref.atomic_edge_energy_ev, 1.5, False, ""),
@@ -512,10 +538,23 @@ class UnifiedRIXSPredictor:
                     if "j_exch_mev" in cfg.parameters:
                         j_mev = float(cfg.parameters["j_exch_mev"].value)
                     else:
+                        if cfg.strict_physics:
+                            raise MissingMicroscopicParameterError(
+                                "strict_physics=True forbids empirical 4*t^2/U superexchange fallback "
+                                "when TB2J exchange.out and 'j_exch_mev' are absent."
+                            )
                         t_perp = float(cfg.parameters.get("t_perp_ev", ParameterSpec(0.65)).value)
                         u_ev = float(cfg.parameters.get("U_dd_ev", ParameterSpec(6.0)).value)
                         j_mev = 1000.0 * (4.0 * (0.45 ** 2) / max(u_ev, 1.0)) if "327" not in mat.name else 1000.0 * (4.0 * (t_perp ** 2) / max(u_ev, 1.0)) * 0.25
-                    ham = _build_afm_spin_hamiltonian(mat, j_mev)
+                        extra_assumptions.append("empirical_superexchange_4t2_over_u_fallback")
+                    j_par_mev = float(cfg.parameters["j_parallel_mev"].value) if "j_parallel_mev" in cfg.parameters else None
+                    ham = _build_afm_spin_hamiltonian(
+                        mat,
+                        j_mev,
+                        j_parallel_mev=j_par_mev,
+                        strict_physics=cfg.strict_physics,
+                        extra_assumptions=extra_assumptions,
+                    )
                     j_source = "parameter_or_downfolded"
 
                 q_arr = np.asarray(cfg.geometry.q_rlu_list, dtype=np.float64).copy()
@@ -564,6 +603,8 @@ class UnifiedRIXSPredictor:
                 elif np.max(mag_slice_at_res) > 0:
                     res_prof = xas_intrinsic / max(float(np.max(xas_intrinsic)), 1e-12)
                     rixs_magnon = res_prof[:, None] * mag_slice_at_res[None, :]
+            except (MissingMicroscopicParameterError, ProvenanceViolationError):
+                raise
             except Exception as exc:
                 missing_channels.append(f"collective_magnon ({type(exc).__name__}: {exc})")
         else:
@@ -746,6 +787,10 @@ class UnifiedRIXSPredictor:
             ),
         }
 
+        config_sha256 = hashlib.sha256(
+            json.dumps(cfg.to_dict(), sort_keys=True).encode("utf-8")
+        ).hexdigest()
+
         return RIXSPredictionResult(
             mode=cfg.mode,
             evaluation_class=prov["evaluation_class"],
@@ -773,5 +818,12 @@ class UnifiedRIXSPredictor:
                 "cluster_ground_state_character": cluster.ground_state_character(),
                 "self_absorption_applied": bool(cfg.instrument.apply_self_absorption),
                 "dry_run": bool(cfg.dry_run),
+                "temperature_k": float(cfg.temperature_k),
+                "pol_in": str(cfg.geometry.pol_in),
+                "pol_out": str(cfg.geometry.pol_out),
+                "q_rlu_list": [list(q) for q in cfg.geometry.q_rlu_list],
+                "resolution_fwhm_mev": float(cfg.instrument.resolution_fwhm_mev),
+                "already_instrument_broadened": True,
+                "config_sha256": config_sha256,
             },
         )

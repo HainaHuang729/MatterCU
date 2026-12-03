@@ -42,6 +42,7 @@ examples/output/
 !benchmarks/results/fig19_issue2_mode_a_abinitio.png
 !benchmarks/results/issue6_m1_ni2o11_edrixs_reproduction.json
 !benchmarks/results/fig20_issue6_ni2o11_edrixs_ablation.png
+!benchmarks/results/s0_scientific_baseline_audit.json
 
 # OS / Editor
 .DS_Store

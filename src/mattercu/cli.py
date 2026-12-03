@@ -49,6 +49,17 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
         action="store_true",
         help="Allow clearly tagged synthetic fallback parameters if DFT/cRPA outputs are absent.",
     )
+    strict_grp = pred_p.add_mutually_exclusive_group()
+    strict_grp.add_argument(
+        "--strict",
+        action="store_true",
+        help="Enforce strict_physics=True (default for scientific CLI runs unless --allow-approximate/--dry-run is passed).",
+    )
+    strict_grp.add_argument(
+        "--allow-approximate",
+        action="store_true",
+        help="Explicitly opt out of strict_physics=True to run physics-informed approximate paths.",
+    )
 
     doc_p = sub.add_parser(
         "doctor",
@@ -93,14 +104,25 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
         return 0
 
     if args.command == "predict-rixs":
+        import yaml
         from mattercu.contracts.prediction_config import PredictionConfig
         from mattercu.rixs.predictor import UnifiedRIXSPredictor
 
-        cfg = PredictionConfig.from_yaml(Path(args.config))
+        cfg_path = Path(args.config)
+        raw_yaml = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
+        cfg = PredictionConfig.from_yaml(cfg_path)
         if args.mode is not None:
             cfg.mode = args.mode
         if args.dry_run:
             cfg.dry_run = True
+        if args.strict:
+            cfg.strict_physics = True
+        elif args.allow_approximate:
+            cfg.strict_physics = False
+        elif cfg.dry_run:
+            cfg.strict_physics = False
+        elif not isinstance(raw_yaml, dict) or "strict_physics" not in raw_yaml:
+            cfg.strict_physics = True
 
         result = UnifiedRIXSPredictor().predict(cfg)
         out_dir = Path(args.out_dir)

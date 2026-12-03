@@ -1,0 +1,255 @@
+{
+  "schema_version": "1.0.0",
+  "manifest_id": "chen2024_la3ni2o7_zenodo_13955595",
+  "paper": {
+    "title": "Electronic and magnetic excitations in La3Ni2O7",
+    "authors": "Xiaoyang Chen et al.",
+    "journal": "Nature Communications",
+    "volume": 15,
+    "article": 9597,
+    "year": 2024,
+    "doi": "10.1038/s41467-024-53863-5",
+    "erratum_doi": "10.1038/s41467-024-54993-6"
+  },
+  "zenodo": {
+    "record_id": "13955595",
+    "doi": "10.5281/zenodo.13955595",
+    "license": "CC-BY-4.0",
+    "archive_filename": "Source_Data.zip",
+    "archive_bytes": 328035,
+    "archive_sha256": "6784026a602769edc34440ecce0fd8a324f2e024d14affd6bf4095e42f77be6c",
+    "download_url": "https://zenodo.org/records/13955595/files/Source_Data.zip?download=1",
+    "storage_policy": "Metadata and SHA-256 checksums only; third-party spectral files are NOT committed to the repository."
+  },
+  "measurement_conditions": {
+    "material": "La3Ni2O7",
+    "edge": "Ni_L3",
+    "temperature_k": 20.0,
+    "theta_deg": 20.0,
+    "two_theta_deg": 150.0,
+    "exp_resolution_fwhm_mev": 37.0,
+    "already_instrument_broadened": true,
+    "intensity_units": "relative",
+    "has_experimental_error_bars": false
+  },
+  "calibration_vs_holdout_policy": {
+    "feature_1p60ev_status": "reproduction_or_calibration_reference_only",
+    "split_grouping_keys": ["material", "edge", "pol_in", "q_rlu", "incident_energy_ev"],
+    "forbid_adjacent_spectrum_random_split": true,
+    "notes": "Because the ~1.60 eV feature informed model development, comparisons using that landmark must be labeled reproduction_or_calibration, never unseen blind validation."
+  },
+  "files": [
+    {
+      "relative_path": "data/Fig1d_LNO327_Ni_L_XAS_calculation.txt",
+      "bytes": 12870,
+      "sha256": "43ca1f7da60833e8d2bd929bf44d706ac95e74ba5e6173609d6b484b8a06d68b",
+      "columns": ["incident_energy_ev", "xas_calc_intensity"],
+      "units": {"incident_energy_ev": "eV", "xas_calc_intensity": "arb. units"},
+      "has_error_bars": false,
+      "category": "literature_reference_calculation"
+    },
+    {
+      "relative_path": "data/Fig1d_LNO327_Ni_L_XAS.txt",
+      "bytes": 20760,
+      "sha256": "74fa9b2e35dbb6a8bcdbc343623624ac7fd6e1af503ea12b6192ab78a615b6ed",
+      "columns": ["incident_energy_ev", "xas_exp_intensity"],
+      "units": {"incident_energy_ev": "eV", "xas_exp_intensity": "arb. units"},
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig1d_LNO327_O_K_XAS.txt",
+      "bytes": 16930,
+      "sha256": "26ea720a0c0ff23a6f2400bbd3b5a93734b67597c8232",
+      "columns": ["incident_energy_ev", "xas_exp_intensity"],
+      "units": {"incident_energy_ev": "eV", "xas_exp_intensity": "arb. units"},
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig1d_Nd1p5Sr0p5NiO4_Ni_L_XAS.txt",
+      "bytes": 1769,
+      "sha256": "4da3be6237c36740258d3f7f0a12eb3580eae4d99cf1a091c1c21ec978b4e852",
+      "columns": ["incident_energy_ev", "xas_exp_intensity"],
+      "units": {"incident_energy_ev": "eV", "xas_exp_intensity": "arb. units"},
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig1d_Nd1p5Sr0p5NiO4_O_K_XAS.txt",
+      "bytes": 1450,
+      "sha256": "a86c2269f0b04f0ce67fb22437d9428731c3881aee0cfaebf596a2bf0ce30cb0",
+      "columns": ["incident_energy_ev", "xas_exp_intensity"],
+      "units": {"incident_energy_ev": "eV", "xas_exp_intensity": "arb. units"},
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig1d_NdNiO113_Ni_L_XAS.txt",
+      "bytes": 6951,
+      "sha256": "e04e9936a4f0a4620864859adb1b78bcd960b9b097ed5bb61277610398972815",
+      "columns": ["incident_energy_ev", "xas_exp_intensity"],
+      "units": {"incident_energy_ev": "eV", "xas_exp_intensity": "arb. units"},
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig1d_NdNiO113_O_K_XAS.txt",
+      "bytes": 10162,
+      "sha256": "1d55e6d86f24a3ce0356017ff2d919756579c69e593fd148fd40d655e7d0995e",
+      "columns": ["incident_energy_ev", "xas_exp_intensity"],
+      "units": {"incident_energy_ev": "eV", "xas_exp_intensity": "arb. units"},
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig1d_NiO_Ni_L_XAS.txt",
+      "bytes": 6231,
+      "sha256": "db7487bffbad1897ed56d5c7569e55ee6915daa6ee4efbeaeb1d961fef6ec145",
+      "columns": ["incident_energy_ev", "xas_exp_intensity"],
+      "units": {"incident_energy_ev": "eV", "xas_exp_intensity": "arb. units"},
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig1d_NiO_O_K_XAS.txt",
+      "bytes": 11771,
+      "sha256": "33cce6ec10b475044a70eebbcb4d3337a23a2ff18b4c17beb5fb954ff21e3af7",
+      "columns": ["incident_energy_ev", "xas_exp_intensity"],
+      "units": {"incident_energy_ev": "eV", "xas_exp_intensity": "arb. units"},
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig1f_Emap.txt",
+      "bytes": 242711,
+      "sha256": "8a0145af13880c4f42ab7ae40276e12e2d0aaafec1de1051dad1e6474fe685d3",
+      "header_axes": "eloss_ev [-0.88997..5.2384, step=0.0057435], ein_ev [851.5..855.1, step=0.15]",
+      "units": {"eloss_ev": "eV", "ein_ev": "eV", "intensity": "relative"},
+      "pol_in": "sigma",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig1g_Emap.txt",
+      "bytes": 242393,
+      "sha256": "93b13fe5c891f2269215c4d2e579c102c593e7a2530221672a4d6c23098da933",
+      "header_axes": "eloss_ev [-0.9562..5.1722, step=0.0057435], ein_ev [851.5..855.1, step=0.15]",
+      "units": {"eloss_ev": "eV", "ein_ev": "eV", "intensity": "relative"},
+      "pol_in": "pi",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig1h_1.txt",
+      "bytes": 19600,
+      "sha256": "75baf4916ae20d74aa4fdbb60cb0f3a68816a751edaf669a4dd697b2553aae76",
+      "columns": ["eloss_ev", "rixs_pi_intensity"],
+      "units": {"eloss_ev": "eV", "rixs_pi_intensity": "relative"},
+      "pol_in": "pi",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig1h_2.txt",
+      "bytes": 19616,
+      "sha256": "228dc7578911c5ee0f310ae21bb7842bf39f3f775480d1bb5ad617e363dbe1c2",
+      "columns": ["eloss_ev", "rixs_sigma_intensity"],
+      "units": {"eloss_ev": "eV", "rixs_sigma_intensity": "relative"},
+      "pol_in": "sigma",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig2a_1.txt",
+      "bytes": 6907,
+      "sha256": "e76002ee28fd9f4ed73cfd433c6099ef34cd1e080e7b239c17e7c5558bfd93d0",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig2a_2.txt",
+      "bytes": 6915,
+      "sha256": "8d9226422f309f3214d01af5c788845d23d6f357f5fb6c0041bc6bca8ee3a296",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig2a_3.txt",
+      "bytes": 3802,
+      "sha256": "a91b9e5d07284be5fdd935ee2a9069ad16f64d10167d5495b25f0b10379e2cc5",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig2a_4.txt",
+      "bytes": 3172,
+      "sha256": "27e081674bdde0d984670223f3664b57f4e2b1dab7a4e5b86eda61ed9edb7f17",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig2c.txt",
+      "bytes": 3889,
+      "sha256": "fed510f9c663f5c85f5527ccd4d91d4679aa4f8b9028ba0fc9029c21aa13ee32",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig2d.txt",
+      "bytes": 56117,
+      "sha256": "942a8d73a6fe5f054ec11d82186fcff040ee83ee37cecfab08f402e4622df576",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig4a_4b.txt",
+      "bytes": 1411,
+      "sha256": "4af61e787d6c30118fa6f3dd533a25ca03eecbd1cad09a01050d8a24e4e47f46",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig4c.txt",
+      "bytes": 49349,
+      "sha256": "726a0033ff449c2809642ccc350b91818d44938c105c694ba03942e1046c6803",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig4d.txt",
+      "bytes": 1044,
+      "sha256": "0017c9684666713707a13185e34a5da83b359a7e503adab6e2c822af65133585",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig4e_raw.txt",
+      "bytes": 55046,
+      "sha256": "94d7a05f9deecfa89afff7bae521f208606847e1e6649aa35e3e149c02cbdc70",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig4e_self_abs_corr.txt",
+      "bytes": 50242,
+      "sha256": "0e5d39c17eabdcce4d1386cb60a45fb245d10d65a64c2a8214b653a9a060de61",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig4f.txt",
+      "bytes": 3039,
+      "sha256": "240aba3295186351801743cbdfbf177a28ac9bc14f1bde7fe7be787e5e793764",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    },
+    {
+      "relative_path": "data/Fig4g_4h_4i.txt",
+      "bytes": 678,
+      "sha256": "8593dd4aaf60a8e95124a21c366e404a6ef351a6507cd53dfe07dd2a5ffe6c87",
+      "has_error_bars": false,
+      "category": "published_experiment"
+    }
+  ]
+}

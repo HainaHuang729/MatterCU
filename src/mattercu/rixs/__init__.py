@@ -122,6 +122,8 @@ _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
     'BlindEvaluationMetrics': ('mattercu.rixs.evaluation', 'BlindEvaluationMetrics'),
     'evaluate_prediction_blind': ('mattercu.rixs.evaluation', 'evaluate_prediction_blind'),
     'compare_abc_modes': ('mattercu.rixs.evaluation', 'compare_abc_modes'),
+    'verify_public_benchmark_manifest': ('mattercu.rixs.evaluation', 'verify_public_benchmark_manifest'),
+    'audit_rixs_numerical_convergence': ('mattercu.rixs.evaluation', 'audit_rixs_numerical_convergence'),
     'RIXSPredictionResult': ('mattercu.rixs.predictor', 'RIXSPredictionResult'),
     'UnifiedRIXSPredictor': ('mattercu.rixs.predictor', 'UnifiedRIXSPredictor'),
     'VALID_AUXILIARY_PROBES': ('mattercu.inference.joint_inversion', 'VALID_AUXILIARY_PROBES'),

@@ -372,13 +372,21 @@ def assemble_ab_initio_rixs_parameters(
     scf_out_path: str | Path | None = None,
     slater_reduction_factor: float = 0.75,
     dry_run: bool = False,
+    strict_physics: bool = False,
 ) -> dict[str, Any]:
     """Assemble provenance-tracked Mode A RIXS microscopic parameters from ab-initio outputs.
 
     Raises `MissingMicroscopicParameterError` when required DFT/Wannier/cRPA/hp.x outputs
-    are missing and `dry_run=False`. When `dry_run=True`, explicitly marks synthetic
-    fallback values with `is_assumption=True` and warns against mistaking them for DFT outputs.
+    are missing and `dry_run=False`, or when `strict_physics=True` forbids heuristic
+    0.75*HF / 1.1*U_dd fallbacks in hp.x-only or partial cRPA workflows. When `dry_run=True`
+    and `strict_physics=False`, explicitly marks synthetic fallback values with
+    `is_assumption=True` and `empirical_fallback=True`.
     """
+    if strict_physics and dry_run:
+        raise MissingMicroscopicParameterError(
+            "strict_physics=True forbids dry_run=True synthetic placeholder parameters."
+        )
+
     ref = get_atomic_edge_reference(edge)
     wd = Path(workdir) if workdir is not None else None
 
@@ -407,6 +415,7 @@ def assemble_ab_initio_rixs_parameters(
             unit="eV",
             origin="atomic_hartree_fock",
             uncertainty=1.5,
+            derivation="atomic_cowan_hartree_fock_edge",
             notes=ref.edge_offset_caveat,
         ),
         "zeta_2p_ev": ParameterSpec(
@@ -414,6 +423,7 @@ def assemble_ab_initio_rixs_parameters(
             unit="eV",
             origin="atomic_hartree_fock",
             uncertainty=0.10,
+            derivation="atomic_cowan_hartree_fock_2p_soc",
             notes=ref.reference,
         ),
         "zeta_3d_ev": ParameterSpec(
@@ -421,6 +431,7 @@ def assemble_ab_initio_rixs_parameters(
             unit="eV",
             origin="atomic_hartree_fock",
             uncertainty=0.015,
+            derivation="atomic_cowan_hartree_fock_3d_soc",
             notes=ref.reference,
         ),
         "core_hole_gamma_ev": ParameterSpec(
@@ -428,6 +439,7 @@ def assemble_ab_initio_rixs_parameters(
             unit="eV",
             origin="atomic_hartree_fock",
             uncertainty=0.05,
+            derivation="atomic_core_hole_lifetime",
             notes=ref.reference,
         ),
     }
@@ -436,14 +448,18 @@ def assemble_ab_initio_rixs_parameters(
         scf = parse_qe_scf_output(scf_p)
         if not scf["converged"]:
             raise MissingMicroscopicParameterError(f"QE SCF at {scf_p} did not converge.")
+        scf_sha = AbInitioCacheManifest.hash_file(scf_p)
         params["scf_total_energy_ry"] = ParameterSpec(
             value=scf["total_energy_ry"],
             unit="Ry",
             origin="ab_initio_dft",
             converged=True,
+            output_sha256=scf_sha,
+            derivation="qe_pw_scf_total_energy",
         )
 
     if hr_p is not None and hr_p.exists():
+        hr_sha = AbInitioCacheManifest.hash_file(hr_p)
         hr_probe = parse_wannier90_hr(hr_p, orbital_labels=None)
         if hr_probe.orbital_labels is None and hr_probe.num_wann == len(D_ORBITALS) and not dry_run:
             hr = Wannier90Hamiltonian(
@@ -463,6 +479,8 @@ def assemble_ab_initio_rixs_parameters(
             unit="eV",
             origin="ab_initio_dft",
             uncertainty=0.08,
+            output_sha256=hr_sha,
+            derivation="wannier90_hr_onsite_hole_diag",
             notes=f"Extracted from {hr_p.name}",
         )
     else:
@@ -472,105 +490,164 @@ def assemble_ab_initio_rixs_parameters(
             origin="explicit_assumption",
             uncertainty=0.15,
             is_assumption=True,
+            empirical_fallback=True,
+            derivation="dry_run_synthetic_crystal_field",
             notes="DRY-RUN synthetic placeholder crystal field (not DFT-computed).",
         )
 
     if crpa_p is not None and crpa_p.exists():
+        crpa_sha = AbInitioCacheManifest.hash_file(crpa_p)
         crpa = parse_crpa_uj(crpa_p)
+        missing_crpa_cv = [k for k in ("F0_dp", "F2_dp", "G1_dp", "G3_dp") if crpa.get(k) is None]
+        if strict_physics and missing_crpa_cv:
+            raise MissingMicroscopicParameterError(
+                f"Partial cRPA JSON at {crpa_p} is missing core-valence integrals {missing_crpa_cv}; "
+                "strict_physics=True forbids fallback 1.1*U_dd or 0.75*HF Slater values."
+            )
         params["U_dd_ev"] = ParameterSpec(
             value=crpa["U_dd_ev"], unit="eV", origin="ab_initio_crpa", uncertainty=0.5,
+            output_sha256=crpa_sha, derivation="crpa_screened_U_dd",
             notes=f"cRPA DC={crpa['double_counting']}",
         )
         params["JH_dd_ev"] = ParameterSpec(
             value=crpa["JH_dd_ev"], unit="eV", origin="ab_initio_crpa", uncertainty=0.08,
+            output_sha256=crpa_sha, derivation="crpa_screened_JH_dd",
         )
         params["F2_dd_ev"] = ParameterSpec(
             value=crpa["F2_dd"], unit="eV", origin="ab_initio_crpa", uncertainty=0.6,
+            output_sha256=crpa_sha, derivation="crpa_slater_F2_dd",
         )
         params["F4_dd_ev"] = ParameterSpec(
             value=crpa["F4_dd"], unit="eV", origin="ab_initio_crpa", uncertainty=0.4,
+            output_sha256=crpa_sha, derivation="crpa_slater_F4_dd",
         )
         params["F0_dp_ev"] = ParameterSpec(
             value=crpa["F0_dp"] if crpa["F0_dp"] is not None else 1.1 * crpa["U_dd_ev"],
             unit="eV",
             origin="ab_initio_crpa" if crpa["F0_dp"] is not None else "explicit_assumption",
             uncertainty=0.6,
+            is_assumption=crpa["F0_dp"] is None,
+            empirical_fallback=crpa["F0_dp"] is None,
+            output_sha256=crpa_sha if crpa["F0_dp"] is not None else "",
+            derivation="crpa_screened_F0_dp" if crpa["F0_dp"] is not None else "empirical_1p1_U_dd_fallback",
         )
         params["F2_dp_ev"] = ParameterSpec(
             value=crpa["F2_dp"] if crpa["F2_dp"] is not None else slater_reduction_factor * ref.F2_dp_hf_ev,
             unit="eV",
             origin="ab_initio_crpa" if crpa["F2_dp"] is not None else "atomic_hartree_fock",
             uncertainty=0.5,
+            is_assumption=crpa["F2_dp"] is None,
+            empirical_fallback=crpa["F2_dp"] is None,
+            output_sha256=crpa_sha if crpa["F2_dp"] is not None else "",
+            derivation="crpa_slater_F2_dp" if crpa["F2_dp"] is not None else f"{slater_reduction_factor:.2f}*HF_fallback",
         )
         params["G1_dp_ev"] = ParameterSpec(
             value=crpa["G1_dp"] if crpa["G1_dp"] is not None else slater_reduction_factor * ref.G1_dp_hf_ev,
             unit="eV",
             origin="ab_initio_crpa" if crpa["G1_dp"] is not None else "atomic_hartree_fock",
             uncertainty=0.4,
+            is_assumption=crpa["G1_dp"] is None,
+            empirical_fallback=crpa["G1_dp"] is None,
+            output_sha256=crpa_sha if crpa["G1_dp"] is not None else "",
+            derivation="crpa_slater_G1_dp" if crpa["G1_dp"] is not None else f"{slater_reduction_factor:.2f}*HF_fallback",
         )
         params["G3_dp_ev"] = ParameterSpec(
             value=crpa["G3_dp"] if crpa["G3_dp"] is not None else slater_reduction_factor * ref.G3_dp_hf_ev,
             unit="eV",
             origin="ab_initio_crpa" if crpa["G3_dp"] is not None else "atomic_hartree_fock",
             uncertainty=0.3,
+            is_assumption=crpa["G3_dp"] is None,
+            empirical_fallback=crpa["G3_dp"] is None,
+            output_sha256=crpa_sha if crpa["G3_dp"] is not None else "",
+            derivation="crpa_slater_G3_dp" if crpa["G3_dp"] is not None else f"{slater_reduction_factor:.2f}*HF_fallback",
         )
     elif hp_p is not None and hp_p.exists():
+        if strict_physics:
+            raise MissingMicroscopicParameterError(
+                f"hp.x-only workflow at {hp_p} supplies Hubbard U_dd (and optional J_H) without screened "
+                "multipole Slater integrals (F2_dd_ev, F4_dd_ev, F0_dp_ev, F2_dp_ev, G1_dp_ev, G3_dp_ev); "
+                "strict_physics=True forbids fabricating these via 0.75*HF or 1.15*U_dd."
+            )
+        hp_sha = AbInitioCacheManifest.hash_file(hp_p)
         hp = parse_qe_hp_output(hp_p)
         u_ev = hp["u_ev"]
         jh_ev = hp["j_ev"] if hp["j_ev"] is not None else 0.75
         f2_dd = slater_reduction_factor * ref.F2_dd_hf_ev
         f4_dd = slater_reduction_factor * ref.F4_dd_hf_ev
         params["U_dd_ev"] = ParameterSpec(
-            value=u_ev, unit="eV", origin="ab_initio_lr", uncertainty=0.5, notes="QE hp.x DFPT",
+            value=u_ev, unit="eV", origin="ab_initio_lr", uncertainty=0.5,
+            output_sha256=hp_sha, derivation="qe_hp_dfpt_linear_response", notes="QE hp.x DFPT",
         )
         params["JH_dd_ev"] = ParameterSpec(
             value=jh_ev,
             unit="eV",
             origin="ab_initio_lr" if hp["j_ev"] is not None else "atomic_hartree_fock",
             uncertainty=0.10,
+            is_assumption=hp["j_ev"] is None,
+            empirical_fallback=hp["j_ev"] is None,
+            output_sha256=hp_sha if hp["j_ev"] is not None else "",
+            derivation="qe_hp_dfpt_JH" if hp["j_ev"] is not None else "empirical_0p75eV_JH_fallback",
         )
-        params["F2_dd_ev"] = ParameterSpec(value=f2_dd, unit="eV", origin="atomic_hartree_fock", uncertainty=0.7)
-        params["F4_dd_ev"] = ParameterSpec(value=f4_dd, unit="eV", origin="atomic_hartree_fock", uncertainty=0.5)
+        params["F2_dd_ev"] = ParameterSpec(
+            value=f2_dd, unit="eV", origin="atomic_hartree_fock", uncertainty=0.7,
+            is_assumption=True, empirical_fallback=True, derivation=f"{slater_reduction_factor:.2f}*HF_fallback",
+        )
+        params["F4_dd_ev"] = ParameterSpec(
+            value=f4_dd, unit="eV", origin="atomic_hartree_fock", uncertainty=0.5,
+            is_assumption=True, empirical_fallback=True, derivation=f"{slater_reduction_factor:.2f}*HF_fallback",
+        )
         params["F0_dp_ev"] = ParameterSpec(
             value=1.15 * u_ev, unit="eV", origin="explicit_assumption", uncertainty=0.6,
-            is_assumption=True, notes="Screened core-valence monopole U_dp estimate from U_dd",
+            is_assumption=True, empirical_fallback=True, derivation="empirical_1p15_U_dd_fallback",
+            notes="Screened core-valence monopole U_dp estimate from U_dd",
         )
         params["F2_dp_ev"] = ParameterSpec(
-            value=slater_reduction_factor * ref.F2_dp_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.5
+            value=slater_reduction_factor * ref.F2_dp_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.5,
+            is_assumption=True, empirical_fallback=True, derivation=f"{slater_reduction_factor:.2f}*HF_fallback",
         )
         params["G1_dp_ev"] = ParameterSpec(
-            value=slater_reduction_factor * ref.G1_dp_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.4
+            value=slater_reduction_factor * ref.G1_dp_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.4,
+            is_assumption=True, empirical_fallback=True, derivation=f"{slater_reduction_factor:.2f}*HF_fallback",
         )
         params["G3_dp_ev"] = ParameterSpec(
-            value=slater_reduction_factor * ref.G3_dp_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.3
+            value=slater_reduction_factor * ref.G3_dp_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.3,
+            is_assumption=True, empirical_fallback=True, derivation=f"{slater_reduction_factor:.2f}*HF_fallback",
         )
     else:
         # dry_run synthetic placeholders explicitly labeled as assumptions
         params["U_dd_ev"] = ParameterSpec(
-            value=5.5, unit="eV", origin="explicit_assumption", uncertainty=0.6, is_assumption=True,
+            value=5.5, unit="eV", origin="explicit_assumption", uncertainty=0.6,
+            is_assumption=True, empirical_fallback=True, derivation="dry_run_synthetic_U_dd",
             notes="DRY-RUN synthetic Hubbard U_dd",
         )
         params["JH_dd_ev"] = ParameterSpec(
-            value=0.75, unit="eV", origin="explicit_assumption", uncertainty=0.10, is_assumption=True,
+            value=0.75, unit="eV", origin="explicit_assumption", uncertainty=0.10,
+            is_assumption=True, empirical_fallback=True, derivation="dry_run_synthetic_JH_dd",
             notes="DRY-RUN synthetic Hund J_H",
         )
         params["F2_dd_ev"] = ParameterSpec(
-            value=slater_reduction_factor * ref.F2_dd_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.7
+            value=slater_reduction_factor * ref.F2_dd_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.7,
+            is_assumption=True, empirical_fallback=True, derivation=f"{slater_reduction_factor:.2f}*HF_fallback",
         )
         params["F4_dd_ev"] = ParameterSpec(
-            value=slater_reduction_factor * ref.F4_dd_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.5
+            value=slater_reduction_factor * ref.F4_dd_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.5,
+            is_assumption=True, empirical_fallback=True, derivation=f"{slater_reduction_factor:.2f}*HF_fallback",
         )
         params["F0_dp_ev"] = ParameterSpec(
-            value=6.2, unit="eV", origin="explicit_assumption", uncertainty=0.7, is_assumption=True,
+            value=6.2, unit="eV", origin="explicit_assumption", uncertainty=0.7,
+            is_assumption=True, empirical_fallback=True, derivation="dry_run_synthetic_F0_dp",
         )
         params["F2_dp_ev"] = ParameterSpec(
-            value=slater_reduction_factor * ref.F2_dp_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.5
+            value=slater_reduction_factor * ref.F2_dp_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.5,
+            is_assumption=True, empirical_fallback=True, derivation=f"{slater_reduction_factor:.2f}*HF_fallback",
         )
         params["G1_dp_ev"] = ParameterSpec(
-            value=slater_reduction_factor * ref.G1_dp_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.4
+            value=slater_reduction_factor * ref.G1_dp_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.4,
+            is_assumption=True, empirical_fallback=True, derivation=f"{slater_reduction_factor:.2f}*HF_fallback",
         )
         params["G3_dp_ev"] = ParameterSpec(
-            value=slater_reduction_factor * ref.G3_dp_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.3
+            value=slater_reduction_factor * ref.G3_dp_hf_ev, unit="eV", origin="atomic_hartree_fock", uncertainty=0.3,
+            is_assumption=True, empirical_fallback=True, derivation=f"{slater_reduction_factor:.2f}*HF_fallback",
         )
 
     return params

@@ -90,6 +90,10 @@ class ParameterSpec:
     converged: bool = True
     is_assumption: bool = False
     notes: str = ""
+    input_sha256: str = ""
+    output_sha256: str = ""
+    derivation: str = ""
+    empirical_fallback: bool = False
 
     def __post_init__(self) -> None:
         if self.origin not in VALID_PARAMETER_ORIGINS:
@@ -99,7 +103,7 @@ class ParameterSpec:
         self.uncertainty = float(self.uncertainty)
         if self.uncertainty < 0.0:
             raise ValueError(f"Parameter uncertainty must be non-negative, got {self.uncertainty}")
-        if self.origin == "explicit_assumption":
+        if self.origin == "explicit_assumption" or self.empirical_fallback:
             self.is_assumption = True
         if self.prior_bounds is not None:
             lo, hi = float(self.prior_bounds[0]), float(self.prior_bounds[1])
@@ -127,6 +131,10 @@ class ParameterSpec:
             converged=bool(data.get("converged", True)),
             is_assumption=bool(data.get("is_assumption", False)),
             notes=str(data.get("notes", "")),
+            input_sha256=str(data.get("input_sha256", "")),
+            output_sha256=str(data.get("output_sha256", "")),
+            derivation=str(data.get("derivation", "")),
+            empirical_fallback=bool(data.get("empirical_fallback", False)),
         )
 
 
@@ -247,6 +255,7 @@ class PredictionConfig:
     temperature_k: float = 300.0
     dry_run: bool = False
     strict_physics: bool = False
+    require_computed_artifact_hashes: bool = False
     abinitio_workdir: str | None = None
     align_edge_to_target_xas: bool = False
     reference: str = ""
@@ -278,6 +287,7 @@ class PredictionConfig:
             "temperature_k": float(self.temperature_k),
             "dry_run": bool(self.dry_run),
             "strict_physics": bool(self.strict_physics),
+            "require_computed_artifact_hashes": bool(self.require_computed_artifact_hashes),
             "abinitio_workdir": self.abinitio_workdir,
             "align_edge_to_target_xas": bool(self.align_edge_to_target_xas),
             "reference": self.reference,
@@ -307,6 +317,7 @@ class PredictionConfig:
             temperature_k=float(raw.get("temperature_k", 300.0)),
             dry_run=bool(raw.get("dry_run", False)),
             strict_physics=bool(raw.get("strict_physics", False)),
+            require_computed_artifact_hashes=bool(raw.get("require_computed_artifact_hashes", False)),
             abinitio_workdir=raw.get("abinitio_workdir"),
             align_edge_to_target_xas=bool(raw.get("align_edge_to_target_xas", False)),
             reference=str(raw.get("reference", "")),
@@ -337,6 +348,12 @@ class PredictionConfig:
 def validate_prediction_config(config: PredictionConfig) -> dict[str, Any]:
     """Validate provenance rules, parameter origins, units, and blind-prediction eligibility."""
     assumptions_used = sorted(k for k, spec in config.parameters.items() if spec.is_assumption)
+    empirical_fallbacks_used = sorted(k for k, spec in config.parameters.items() if spec.empirical_fallback)
+    crpa_params = [spec for spec in config.parameters.values() if spec.origin == "ab_initio_crpa"]
+    crpa_artifact_hash_verified = bool(
+        crpa_params and all(bool(s.input_sha256 or s.output_sha256) for s in crpa_params)
+    )
+
     if config.strict_physics:
         if config.dry_run:
             raise ProvenanceViolationError(
@@ -351,9 +368,29 @@ def validate_prediction_config(config: PredictionConfig) -> dict[str, Any]:
                 "strict_physics=True forbids approximate 160 GPa pressure scaling without explicit structure_path or bulk_modulus_gpa."
             )
         for name, spec in config.parameters.items():
-            if spec.origin == "ab_initio_crpa" and not (spec.notes or spec.version or spec.reference_doi):
+            if spec.empirical_fallback:
                 raise ProvenanceViolationError(
-                    f"Parameter '{name}' claims origin='ab_initio_crpa' under strict_physics=True without traceable cRPA metadata (notes/version/doi)."
+                    f"Parameter '{name}' uses an empirical fallback (derivation='{spec.derivation or 'unspecified'}'), "
+                    "which is forbidden under strict_physics=True."
+                )
+            if spec.origin == "ab_initio_crpa" and not (spec.notes or spec.version or spec.reference_doi or spec.output_sha256 or spec.input_sha256):
+                raise ProvenanceViolationError(
+                    f"Parameter '{name}' claims origin='ab_initio_crpa' under strict_physics=True without traceable cRPA metadata (notes/version/doi/sha256)."
+                )
+            if config.mode == "ab_initio" and (spec.origin == "explicit_assumption" or spec.is_assumption):
+                raise ProvenanceViolationError(
+                    f"Parameter '{name}' has origin='{spec.origin}' (is_assumption={spec.is_assumption}), "
+                    "which is forbidden in Mode A under strict_physics=True; supply computed ab-initio values "
+                    "or set strict_physics=False for an explicitly tagged physics-informed run."
+                )
+            if (
+                config.require_computed_artifact_hashes
+                and spec.origin in ("ab_initio_dft", "ab_initio_crpa", "ab_initio_lr")
+                and not (spec.input_sha256 or spec.output_sha256)
+            ):
+                raise ProvenanceViolationError(
+                    f"Parameter '{name}' (origin='{spec.origin}') lacks input_sha256/output_sha256 while "
+                    "require_computed_artifact_hashes=True."
                 )
     if config.instrument.resolution_fwhm_mev > 0 and config.instrument.resolution_kernel not in ("gaussian", "lorentzian"):
         raise ValueError(f"Unsupported resolution_kernel '{config.instrument.resolution_kernel}'")
@@ -424,6 +461,19 @@ def validate_prediction_config(config: PredictionConfig) -> dict[str, Any]:
         data_category = "synthetic" if config.dry_run else "published_experiment"
         parameter_source = "fitted_model"
 
+    if config.dry_run:
+        first_principles_grade = "synthetic_dry_run"
+    elif config.mode != "ab_initio":
+        first_principles_grade = "constrained_or_empirical"
+    elif (
+        not assumptions_used
+        and not empirical_fallbacks_used
+        and (not crpa_params or crpa_artifact_hash_verified)
+    ):
+        first_principles_grade = "strict_first_principles"
+    else:
+        first_principles_grade = "ab_initio_with_assumptions"
+
     return {
         "mode": config.mode,
         "evaluation_class": evaluation_class,
@@ -431,6 +481,10 @@ def validate_prediction_config(config: PredictionConfig) -> dict[str, Any]:
         "data_category": data_category,
         "parameter_source": parameter_source,
         "assumptions_used": assumptions_used,
+        "empirical_fallbacks_used": empirical_fallbacks_used,
+        "crpa_artifact_hash_verified": crpa_artifact_hash_verified,
+        "first_principles_grade": first_principles_grade,
+        "normalization": str(config.instrument.normalization),
         "fitted_benchmark_ids": fitted_ids,
         "uses_target_rixs_fit": bool(config.literature.uses_target_rixs_fit or config.sample.uses_target_rixs_fit or has_target_fit_param),
         "edge_alignment_policy": "reference_shifted_separately" if config.mode == "ab_initio" else "constrained",
