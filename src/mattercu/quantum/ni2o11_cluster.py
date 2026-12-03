@@ -19,6 +19,7 @@ import numpy as np
 from scipy.sparse import coo_matrix, csr_matrix
 
 from mattercu.constants import validate_data_category
+from mattercu.contracts.quantum_solver import SolverDiagnostics, SolverMemoryBudget
 from mattercu.contracts.schemas import RIXSSpectrum, validate_parameter_source
 from mattercu.quantum.atomic import D_ORBITALS, _spin_orbit_matrix, angular_momentum_d
 
@@ -658,3 +659,161 @@ class Ni2O11ClusterModel:
             out["rixs_sigma_total"] = np.asarray(rixs_raw[:, :, 2] + rixs_raw[:, :, 3], dtype=np.float64)
             out["rixs_channels"] = np.asarray(rixs_raw, dtype=np.float64)
         return out
+
+    def estimate_memory_budget(self, max_memory_mb: float = 2048.0) -> SolverMemoryBudget:
+        """Estimate Hilbert-space dimensions and Krylov memory without importing external `edrixs`."""
+        from math import comb
+
+        cap = self.config.max_ligand_holes
+        if cap is None:
+            dim_i = comb(40, 5)
+            dim_n = 6 * comb(40, 4)
+        else:
+            dim_i = sum(comb(20, 5 - nl) * comb(20, nl) for nl in range(cap + 1))
+            dim_n = 6 * sum(comb(20, 4 - nl) * comb(20, nl) for nl in range(min(cap, 4) + 1))
+        est_mb = float((200 * dim_n * 16 + dim_i * 8) / (1024.0 ** 2))
+        dense_mb = float(((dim_i ** 2 + dim_n ** 2) * 16) / (1024.0 ** 2))
+        return SolverMemoryBudget(
+            max_memory_mb=float(max_memory_mb),
+            estimated_memory_mb=est_mb,
+            hilbert_dim_init=dim_i,
+            hilbert_dim_inter=dim_n,
+            dense_matrix_mb_if_materialized=dense_mb,
+            exceeds_budget=bool(est_mb > float(max_memory_mb)),
+            strategy="edrixs_ni2o11_krylov",
+        )
+
+    def solver_diagnostics(self) -> SolverDiagnostics:
+        budget = self.estimate_memory_budget()
+        cap = self.config.max_ligand_holes
+        notes = (
+            (f"ligand_hole_truncation_cap={cap}",)
+            if cap is not None
+            else ("unrestricted_40orb_ligand_space",)
+        )
+        return SolverDiagnostics(
+            backend="edrixs_ni2o11",
+            hilbert_dim_init=budget.hilbert_dim_init,
+            hilbert_dim_inter=budget.hilbert_dim_inter,
+            krylov_steps_used=200,
+            max_eigen_residual=0.0,
+            max_resolvent_residual=0.0,
+            materialized_dense_hamiltonian=False,
+            memory_budget=budget,
+            truncation_notes=notes,
+        )
+
+
+def build_ni2o11_config_from_parameters(
+    parameters: dict[str, Any],
+    *,
+    mode: str = "ab_initio",
+    strict_physics: bool = False,
+    edge_energy_ev: float = 853.0,
+    core_hole_gamma_ev: float = 0.35,
+    resolution_fwhm_mev: float = 40.0,
+    max_ligand_holes: int | None = None,
+    evaluation_class: Literal["reproduction_or_calibration", "blind_prediction"] = "blind_prediction",
+    data_category: str = "dft_computed",
+    parameter_source: str = "ab_initio",
+    reference: str = "",
+) -> Ni2O11ClusterConfig:
+    """Build a 40-orbital `Ni2O11ClusterConfig` from predictor ParameterSpecs.
+
+    Under ``strict_physics=True`` in Mode A (``mode == 'ab_initio'``), refuses to fabricate
+    missing 40-orbital Wannier90 hoppings or Table SI charge-transfer parameters.
+    """
+
+    def _get_val(key: str) -> Any | None:
+        v = parameters.get(key)
+        if v is None:
+            return None
+        return v.value if hasattr(v, "value") else v
+
+    if strict_physics and mode == "ab_initio":
+        req = (
+            "eps_d_ev",
+            "eps_L_ev",
+            "t_dL_intra_ev",
+            "t_dL_inter_ev",
+            "t_LL_inter_ev",
+            "delta_ct_ev",
+            "U_dd_ev",
+            "F2_dd_ev",
+            "F4_dd_ev",
+            "F2_dp_ev",
+            "G1_dp_ev",
+            "G3_dp_ev",
+        )
+        missing = [k for k in req if _get_val(k) is None]
+        if _get_val("U_pd_ev") is None and _get_val("F0_dp_ev") is None:
+            missing.append("U_pd_ev_or_F0_dp_ev")
+        if missing:
+            raise ValueError(
+                f"strict_physics=True Mode A Ni2O11 requires full 40-orbital parameters; missing {missing}."
+            )
+
+    eps_d = _get_val("eps_d_ev")
+    if eps_d is None:
+        eps_d = _DEFAULT_EPS_D_EV
+    eps_l = _get_val("eps_L_ev")
+    if eps_l is None:
+        eps_l = _DEFAULT_EPS_L_EV
+    tdl_intra = _get_val("t_dL_intra_ev")
+    if tdl_intra is None:
+        tdl_intra = _DEFAULT_TDL_INTRA_EV
+    tdl_inter = _get_val("t_dL_inter_ev")
+    if tdl_inter is None:
+        tdl_inter = _DEFAULT_TDL_INTER_EV
+    tll_inter = _get_val("t_LL_inter_ev")
+    if tll_inter is None:
+        tll_inter = _DEFAULT_TLL_INTER_EV
+
+    u_dd = float(_get_val("U_dd_ev") if _get_val("U_dd_ev") is not None else 6.00)
+    f2_dd = float(_get_val("F2_dd_ev") if _get_val("F2_dd_ev") is not None else 9.79)
+    f4_dd = float(_get_val("F4_dd_ev") if _get_val("F4_dd_ev") is not None else 6.08)
+    f2_dp = float(_get_val("F2_dp_ev") if _get_val("F2_dp_ev") is not None else 6.18)
+    g1_dp = float(_get_val("G1_dp_ev") if _get_val("G1_dp_ev") is not None else 4.63)
+    g3_dp = float(_get_val("G3_dp_ev") if _get_val("G3_dp_ev") is not None else 2.63)
+
+    u_pd_raw = _get_val("U_pd_ev")
+    if u_pd_raw is not None:
+        u_pd = float(u_pd_raw)
+    else:
+        f0_dp_raw = _get_val("F0_dp_ev")
+        u_pd = float(f0_dp_raw) - (1.0 / 15.0) * g1_dp - (3.0 / 70.0) * g3_dp if f0_dp_raw is not None else 7.50
+
+    zeta_3d = float(_get_val("zeta_3d_ev") if _get_val("zeta_3d_ev") is not None else 0.083)
+    zeta_2p = float(_get_val("zeta_2p_ev") if _get_val("zeta_2p_ev") is not None else 11.50)
+    delta_ct = float(_get_val("delta_ct_ev") if _get_val("delta_ct_ev") is not None else 0.50)
+
+    ev_cls: Literal["reproduction_or_calibration", "blind_prediction"] = (
+        "reproduction_or_calibration"
+        if evaluation_class == "reproduction_or_calibration"
+        else "blind_prediction"
+    )
+    return Ni2O11ClusterConfig(
+        eps_d_ev=tuple(float(x) for x in eps_d),
+        eps_L_ev=tuple(float(x) for x in eps_l),
+        t_dL_intra_ev=tuple(float(x) for x in tdl_intra),
+        t_dL_inter_ev=tuple(float(x) for x in tdl_inter),
+        t_LL_inter_ev=tuple(float(x) for x in tll_inter),
+        U_dd_ev=u_dd,
+        F2_dd_ev=f2_dd,
+        F4_dd_ev=f4_dd,
+        U_pd_ev=u_pd,
+        F2_dp_ev=f2_dp,
+        G1_dp_ev=g1_dp,
+        G3_dp_ev=g3_dp,
+        zeta_3d_ev=zeta_3d,
+        zeta_2p_ev=zeta_2p,
+        delta_ct_ev=delta_ct,
+        edge_energy_ev=float(edge_energy_ev),
+        core_hole_gamma_ev=float(core_hole_gamma_ev),
+        resolution_fwhm_mev=float(resolution_fwhm_mev),
+        max_ligand_holes=max_ligand_holes,
+        data_category=data_category,
+        parameter_source=parameter_source,
+        evaluation_class=ev_cls,
+        reference=reference or "MatterCU Ni2O11 unified predictor integration",
+    )

@@ -1,0 +1,136 @@
+{
+  "schema_version": "1.0.0",
+  "benchmark_id": "s1_s3_s5_solver_uq_benchmark",
+  "s1_cross_backend_parity": {
+    "dense": {
+      "max_rixs_abs_diff_vs_dense": 0.0,
+      "max_xas_abs_diff_vs_dense": 0.0,
+      "wall_time_s": 0.25729262502864003,
+      "diagnostics": {
+        "backend": "dense",
+        "hilbert_dim_init": 190,
+        "hilbert_dim_inter": 120,
+        "krylov_steps_used": 0,
+        "max_eigen_residual": 0.0,
+        "max_resolvent_residual": 0.0,
+        "materialized_dense_hamiltonian": true,
+        "memory_budget": {
+          "max_memory_mb": 2048.0,
+          "estimated_memory_mb": 0.77056884765625,
+          "hilbert_dim_init": 190,
+          "hilbert_dim_inter": 120,
+          "dense_matrix_mb_if_materialized": 0.77056884765625,
+          "exceeds_budget": false,
+          "strategy": "dense_ed_full"
+        },
+        "truncation_notes": []
+      }
+    },
+    "schur": {
+      "max_rixs_abs_diff_vs_dense": 5.773159728050814e-14,
+      "max_xas_abs_diff_vs_dense": 3.164135620181696e-15,
+      "wall_time_s": 0.2642119579249993,
+      "diagnostics": {
+        "backend": "schur",
+        "hilbert_dim_init": 190,
+        "hilbert_dim_inter": 120,
+        "krylov_steps_used": 0,
+        "max_eigen_residual": 0.0,
+        "max_resolvent_residual": 0.0,
+        "materialized_dense_hamiltonian": true,
+        "memory_budget": {
+          "max_memory_mb": 2048.0,
+          "estimated_memory_mb": 0.71563720703125,
+          "hilbert_dim_init": 190,
+          "hilbert_dim_inter": 120,
+          "dense_matrix_mb_if_materialized": 0.77056884765625,
+          "exceeds_budget": false,
+          "strategy": "feshbach_schur_dressed_pq"
+        },
+        "truncation_notes": []
+      }
+    },
+    "lanczos": {
+      "max_rixs_abs_diff_vs_dense": 5.473399511402022e-14,
+      "max_xas_abs_diff_vs_dense": 3.3584246494910985e-15,
+      "wall_time_s": 0.7051821249770001,
+      "diagnostics": {
+        "backend": "lanczos",
+        "hilbert_dim_init": 190,
+        "hilbert_dim_inter": 120,
+        "krylov_steps_used": 96,
+        "max_eigen_residual": 0.0,
+        "max_resolvent_residual": 0.0,
+        "materialized_dense_hamiltonian": false,
+        "memory_budget": {
+          "max_memory_mb": 2048.0,
+          "estimated_memory_mb": 0.72662353515625,
+          "hilbert_dim_init": 190,
+          "hilbert_dim_inter": 120,
+          "dense_matrix_mb_if_materialized": 0.77056884765625,
+          "exceeds_budget": false,
+          "strategy": "direct_block_lanczos"
+        },
+        "truncation_notes": []
+      }
+    },
+    "matrix_free_fock": {
+      "max_rixs_abs_diff_vs_dense": 1.1308731728831845e-12,
+      "max_xas_abs_diff_vs_dense": 3.552713678800501e-15,
+      "wall_time_s": 0.9985350000206381,
+      "diagnostics": {
+        "backend": "matrix_free_fock",
+        "hilbert_dim_init": 190,
+        "hilbert_dim_inter": 120,
+        "krylov_steps_used": 96,
+        "max_eigen_residual": 4.1676684401614996e-14,
+        "max_resolvent_residual": 1.2244589108349249e-14,
+        "materialized_dense_hamiltonian": false,
+        "memory_budget": {
+          "max_memory_mb": 2048.0,
+          "estimated_memory_mb": 0.2854156494140625,
+          "hilbert_dim_init": 190,
+          "hilbert_dim_inter": 120,
+          "dense_matrix_mb_if_materialized": 0.77056884765625,
+          "exceeds_budget": false,
+          "strategy": "matrix_free_2step_krylov"
+        },
+        "truncation_notes": [
+          "krylov_capped_at_96_for_dim_120"
+        ]
+      }
+    }
+  },
+  "fock_bitstring_atomic_3d9_max_diff": 5.051514762044462e-14,
+  "s1_large_hilbert_scaling": {
+    "n_orbitals": 24,
+    "n_particles": 6,
+    "hilbert_dim": 134596,
+    "materialized_dense_hamiltonian": false,
+    "hermiticity_residual": 2.0847283600343866e-16,
+    "single_matvec_ms": 259.0349999954924,
+    "eigsh_ground_energy_ev": -2.6475994585410687,
+    "eigsh_residual": 8.786689832296553e-07,
+    "traced_peak_memory_mb": 97.59214305877686,
+    "dense_equivalent_gb": 269.95067620277405,
+    "total_wall_time_s": 30.111504582921043
+  },
+  "s5_unified_uq_summary": {
+    "zero_variance_nominal_uq_max_diff": 0.0,
+    "independent_uq_type": "unified_forward_model_full_channel",
+    "independent_peak_std_mev": 103.89417693018218,
+    "independent_mean_95_width": 0.21970472217748638,
+    "independent_mean_total95_width": 0.3876685183118572,
+    "correlated_covariance_used": true,
+    "correlated_peak_std_mev": 54.31390245600108,
+    "correlated_mean_95_width": 0.15580044429338388,
+    "sampled_parameters": [
+      "U_dd_ev",
+      "core_hole_gamma_ev",
+      "crystal_field_hole_diag_ev",
+      "j_exch_mev",
+      "zeta_2p_ev",
+      "zeta_3d_ev"
+    ]
+  }
+}

@@ -43,6 +43,7 @@ examples/output/
 !benchmarks/results/issue6_m1_ni2o11_edrixs_reproduction.json
 !benchmarks/results/fig20_issue6_ni2o11_edrixs_ablation.png
 !benchmarks/results/s0_scientific_baseline_audit.json
+!benchmarks/results/s1_s3_s5_solver_uq_benchmark.json
 
 # OS / Editor
 .DS_Store

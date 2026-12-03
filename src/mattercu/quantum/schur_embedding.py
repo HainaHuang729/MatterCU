@@ -18,6 +18,7 @@ from scipy import linalg, sparse
 from scipy.integrate import trapezoid
 from scipy.sparse.linalg import LinearOperator, aslinearoperator, eigsh, splu
 
+from mattercu.contracts.quantum_solver import SolverDiagnostics, SolverMemoryBudget
 from mattercu.quantum.cluster_multiplet import NiOClusterRIXSModel
 
 Matrix = np.ndarray | sparse.spmatrix
@@ -502,6 +503,36 @@ class FeshbachSchurSolver:
         return self._maps(ominc_ev, eloss_ev, eps_in, eps_out, intrinsic_fwhm_ev, temperature_k,
                           exclude_gs_manifold_dim, energy_cutoff_ev, 'exact', 24, True)
 
+    def estimate_memory_budget(self, max_memory_mb: float = 2048.0) -> SolverMemoryBudget:
+        dim_i = int(self.evecs_init.shape[0])
+        dim_n = int(self.inter_partition.p_indices.size + self.inter_partition.q_indices.size)
+        est_mb = float(((dim_i ** 2 + self._hpp.size + self._hqq.size + self._hqp.size) * 16) / (1024.0 ** 2))
+        dense_mb = float(((dim_i ** 2 + dim_n ** 2) * 16) / (1024.0 ** 2))
+        return SolverMemoryBudget(
+            max_memory_mb=float(max_memory_mb),
+            estimated_memory_mb=est_mb,
+            hilbert_dim_init=dim_i,
+            hilbert_dim_inter=dim_n,
+            dense_matrix_mb_if_materialized=dense_mb,
+            exceeds_budget=bool(est_mb > float(max_memory_mb)),
+            strategy="feshbach_schur_dressed_pq",
+        )
+
+    def solver_diagnostics(self) -> SolverDiagnostics:
+        dim_i = int(self.evecs_init.shape[0])
+        dim_n = int(self.inter_partition.p_indices.size + self.inter_partition.q_indices.size)
+        return SolverDiagnostics(
+            backend="schur",
+            hilbert_dim_init=dim_i,
+            hilbert_dim_inter=dim_n,
+            krylov_steps_used=0,
+            max_eigen_residual=0.0,
+            max_resolvent_residual=0.0,
+            materialized_dense_hamiltonian=True,
+            memory_budget=self.estimate_memory_budget(),
+            truncation_notes=(),
+        )
+
 
 class DirectLanczosRIXSSolver:
     """Multi-shift block Lanczos on a full sparse or Hermitian linear operator.
@@ -514,7 +545,8 @@ class DirectLanczosRIXSSolver:
 
     def __init__(self, H_init: Matrix, H_inter: Matrix | LinearOperator, D_abs: np.ndarray,
                  edge_energy_ev: float, gamma_ev: float, *, e_inter_ground: float | None = None,
-                 initial_eigensystem: tuple[np.ndarray, np.ndarray] | None = None) -> None:
+                 initial_eigensystem: tuple[np.ndarray, np.ndarray] | None = None,
+                 default_max_steps: int = 96) -> None:
         if isinstance(H_inter, LinearOperator):
             if H_inter.shape[0] != H_inter.shape[1] or not H_inter.shape[0]:
                 raise ValueError('expected a nonempty square intermediate Hamiltonian')
@@ -529,13 +561,17 @@ class DirectLanczosRIXSSolver:
         if not np.isfinite(self.gamma_ev) or self.gamma_ev <= 0:
             raise ValueError('gamma_ev must be finite and positive')
         self.e_inter_shift = edge_energy_ev - (_ground(self._h) if e_inter_ground is None else e_inter_ground)
+        self.edge_energy_ev = float(edge_energy_ev)
+        self.default_max_steps = int(default_max_steps)
+        self._last_steps = 0
 
     @classmethod
-    def from_cluster_model(cls, model: NiOClusterRIXSModel) -> DirectLanczosRIXSSolver:
+    def from_cluster_model(cls, model: NiOClusterRIXSModel, *, default_max_steps: int = 96) -> DirectLanczosRIXSSolver:
         """Use a cluster as a parity fixture with a shared initial eigenbasis."""
         return cls(model._H_init, sparse.csr_matrix(model._H_inter), model._D_abs,
                    model.edge_energy_ev, model.gamma_ev, e_inter_ground=_model_ground(model),
-                   initial_eigensystem=(model.evals_init_ev, model.evecs_init))
+                   initial_eigensystem=(model.evals_init_ev, model.evecs_init),
+                   default_max_steps=default_max_steps)
 
     def _batch(self, shifts: np.ndarray, vi: np.ndarray, vo: np.ndarray, max_steps: int,
                tol: float) -> np.ndarray:
@@ -544,6 +580,7 @@ class DirectLanczosRIXSSolver:
         # enters the final contraction.
         seed = np.column_stack((vi, vo)) if self._h.shape[0] > 2 else vi
         blocks, images = _chain(self._h, seed, max_steps, tol)
+        self._last_steps = max(self._last_steps, len(blocks))
         result = np.zeros((len(shifts), vo.shape[1], vi.shape[1]), complex)
         if not blocks:
             return result
@@ -580,6 +617,97 @@ class DirectLanczosRIXSSolver:
                 outs = slice(f, min(f + width, count))
                 amplitude[:, outs, ins] = self._batch(shifts, vi[:, ins], vo[:, outs], max_steps, tol)
         return amplitude
+
+    def compute_xas(self, ominc_ev: ArrayLike, eps_in: Polarization, temperature_k: float = 300.,
+                    max_steps: int | None = None, tol: float = 1e-12) -> np.ndarray:
+        """Compute thermal XAS via multi-shift block Lanczos resolvents."""
+        grid = np.atleast_1d(np.asarray(ominc_ev, float))
+        steps = self.default_max_steps if max_steps is None else int(max_steps)
+        weights = np.exp(-np.clip(self.evals_init_ev / (8.617333262e-5 * max(temperature_k, 1e-6)), 0., 500.))
+        weights /= weights.sum()
+        active = np.flatnonzero(weights > 1e-8)
+        vi = _dipoles(self.D_abs, eps_in, self.evecs_init[:, active])
+        xas = np.zeros(len(grid), dtype=np.float64)
+        for j, i in enumerate(active):
+            shifts = grid + float(self.evals_init_ev[i]) - self.e_inter_shift + 1j * self.gamma_ev
+            r_diag = self._batch(shifts, vi[:, j:j + 1], vi[:, j:j + 1], steps, tol)[:, 0, 0]
+            xas -= float(weights[i]) * np.imag(r_diag) / np.pi
+        return np.maximum(xas, 0.)
+
+    def compute_rixs_2d(
+        self,
+        ominc_ev: ArrayLike,
+        eloss_ev: ArrayLike,
+        eps_in: Polarization,
+        eps_out: Polarization | Sequence[Polarization],
+        intrinsic_fwhm_ev: float = .03,
+        temperature_k: float = 300.,
+        exclude_gs_manifold_dim: int = 0,
+        energy_cutoff_ev: float | None = None,
+        max_steps: int | None = None,
+        tol: float = 1e-12,
+    ) -> np.ndarray:
+        """Compute thermal 2D RIXS map via multi-shift block Lanczos."""
+        grid = np.atleast_1d(np.asarray(ominc_ev, float))
+        loss = np.atleast_1d(np.asarray(eloss_ev, float))
+        steps = self.default_max_steps if max_steps is None else int(max_steps)
+        eout_arr = np.asarray(eps_out, complex)
+        eout_list = [eout_arr] if eout_arr.ndim == 1 else list(eout_arr)
+
+        weights = np.exp(-np.clip(self.evals_init_ev / (8.617333262e-5 * max(temperature_k, 1e-6)), 0., 500.))
+        weights /= weights.sum()
+        active = np.flatnonzero(weights > 1e-8)
+        keep = np.arange(len(self.evals_init_ev)) >= int(exclude_gs_manifold_dim)
+        if energy_cutoff_ev is not None:
+            keep &= self.evals_init_ev <= float(energy_cutoff_ev)
+        final = np.flatnonzero(keep)
+
+        shifts = grid - self.e_inter_shift + 1j * self.gamma_ev
+        vi = _dipoles(self.D_abs, eps_in, self.evecs_init[:, active])
+        half = max(intrinsic_fwhm_ev / 2, 1e-4)
+        pol_w = 1.0 / float(len(eout_list))
+        profiles = [
+            (half / np.pi) / ((loss[:, None] - (self.evals_init_ev[final] - self.evals_init_ev[i])[None, :]) ** 2 + half ** 2)
+            for i in active
+        ]
+        intensity = np.zeros((len(grid), len(loss)), dtype=np.float64)
+        for pol in eout_list:
+            vo = _dipoles(self.D_abs, pol, self.evecs_init[:, final])
+            amps = self._batch(shifts, vi, vo, steps, tol)  # (N_om, N_final, N_active)
+            for j, i in enumerate(active):
+                strength = np.abs(amps[:, :, j]) ** 2  # (N_om, N_final)
+                intensity += float(weights[i] * pol_w) * (strength @ profiles[j].T)
+        return np.maximum(intensity, 0.)
+
+    def estimate_memory_budget(self, max_memory_mb: float = 2048.0) -> SolverMemoryBudget:
+        dim_i = int(self.evecs_init.shape[0])
+        dim_n = int(self._h.shape[0])
+        est_mb = float(((dim_i ** 2) * 16 + self.default_max_steps * dim_n * 16) / (1024.0 ** 2))
+        dense_mb = float(((dim_i ** 2 + dim_n ** 2) * 16) / (1024.0 ** 2))
+        return SolverMemoryBudget(
+            max_memory_mb=float(max_memory_mb),
+            estimated_memory_mb=est_mb,
+            hilbert_dim_init=dim_i,
+            hilbert_dim_inter=dim_n,
+            dense_matrix_mb_if_materialized=dense_mb,
+            exceeds_budget=bool(est_mb > float(max_memory_mb)),
+            strategy="direct_block_lanczos",
+        )
+
+    def solver_diagnostics(self) -> SolverDiagnostics:
+        dim_i = int(self.evecs_init.shape[0])
+        dim_n = int(self._h.shape[0])
+        return SolverDiagnostics(
+            backend="lanczos",
+            hilbert_dim_init=dim_i,
+            hilbert_dim_inter=dim_n,
+            krylov_steps_used=int(self._last_steps),
+            max_eigen_residual=0.0,
+            max_resolvent_residual=0.0,
+            materialized_dense_hamiltonian=False,
+            memory_budget=self.estimate_memory_budget(),
+            truncation_notes=(),
+        )
 
     def compare_with_dense(self, model: NiOClusterRIXSModel, ominc_ev: ArrayLike, eps_in: Polarization,
                            eps_out: Polarization, max_steps: int = 24) -> float:

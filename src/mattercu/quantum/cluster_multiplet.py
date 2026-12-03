@@ -9,6 +9,7 @@ from typing import Any, Literal, Sequence
 
 import numpy as np
 
+from mattercu.contracts.quantum_solver import SolverDiagnostics, SolverMemoryBudget
 from mattercu.quantum.atomic import (
     D_ORBITALS,
     P_ORBITALS,
@@ -764,3 +765,32 @@ class NiOClusterRIXSModel:
                     amp2 = np.abs(r_sub[:, idx_a]) ** 2
                     intensity[i_om] += (weights_i[i] * pol_weight) * (lorentz_by_i[idx_a] @ amp2)
         return np.maximum(intensity, 0.0)
+
+    def estimate_memory_budget(self, max_memory_mb: float = 2048.0) -> SolverMemoryBudget:
+        dim_i = int(self._H_init.shape[0])
+        dim_n = int(self._H_inter.shape[0])
+        dense_mb = float(((dim_i ** 2 + dim_n ** 2) * 16) / (1024.0 ** 2))
+        return SolverMemoryBudget(
+            max_memory_mb=float(max_memory_mb),
+            estimated_memory_mb=dense_mb,
+            hilbert_dim_init=dim_i,
+            hilbert_dim_inter=dim_n,
+            dense_matrix_mb_if_materialized=dense_mb,
+            exceeds_budget=bool(dense_mb > float(max_memory_mb)),
+            strategy="dense_ed_full",
+        )
+
+    def solver_diagnostics(self) -> SolverDiagnostics:
+        dim_i = int(self._H_init.shape[0])
+        dim_n = int(self._H_inter.shape[0])
+        return SolverDiagnostics(
+            backend="dense",
+            hilbert_dim_init=dim_i,
+            hilbert_dim_inter=dim_n,
+            krylov_steps_used=0,
+            max_eigen_residual=0.0,
+            max_resolvent_residual=0.0,
+            materialized_dense_hamiltonian=True,
+            memory_budget=self.estimate_memory_budget(),
+            truncation_notes=(),
+        )

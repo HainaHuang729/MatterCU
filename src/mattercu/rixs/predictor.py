@@ -20,11 +20,19 @@ from mattercu.contracts.prediction_config import (
     ProvenanceViolationError,
     validate_prediction_config,
 )
+from mattercu.contracts.quantum_solver import MemoryBudgetExceededError
 from mattercu.electronic.abinitio_params import MissingMicroscopicParameterError
 from mattercu.hamiltonian.groundstate import neel_state
 from mattercu.hamiltonian.spin import ExchangeBond, SpinHamiltonian
 from mattercu.quantum.atomic import AtomicRIXSModel
 from mattercu.quantum.cluster_multiplet import NiOClusterRIXSModel
+from mattercu.quantum.matrix_free_fock import MatrixFreeKrylovRIXSSolver
+from mattercu.quantum.ni2o11_cluster import (
+    HAS_EDRIXS as HAS_NI2O11_EDRIXS,
+    Ni2O11ClusterModel,
+    build_ni2o11_config_from_parameters,
+)
+from mattercu.quantum.schur_embedding import DirectLanczosRIXSSolver, FeshbachSchurSolver
 from mattercu.rixs.edrixs_interface import (
     HAS_EDRIXS,
     EDRIXSConfig,
@@ -131,6 +139,155 @@ def _build_afm_spin_hamiltonian(
         spin=0.5,
     )
     return ham
+
+
+class _Ni2O11SolverAdapter:
+    """Adapts `Ni2O11ClusterModel` to `QuantumSolverProtocol` inside `UnifiedRIXSPredictor`."""
+
+    def __init__(
+        self,
+        model: Ni2O11ClusterModel,
+        *,
+        geometry: RIXSGeometry,
+        edrixs_backend: str = "scipy",
+        max_ligand_holes: int | None = None,
+        crystal_field_hole_ev: np.ndarray | Sequence[float] | None = None,
+    ) -> None:
+        self.model = model
+        self.geometry = geometry
+        self.edrixs_backend = str(edrixs_backend)
+        self.max_ligand_holes = max_ligand_holes
+        self.crystal_field_ev = (
+            np.asarray(crystal_field_hole_ev, dtype=np.float64)
+            if crystal_field_hole_ev is not None
+            else np.asarray([0.35, 1.45, 1.45, 0.0, 1.30], dtype=np.float64)
+        )
+        self._last_char: dict[str, Any] = {}
+
+    def estimate_memory_budget(self, max_memory_mb: float = 2048.0):
+        return self.model.estimate_memory_budget(max_memory_mb)
+
+    def solver_diagnostics(self):
+        return self.model.solver_diagnostics()
+
+    def ground_state_character(self) -> dict[str, Any]:
+        return dict(self._last_char)
+
+    def compute_xas(self, ominc_ev, eps_in, temperature_k: float = 300.0) -> np.ndarray:
+        res = self.model.solve_xas_and_rixs(
+            ominc_ev,
+            np.array([0.0]),
+            theta_deg=self.geometry.theta_deg,
+            two_theta_deg=self.geometry.two_theta_deg,
+            phi_deg=self.geometry.phi_deg,
+            temperature_k=temperature_k,
+            max_ligand_holes=self.max_ligand_holes,
+            backend=self.edrixs_backend,  # type: ignore[arg-type]
+            compute_rixs=False,
+        )
+        self._last_char = dict(res.get("ground_state_character", {}))
+        is_sigma = abs(complex(eps_in[1])) > abs(complex(eps_in[0])) + abs(complex(eps_in[2]))
+        return np.asarray(res["xas_sigma"] if is_sigma else res["xas_pi"], dtype=np.float64)
+
+    def compute_rixs_2d(
+        self,
+        ominc_ev,
+        eloss_ev,
+        eps_in,
+        eps_out,
+        intrinsic_fwhm_ev: float = 0.03,
+        temperature_k: float = 300.0,
+        exclude_gs_manifold_dim: int = 0,
+        energy_cutoff_ev: float | None = None,
+    ) -> np.ndarray:
+        del exclude_gs_manifold_dim, energy_cutoff_ev
+        res = self.model.solve_xas_and_rixs(
+            ominc_ev,
+            eloss_ev,
+            theta_deg=self.geometry.theta_deg,
+            two_theta_deg=self.geometry.two_theta_deg,
+            phi_deg=self.geometry.phi_deg,
+            temperature_k=temperature_k,
+            max_ligand_holes=self.max_ligand_holes,
+            backend=self.edrixs_backend,  # type: ignore[arg-type]
+            compute_rixs=True,
+        )
+        self._last_char = dict(res.get("ground_state_character", {}))
+        is_sigma = abs(complex(eps_in[1])) > abs(complex(eps_in[0])) + abs(complex(eps_in[2]))
+        return np.asarray(res["rixs_sigma_total"] if is_sigma else res["rixs_pi_total"], dtype=np.float64)
+
+
+def _sample_parameter_overrides(
+    cfg: PredictionConfig,
+    rng: np.random.Generator,
+    scalar_unc_params: list[str],
+    vector_unc_params: list[str],
+    *,
+    zero_variance: bool = False,
+) -> dict[str, Any]:
+    """Draw correlated/vector/scalar UQ parameter overrides from `cfg.parameters` and optional covariance."""
+    pos_keys = frozenset(
+        {
+            "U_dd_ev",
+            "JH_dd_ev",
+            "F2_dd_ev",
+            "F4_dd_ev",
+            "F0_dp_ev",
+            "F2_dp_ev",
+            "G1_dp_ev",
+            "G3_dp_ev",
+            "zeta_3d_ev",
+            "zeta_2p_ev",
+            "t_perp_ev",
+            "v_pd_mean_ev",
+            "j_exch_mev",
+            "j_parallel_mev",
+        }
+    )
+    ov: dict[str, Any] = {}
+    if zero_variance:
+        return ov
+
+    covered_names: set[str] = set()
+    cov_spec = cfg.uncertainty.parameter_covariance
+    if cov_spec:
+        names = [str(n) for n in cov_spec["names"]]
+        cov = np.asarray(cov_spec["cov"], dtype=np.float64)
+        if cov.shape != (len(names), len(names)):
+            raise ValueError(f"parameter_covariance shape {cov.shape} mismatches names length {len(names)}.")
+        sym_cov = 0.5 * (cov + cov.T)
+        eigvals, eigvecs = np.linalg.eigh(sym_cov)
+        eigvals = np.maximum(eigvals, 0.0)
+        delta = eigvecs @ (np.sqrt(eigvals) * rng.standard_normal(len(names)))
+        for name, dval in zip(names, delta):
+            if "[" in name and name.endswith("]"):
+                base, idx_str = name[:-1].split("[", 1)
+                idx = int(idx_str)
+                cur = np.asarray(ov.get(base, cfg.parameters[base].value), dtype=np.float64).copy()
+                cur[idx] += float(dval)
+                ov[base] = cur.tolist()
+                covered_names.add(base)
+            else:
+                base_val = float(cfg.parameters[name].value) + float(dval)
+                ov[name] = max(base_val, 0.02) if name in pos_keys else base_val
+                covered_names.add(name)
+
+    for pname in scalar_unc_params:
+        if pname in covered_names:
+            continue
+        spec = cfg.parameters[pname]
+        val = float(spec.value) + float(spec.uncertainty) * float(rng.standard_normal())
+        ov[pname] = max(val, 0.02) if pname in pos_keys else val
+
+    for pname in vector_unc_params:
+        if pname in covered_names:
+            continue
+        spec = cfg.parameters[pname]
+        arr = np.asarray(spec.value, dtype=np.float64).copy()
+        arr = arr + float(spec.uncertainty) * rng.standard_normal(arr.shape)
+        ov[pname] = arr.tolist()
+
+    return ov
 
 
 @dataclass
@@ -411,77 +568,153 @@ class UnifiedRIXSPredictor:
             reference=cfg.reference,
         )
 
-    def predict(
-        self,
-        config: PredictionConfig,
-        sample_observations: SampleObservations | None = None,
-        phonon_bands: Any | None = None,
-        edrixs_workdir: str | Path | None = None,
-    ) -> RIXSPredictionResult:
-        """Execute unified physics core for Mode A, B, or C and return structured prediction + UQ."""
-        cfg, sample_res = self._prepare_parameters(config, sample_observations)
-        prov = validate_prediction_config(cfg)
-        extra_assumptions: list[str] = list(prov["assumptions_used"])
-        mat = _resolve_material(cfg, extra_assumptions=extra_assumptions)
-        use_heuristic_scaling = (
-            (not cfg.strict_physics)
-            if cfg.channels.allow_heuristic_channel_scaling is None
-            else bool(cfg.channels.allow_heuristic_channel_scaling)
-        )
+    @classmethod
+    def _build_local_solver(
+        cls,
+        cfg: PredictionConfig,
+        prov: dict[str, Any],
+        geom: RIXSGeometry,
+        overrides: dict[str, Any] | None = None,
+    ) -> tuple[Any, NiOClusterRIXSModel | None]:
+        """Instantiate the configured quantum solver backend and check pre-flight memory budget."""
+        backend = str(cfg.channels.quantum_backend)
+        if backend == "edrixs_ni2o11" or cfg.channels.local_model_type == "ni2o11_40orb":
+            eff_params = dict(cfg.parameters)
+            if overrides:
+                for k, v in overrides.items():
+                    if k in eff_params:
+                        eff_params[k] = ParameterSpec(value=v, unit=eff_params[k].unit, origin=eff_params[k].origin)
+                    else:
+                        eff_params[k] = ParameterSpec(value=v)
+            edge_shift = float(cfg.literature.edge_shift_ev) if cfg.mode != "ab_initio" else 0.0
+            edge_e = float(
+                eff_params["edge_energy_ev"].value if "edge_energy_ev" in eff_params else 853.0
+            ) + edge_shift
+            ev_cls = (
+                "reproduction_or_calibration"
+                if prov["evaluation_class"] == "reproduction_or_calibration"
+                else "blind_prediction"
+            )
+            try:
+                ni_cfg = build_ni2o11_config_from_parameters(
+                    eff_params,
+                    mode=cfg.mode,
+                    strict_physics=cfg.strict_physics,
+                    edge_energy_ev=edge_e,
+                    core_hole_gamma_ev=float(cfg.instrument.core_hole_gamma_ev),
+                    resolution_fwhm_mev=float(cfg.instrument.resolution_fwhm_mev),
+                    max_ligand_holes=cfg.channels.ni2o11_max_ligand_holes,
+                    evaluation_class=ev_cls,  # type: ignore[arg-type]
+                    data_category=prov["data_category"],
+                    parameter_source=prov["parameter_source"],
+                    reference=cfg.reference,
+                )
+            except ValueError as exc:
+                raise MissingMicroscopicParameterError(str(exc)) from exc
+            ni_model = Ni2O11ClusterModel(ni_cfg)
+            budget = ni_model.estimate_memory_budget(float(cfg.channels.max_solver_memory_mb))
+            if budget.exceeds_budget:
+                raise MemoryBudgetExceededError(
+                    f"Ni2O11 memory estimate {budget.estimated_memory_mb:.2f} MB exceeds cap {budget.max_memory_mb:.2f} MB."
+                )
+            if not HAS_NI2O11_EDRIXS:
+                raise RuntimeError(
+                    "Backend 'edrixs_ni2o11' requires external `edrixs`; never silently downgrading to single-site NiO6."
+                )
+            cf_val = eff_params.get("crystal_field_hole_diag_ev", ParameterSpec([0.35, 1.45, 1.45, 0.0, 1.30])).value
+            adapter = _Ni2O11SolverAdapter(
+                ni_model,
+                geometry=geom,
+                edrixs_backend=cfg.channels.ni2o11_edrixs_backend,
+                max_ligand_holes=cfg.channels.ni2o11_max_ligand_holes,
+                crystal_field_hole_ev=cf_val,
+            )
+            return adapter, None
 
-        ominc = np.asarray(cfg.geometry.ominc_ev, dtype=np.float64)
-        eloss = np.asarray(cfg.geometry.eloss_ev, dtype=np.float64)
+        cluster = cls._build_cluster_model(cfg, prov, overrides=overrides)
+        if backend == "dense":
+            solver: Any = cluster
+        elif backend == "schur":
+            solver = FeshbachSchurSolver.from_cluster_model(cluster)
+        elif backend == "lanczos":
+            solver = DirectLanczosRIXSSolver.from_cluster_model(
+                cluster, default_max_steps=int(cfg.channels.max_krylov_steps)
+            )
+        elif backend == "matrix_free_fock":
+            solver = MatrixFreeKrylovRIXSSolver.from_cluster_model(
+                cluster,
+                max_krylov_steps=int(cfg.channels.max_krylov_steps),
+                max_memory_mb=float(cfg.channels.max_solver_memory_mb),
+            )
+        else:
+            raise ValueError(f"Unsupported quantum_backend '{backend}'")
+
+        budget = solver.estimate_memory_budget(float(cfg.channels.max_solver_memory_mb))
+        if budget.exceeds_budget:
+            raise MemoryBudgetExceededError(
+                f"Backend '{backend}' estimated memory {budget.estimated_memory_mb:.2f} MB "
+                f"exceeds cap {budget.max_memory_mb:.2f} MB."
+            )
+        return solver, cluster
+
+    def _evaluate_forward_state(
+        self,
+        cfg: PredictionConfig,
+        prov: dict[str, Any],
+        mat: Material,
+        geom: RIXSGeometry,
+        ominc: np.ndarray,
+        eloss: np.ndarray,
+        ein: np.ndarray,
+        eout_list: list[np.ndarray],
+        *,
+        use_heuristic_scaling: bool,
+        phonon_bands: Any | None,
+        edrixs_workdir: str | Path | None,
+        overrides: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Single unified ForwardModel evaluated identically for nominal and all UQ samples."""
+        extra_assumptions: list[str] = []
         missing_channels: list[str] = []
         if not cfg.instrument.absolute_cross_section_calibrated:
             missing_channels.append("absolute_cross_section_calibration")
 
-        if cfg.channels.use_external_edrixs and not HAS_EDRIXS and not cfg.dry_run:
-            raise RuntimeError(
-                "External `edrixs` package is not installed; install `mattercu[abinitio]` "
-                "or set use_external_edrixs=False / dry_run=True."
-            )
+        eff_p = {k: v.value for k, v in cfg.parameters.items()}
+        if overrides:
+            eff_p.update(overrides)
 
-        res_om0 = float(np.mean(ominc))
-        geom = RIXSGeometry(
-            omega_in_ev=res_om0,
-            two_theta_deg=float(cfg.geometry.two_theta_deg),
-            theta_deg=float(cfg.geometry.theta_deg),
-            phi_deg=float(cfg.geometry.phi_deg),
-        )
-        ein = geom.polarization_in(cfg.geometry.pol_in)
-        pout_l = cfg.geometry.pol_out.strip().lower()
-        pout_names = ("pi", "sigma") if pout_l in ("unpolarized", "all") else (pout_l,)
-        eout_list = [geom.polarization_out(p) for p in pout_names]
-
-        # Build baseline cluster model & double-counting guard
-        cluster = self._build_cluster_model(cfg, prov)
-        xas_intrinsic = cluster.compute_xas(ominc, ein, temperature_k=cfg.temperature_k)
+        solver, cluster = self._build_local_solver(cfg, prov, geom, overrides=overrides)
+        xas_intrinsic = solver.compute_xas(ominc, ein, temperature_k=cfg.temperature_k)
         res_idx = int(np.argmax(xas_intrinsic))
         res_ein = float(ominc[res_idx])
 
         excl_dim = cfg.channels.exclude_local_gs_manifold_dim
         if excl_dim is None:
             if cfg.channels.include_collective_magnon:
-                excl_dim = {"atomic_3d9": 2, "nio6_3d9_ct": 2, "atomic_3d8": 3, "nio6_3d8_ct": 3, "bilayer_ni2o_ct": 9}.get(
-                    cfg.channels.local_model_type, 2
-                )
+                excl_dim = {
+                    "atomic_3d9": 2,
+                    "nio6_3d9_ct": 2,
+                    "atomic_3d8": 3,
+                    "nio6_3d8_ct": 3,
+                    "bilayer_ni2o_ct": 9,
+                }.get(cfg.channels.local_model_type, 2)
             else:
                 excl_dim = 0
 
         if cfg.channels.include_local_multiplet:
-            if cfg.channels.use_external_edrixs and HAS_EDRIXS:
+            if cfg.channels.use_external_edrixs and HAS_EDRIXS and cluster is not None:
                 ed_cfg = EDRIXSConfig(
                     n_electrons=9 if "3d9" in cfg.channels.local_model_type else 8,
-                    F0_dd=float(cfg.parameters.get("U_dd_ev", ParameterSpec(6.0)).value),
-                    F2_dd=float(cfg.parameters["F2_dd_ev"].value),
-                    F4_dd=float(cfg.parameters["F4_dd_ev"].value),
-                    F0_dp=float(cfg.parameters.get("F0_dp_ev", ParameterSpec(6.8)).value),
-                    F2_dp=float(cfg.parameters["F2_dp_ev"].value),
-                    G1_dp=float(cfg.parameters["G1_dp_ev"].value),
-                    G3_dp=float(cfg.parameters["G3_dp_ev"].value),
-                    zeta_3d_ev=float(cfg.parameters["zeta_3d_ev"].value),
-                    zeta_2p_ev=float(cfg.parameters["zeta_2p_ev"].value),
-                    edge_energy_ev=float(cfg.parameters["edge_energy_ev"].value),
+                    F0_dd=float(eff_p.get("U_dd_ev", 6.0)),
+                    F2_dd=float(eff_p["F2_dd_ev"]),
+                    F4_dd=float(eff_p["F4_dd_ev"]),
+                    F0_dp=float(eff_p.get("F0_dp_ev", 6.8)),
+                    F2_dp=float(eff_p["F2_dp_ev"]),
+                    G1_dp=float(eff_p["G1_dp_ev"]),
+                    G3_dp=float(eff_p["G3_dp_ev"]),
+                    zeta_3d_ev=float(eff_p["zeta_3d_ev"]),
+                    zeta_2p_ev=float(eff_p["zeta_2p_ev"]),
+                    edge_energy_ev=float(eff_p["edge_energy_ev"]),
                     gamma_ev=float(cfg.instrument.core_hole_gamma_ev),
                     crystal_field_ev=-np.asarray(cluster.crystal_field_ev, dtype=np.float64),
                     ominc_ev=ominc,
@@ -495,7 +728,7 @@ class UnifiedRIXSPredictor:
                 ed_res = run_edrixs_spectrum(ed_cfg, geometry=geom, workdir=edrixs_workdir or Path("edrixs_run"))
                 rixs_local = ed_res.spectrum.intensity
             else:
-                rixs_local = cluster.compute_rixs_2d(
+                rixs_local = solver.compute_rixs_2d(
                     ominc,
                     eloss,
                     ein,
@@ -507,21 +740,7 @@ class UnifiedRIXSPredictor:
         else:
             rixs_local = np.zeros((len(ominc), len(eloss)), dtype=np.float64)
 
-        # Polarization scan at peak XAS resonance energy
-        pol_scan: dict[str, np.ndarray] = {}
-        for pol in ("pi", "sigma", "CL", "CR"):
-            e_pol = geom.polarization_in(pol)
-            pol_scan[pol] = cluster.compute_rixs_2d(
-                [res_ein],
-                eloss,
-                e_pol,
-                eout_list,
-                intrinsic_fwhm_ev=float(cfg.instrument.intrinsic_broadening_mev) / 1000.0,
-                temperature_k=cfg.temperature_k,
-                exclude_gs_manifold_dim=0,
-            )[0]
-
-        # Collective magnon channel (without double counting local ground spin-manifold transitions)
+        # Collective magnon channel
         rixs_magnon = np.zeros_like(rixs_local)
         q_scan: RIXSSpectrum | None = None
         if cfg.channels.include_collective_magnon:
@@ -529,25 +748,32 @@ class UnifiedRIXSPredictor:
                 from mattercu.electronic.downfolding import HamiltonianBuilder
                 from mattercu.electronic.tb2j import parse_tb2j_exchange
 
-                tb_path = Path(cfg.abinitio_workdir) / "05_tb2j" / "TB2J_results" / "exchange.out" if cfg.abinitio_workdir else None
+                tb_path = (
+                    Path(cfg.abinitio_workdir) / "05_tb2j" / "TB2J_results" / "exchange.out"
+                    if cfg.abinitio_workdir
+                    else None
+                )
                 if tb_path is not None and tb_path.exists():
                     tb_data = parse_tb2j_exchange(tb_path)
                     ham = HamiltonianBuilder.from_tb2j(mat, tb_data)
-                    j_source = "tb2j"
                 else:
-                    if "j_exch_mev" in cfg.parameters:
-                        j_mev = float(cfg.parameters["j_exch_mev"].value)
+                    if "j_exch_mev" in eff_p:
+                        j_mev = float(eff_p["j_exch_mev"])
                     else:
                         if cfg.strict_physics:
                             raise MissingMicroscopicParameterError(
                                 "strict_physics=True forbids empirical 4*t^2/U superexchange fallback "
                                 "when TB2J exchange.out and 'j_exch_mev' are absent."
                             )
-                        t_perp = float(cfg.parameters.get("t_perp_ev", ParameterSpec(0.65)).value)
-                        u_ev = float(cfg.parameters.get("U_dd_ev", ParameterSpec(6.0)).value)
-                        j_mev = 1000.0 * (4.0 * (0.45 ** 2) / max(u_ev, 1.0)) if "327" not in mat.name else 1000.0 * (4.0 * (t_perp ** 2) / max(u_ev, 1.0)) * 0.25
+                        t_perp = float(eff_p.get("t_perp_ev", 0.65))
+                        u_ev = float(eff_p.get("U_dd_ev", 6.0))
+                        j_mev = (
+                            1000.0 * (4.0 * (0.45 ** 2) / max(u_ev, 1.0))
+                            if "327" not in mat.name
+                            else 1000.0 * (4.0 * (t_perp ** 2) / max(u_ev, 1.0)) * 0.25
+                        )
                         extra_assumptions.append("empirical_superexchange_4t2_over_u_fallback")
-                    j_par_mev = float(cfg.parameters["j_parallel_mev"].value) if "j_parallel_mev" in cfg.parameters else None
+                    j_par_mev = float(eff_p["j_parallel_mev"]) if "j_parallel_mev" in eff_p else None
                     ham = _build_afm_spin_hamiltonian(
                         mat,
                         j_mev,
@@ -555,10 +781,8 @@ class UnifiedRIXSPredictor:
                         strict_physics=cfg.strict_physics,
                         extra_assumptions=extra_assumptions,
                     )
-                    j_source = "parameter_or_downfolded"
 
                 q_arr = np.asarray(cfg.geometry.q_rlu_list, dtype=np.float64).copy()
-                # Avoid exact Goldstone divergence at Gamma=(0,0,0) in LSWT Bogoliubov transform
                 for iq in range(len(q_arr)):
                     if np.linalg.norm(q_arr[iq]) < 1e-6:
                         q_arr[iq] += np.array([1e-3, 1e-3, 0.0])
@@ -566,13 +790,17 @@ class UnifiedRIXSPredictor:
                 q_eval = q_arr @ np.asarray(sc_mat, dtype=int).T
                 lswt = LSWTSolver(ham).solve(q_eval, temperature_K=cfg.temperature_k)
                 resp_mag = CollectiveResponse.from_lswt(lswt, ham.material)
-                cf_hole = cluster.crystal_field_ev
+                cf_hole = (
+                    solver.crystal_field_ev
+                    if hasattr(solver, "crystal_field_ev")
+                    else np.asarray(eff_p.get("crystal_field_hole_diag_ev", [0.35, 1.45, 1.45, 0.0, 1.30]), dtype=np.float64)
+                )
                 at_op_model = AtomicRIXSModel(
                     configuration="3d9" if "3d9" in cfg.channels.local_model_type else "3d8",
                     crystal_field_ev=cf_hole,
-                    zeta_3d_ev=float(cfg.parameters["zeta_3d_ev"].value),
-                    zeta_2p_ev=float(cfg.parameters["zeta_2p_ev"].value),
-                    edge_energy_ev=float(cfg.parameters["edge_energy_ev"].value),
+                    zeta_3d_ev=float(eff_p["zeta_3d_ev"]),
+                    zeta_2p_ev=float(eff_p["zeta_2p_ev"]),
+                    edge_energy_ev=float(eff_p["edge_energy_ev"]),
                     gamma_ev=float(cfg.instrument.core_hole_gamma_ev),
                     data_category=prov["data_category"],
                     parameter_source=prov["parameter_source"],
@@ -589,7 +817,6 @@ class UnifiedRIXSPredictor:
                     resolution_kernel=cfg.instrument.resolution_kernel,
                 )
                 q_scan = vspec.measure_map(q_eval, w_pos, pol_in=cfg.geometry.pol_in, pol_out=cfg.geometry.pol_out)
-                # Weight along incident energy via local L3 resonance Lorentzian profile
                 mag_slice_at_res = np.where(eloss >= -0.02, q_scan.intensity[len(q_eval) // 2], 0.0)
                 if np.max(mag_slice_at_res) > 0 and np.max(rixs_local) > 0:
                     res_prof = xas_intrinsic / max(float(np.max(xas_intrinsic)), 1e-12)
@@ -620,7 +847,6 @@ class UnifiedRIXSPredictor:
                     elph_coupling_mev=cfg.channels.phonon_elph_coupling_mev,
                     temperature_k=cfg.temperature_k,
                 )
-                # Broaden zone-averaged phonon response onto eloss_ev
                 w_ph = resp_ph.energies_mev[0] / 1000.0
                 wt_ph = np.real(
                     np.trace(np.sum(resp_ph.s_sublattice[0], axis=(1, 2)), axis1=-2, axis2=-1)
@@ -646,9 +872,8 @@ class UnifiedRIXSPredictor:
         if cfg.instrument.apply_self_absorption:
             mu_in = xas_intrinsic + 0.05 * max(float(np.max(xas_intrinsic)), 1e-6)
             sa_weights = np.zeros_like(rixs_intrinsic)
-            e_grid_xas = ominc
             for i_om, om in enumerate(ominc):
-                mu_out = np.interp(om - eloss, e_grid_xas, mu_in, left=mu_in[0], right=mu_in[-1])
+                mu_out = np.interp(om - eloss, ominc, mu_in, left=mu_in[0], right=mu_in[-1])
                 sa_weights[i_om] = self_absorption_factor(float(mu_in[i_om]), mu_out, geom)
 
         rixs_instrument, _ = apply_instrument_response_2d(
@@ -660,6 +885,103 @@ class UnifiedRIXSPredictor:
             self_absorption_weights=sa_weights,
             normalization=cfg.instrument.normalization,
         )
+        return {
+            "solver": solver,
+            "xas_intrinsic": xas_intrinsic,
+            "res_idx": res_idx,
+            "res_ein": res_ein,
+            "excl_dim": int(excl_dim),
+            "rixs_local": rixs_local,
+            "rixs_magnon": rixs_magnon,
+            "rixs_phonon": rixs_phonon,
+            "rixs_intrinsic": rixs_intrinsic,
+            "rixs_instrument": rixs_instrument,
+            "q_scan": q_scan,
+            "extra_assumptions": extra_assumptions,
+            "missing_channels": missing_channels,
+        }
+
+    def predict(
+        self,
+        config: PredictionConfig,
+        sample_observations: SampleObservations | None = None,
+        phonon_bands: Any | None = None,
+        edrixs_workdir: str | Path | None = None,
+    ) -> RIXSPredictionResult:
+        """Execute unified physics core for Mode A, B, or C and return structured prediction + UQ."""
+        cfg, sample_res = self._prepare_parameters(config, sample_observations)
+        prov = validate_prediction_config(cfg)
+        extra_assumptions: list[str] = list(prov["assumptions_used"])
+        mat = _resolve_material(cfg, extra_assumptions=extra_assumptions)
+        use_heuristic_scaling = (
+            (not cfg.strict_physics)
+            if cfg.channels.allow_heuristic_channel_scaling is None
+            else bool(cfg.channels.allow_heuristic_channel_scaling)
+        )
+
+        ominc = np.asarray(cfg.geometry.ominc_ev, dtype=np.float64)
+        eloss = np.asarray(cfg.geometry.eloss_ev, dtype=np.float64)
+
+        if cfg.channels.use_external_edrixs and not HAS_EDRIXS and not cfg.dry_run:
+            raise RuntimeError(
+                "External `edrixs` package is not installed; install `mattercu[abinitio]` "
+                "or set use_external_edrixs=False / dry_run=True."
+            )
+
+        res_om0 = float(np.mean(ominc))
+        geom = RIXSGeometry(
+            omega_in_ev=res_om0,
+            two_theta_deg=float(cfg.geometry.two_theta_deg),
+            theta_deg=float(cfg.geometry.theta_deg),
+            phi_deg=float(cfg.geometry.phi_deg),
+        )
+        ein = geom.polarization_in(cfg.geometry.pol_in)
+        pout_l = cfg.geometry.pol_out.strip().lower()
+        pout_names = ("pi", "sigma") if pout_l in ("unpolarized", "all") else (pout_l,)
+        eout_list = [geom.polarization_out(p) for p in pout_names]
+
+        nominal = self._evaluate_forward_state(
+            cfg,
+            prov,
+            mat,
+            geom,
+            ominc,
+            eloss,
+            ein,
+            eout_list,
+            use_heuristic_scaling=use_heuristic_scaling,
+            phonon_bands=phonon_bands,
+            edrixs_workdir=edrixs_workdir,
+            overrides=None,
+        )
+        solver = nominal["solver"]
+        xas_intrinsic = nominal["xas_intrinsic"]
+        res_idx = nominal["res_idx"]
+        res_ein = nominal["res_ein"]
+        excl_dim = nominal["excl_dim"]
+        rixs_local = nominal["rixs_local"]
+        rixs_magnon = nominal["rixs_magnon"]
+        rixs_phonon = nominal["rixs_phonon"]
+        rixs_intrinsic = nominal["rixs_intrinsic"]
+        rixs_instrument = nominal["rixs_instrument"]
+        q_scan = nominal["q_scan"]
+        extra_assumptions.extend(nominal["extra_assumptions"])
+        missing_channels = list(nominal["missing_channels"])
+
+        # Polarization scan at peak XAS resonance energy
+        pol_scan: dict[str, np.ndarray] = {}
+        for pol in ("pi", "sigma", "CL", "CR"):
+            e_pol = geom.polarization_in(pol)
+            pol_scan[pol] = solver.compute_rixs_2d(
+                [res_ein],
+                eloss,
+                e_pol,
+                eout_list,
+                intrinsic_fwhm_ev=float(cfg.instrument.intrinsic_broadening_mev) / 1000.0,
+                temperature_k=cfg.temperature_k,
+                exclude_gs_manifold_dim=0,
+            )[0]
+
         if len(ominc) >= 3 and np.max(ominc) > np.min(ominc):
             om_mev = ominc * 1000.0
             fwhm_mev = max(float(cfg.instrument.resolution_fwhm_mev), 1e-3)
@@ -696,76 +1018,114 @@ class UnifiedRIXSPredictor:
             )
         peak_table.sort(key=lambda r: r["height"], reverse=True)
 
-        # UQ parameter ensemble around resonance energy
+        # Unified single-ForwardModel full-channel UQ (scalar, vector, correlated covariance)
         rng = np.random.default_rng(int(cfg.uncertainty.seed))
         uq_slices: list[np.ndarray] = [res_slice.copy()]
+        uq_maps: list[np.ndarray] = [rixs_instrument.copy()] if cfg.uncertainty.propagate_full_2d_uq else []
         uq_peaks: list[float] = [float(eloss[int(np.argmax(res_slice))])]
 
         scalar_unc_params = [
             k for k, v in cfg.parameters.items()
             if isinstance(v.value, (int, float)) and v.uncertainty > 0.0 and k not in ("edge_energy_ev", "scf_total_energy_ry")
         ]
+        vector_unc_params = (
+            [
+                k for k, v in cfg.parameters.items()
+                if isinstance(v.value, (list, tuple, np.ndarray)) and v.uncertainty > 0.0
+            ]
+            if cfg.uncertainty.vector_uncertainty_enabled
+            else []
+        )
+        cov_names = list((cfg.uncertainty.parameter_covariance or {}).get("names", []))
+        sampled_names = sorted(set(scalar_unc_params) | set(vector_unc_params) | {n.split("[")[0] for n in cov_names})
+
         n_mc_executed = 0
         converged_mcse = False
         peak_mcse_mev = 0.0
-        if cfg.uncertainty.propagate_parameter_uq and scalar_unc_params:
+        quantile_band_mcse = 0.0
+        if cfg.uncertainty.propagate_parameter_uq and (scalar_unc_params or vector_unc_params or cov_names):
             n_budget = min(max(int(cfg.uncertainty.n_mc_samples), 4), max(int(cfg.uncertainty.max_mc_samples), 4))
             mcse_tol = float(cfg.uncertainty.mcse_tol_mev)
-            base_max_raw = max(float(np.max(rixs_intrinsic)), 1e-12)
+            q_tol = float(cfg.uncertainty.quantile_mcse_tol)
             for idx_mc in range(n_budget):
-                ov: dict[str, Any] = {}
-                for pname in scalar_unc_params:
-                    spec = cfg.parameters[pname]
-                    val = float(spec.value) + float(spec.uncertainty) * float(rng.standard_normal())
-                    ov[pname] = max(val, 0.02) if pname in ("U_dd_ev", "JH_dd_ev", "F2_dd_ev", "F4_dd_ev", "zeta_3d_ev", "zeta_2p_ev", "t_perp_ev", "v_pd_mean_ev") else val
-                c_draw = self._build_cluster_model(cfg, prov, overrides=ov)
-                s_raw = c_draw.compute_rixs_2d(
-                    [res_ein],
+                ov = _sample_parameter_overrides(cfg, rng, scalar_unc_params, vector_unc_params)
+                draw = self._evaluate_forward_state(
+                    cfg,
+                    prov,
+                    mat,
+                    geom,
+                    ominc,
                     eloss,
                     ein,
                     eout_list,
-                    intrinsic_fwhm_ev=float(cfg.instrument.intrinsic_broadening_mev) / 1000.0,
-                    temperature_k=cfg.temperature_k,
-                    exclude_gs_manifold_dim=int(excl_dim),
-                ) + rixs_magnon[res_idx : res_idx + 1]
-                s_inst, _ = apply_instrument_response_2d(
-                    eloss,
-                    s_raw,
-                    resolution_fwhm_mev=cfg.instrument.resolution_fwhm_mev,
-                    kernel=cfg.instrument.resolution_kernel,
-                    normalization="none",
+                    use_heuristic_scaling=use_heuristic_scaling,
+                    phonon_bands=phonon_bands,
+                    edrixs_workdir=edrixs_workdir,
+                    overrides=ov,
                 )
-                arr = s_inst[0]
-                if cfg.instrument.normalization == "max" and float(np.max(arr)) > 0:
-                    arr = arr / float(np.max(arr))
-                elif cfg.instrument.normalization != "none":
-                    arr = arr / base_max_raw
-                uq_slices.append(arr)
-                uq_peaks.append(float(eloss[int(np.argmax(arr))]))
+                d_map = draw["rixs_instrument"]
+                d_slice = d_map[draw["res_idx"]]
+                uq_slices.append(d_slice)
+                if cfg.uncertainty.propagate_full_2d_uq:
+                    uq_maps.append(d_map)
+                uq_peaks.append(float(eloss[int(np.argmax(d_slice))]))
                 n_mc_executed = idx_mc + 1
                 if n_mc_executed >= 24 and mcse_tol > 0.0:
                     mc_only = np.asarray(uq_peaks[1:], dtype=np.float64)
                     cur_mcse = float(np.std(mc_only, ddof=1) / np.sqrt(len(mc_only)) * 1000.0)
-                    if cur_mcse <= mcse_tol:
+                    s_mc = np.vstack(uq_slices[1:])
+                    half_n = len(s_mc) // 2
+                    q_cur = np.percentile(s_mc, 97.5, axis=0) - np.percentile(s_mc, 2.5, axis=0)
+                    q_prev = np.percentile(s_mc[:half_n], 97.5, axis=0) - np.percentile(s_mc[:half_n], 2.5, axis=0)
+                    quantile_band_mcse = float(np.max(np.abs(q_cur - q_prev)))
+                    if cur_mcse <= mcse_tol and quantile_band_mcse <= q_tol:
                         converged_mcse = True
                         break
 
         if len(uq_peaks) > 2:
             mc_arr = np.asarray(uq_peaks[1:], dtype=np.float64)
             peak_mcse_mev = float(np.std(mc_arr, ddof=1) / np.sqrt(len(mc_arr)) * 1000.0)
+            s_mc = np.vstack(uq_slices[1:])
+            half_n = max(len(s_mc) // 2, 1)
+            q_cur = np.percentile(s_mc, 97.5, axis=0) - np.percentile(s_mc, 2.5, axis=0)
+            q_prev = np.percentile(s_mc[:half_n], 97.5, axis=0) - np.percentile(s_mc[:half_n], 2.5, axis=0)
+            quantile_band_mcse = float(np.max(np.abs(q_cur - q_prev)))
 
         stack = np.vstack(uq_slices)
-        uq_bands = {
-            "low_68": np.percentile(stack, 16.0, axis=0),
-            "high_68": np.percentile(stack, 84.0, axis=0),
-            "low_95": np.percentile(stack, 2.5, axis=0),
-            "high_95": np.percentile(stack, 97.5, axis=0),
+        mean_slice = np.mean(stack, axis=0)
+        low_68 = np.percentile(stack, 16.0, axis=0)
+        high_68 = np.percentile(stack, 84.0, axis=0)
+        low_95 = np.percentile(stack, 2.5, axis=0)
+        high_95 = np.percentile(stack, 97.5, axis=0)
+        rel_disc = float(cfg.uncertainty.model_discrepancy_rel_intensity)
+        uq_bands: dict[str, Any] = {
+            "low_68": low_68,
+            "high_68": high_68,
+            "low_95": low_95,
+            "high_95": high_95,
+            "total_low_68": np.maximum(0.0, mean_slice - np.hypot(mean_slice - low_68, rel_disc)),
+            "total_high_68": mean_slice + np.hypot(high_68 - mean_slice, rel_disc),
+            "total_low_95": np.maximum(0.0, mean_slice - np.hypot(mean_slice - low_95, 1.96 * rel_disc)),
+            "total_high_95": mean_slice + np.hypot(high_95 - mean_slice, 1.96 * rel_disc),
             "peak_std_mev": float(np.std(uq_peaks) * 1000.0),
             "peak_mcse_mev": peak_mcse_mev,
+            "quantile_band_mcse": quantile_band_mcse,
             "n_mc_executed": int(n_mc_executed),
             "converged_mcse": bool(converged_mcse),
+            "sampled_parameters": sampled_names,
+            "correlated_covariance_used": bool(cov_names),
+            "channels_recomputed_in_uq": True,
+            "uq_type": "unified_forward_model_full_channel",
+            "rng_seed": int(cfg.uncertainty.seed),
         }
+        if uq_maps:
+            map_stack = np.stack(uq_maps, axis=0)
+            uq_bands["map_low_68"] = np.percentile(map_stack, 16.0, axis=0)
+            uq_bands["map_high_68"] = np.percentile(map_stack, 84.0, axis=0)
+            uq_bands["map_low_95"] = np.percentile(map_stack, 2.5, axis=0)
+            uq_bands["map_high_95"] = np.percentile(map_stack, 97.5, axis=0)
 
+        diag_dict = solver.solver_diagnostics().to_dict() if hasattr(solver, "solver_diagnostics") else {}
         prov["assumptions_used"] = sorted(set(extra_assumptions))
         tot_i = max(float(np.sum(rixs_intrinsic)), 1e-15)
         channel_breakdown = {
@@ -776,11 +1136,13 @@ class UnifiedRIXSPredictor:
             "double_counting_avoided": bool(cfg.channels.include_collective_magnon and excl_dim > 0),
             "heuristic_channel_scaling": bool(use_heuristic_scaling),
             "strict_physics": bool(cfg.strict_physics),
+            "quantum_backend": str(cfg.channels.quantum_backend),
+            "solver_diagnostics": diag_dict,
         }
 
         model_discrepancy = {
             "energy_ev": float(cfg.uncertainty.model_discrepancy_ev),
-            "rel_intensity": float(cfg.uncertainty.model_discrepancy_rel_intensity),
+            "rel_intensity": rel_disc,
             "notes": (
                 "Systematic theory error (DFT/cRPA screening, finite cluster truncation, "
                 "uncalibrated edge threshold shift), tracked separately from parameter UQ."
@@ -790,6 +1152,8 @@ class UnifiedRIXSPredictor:
         config_sha256 = hashlib.sha256(
             json.dumps(cfg.to_dict(), sort_keys=True).encode("utf-8")
         ).hexdigest()
+
+        meta_char = solver.ground_state_character() if hasattr(solver, "ground_state_character") else {}
 
         return RIXSPredictionResult(
             mode=cfg.mode,
@@ -815,7 +1179,7 @@ class UnifiedRIXSPredictor:
             parameters={k: v.to_dict() for k, v in cfg.parameters.items()},
             sample_constraint_result=sample_res,
             metadata={
-                "cluster_ground_state_character": cluster.ground_state_character(),
+                "cluster_ground_state_character": meta_char,
                 "self_absorption_applied": bool(cfg.instrument.apply_self_absorption),
                 "dry_run": bool(cfg.dry_run),
                 "temperature_k": float(cfg.temperature_k),
@@ -825,5 +1189,6 @@ class UnifiedRIXSPredictor:
                 "resolution_fwhm_mev": float(cfg.instrument.resolution_fwhm_mev),
                 "already_instrument_broadened": True,
                 "config_sha256": config_sha256,
+                "solver_diagnostics": diag_dict,
             },
         )

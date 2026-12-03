@@ -193,6 +193,11 @@ class ChannelConfig:
     include_local_multiplet: bool = True
     local_model_type: str = "nio6_3d8_ct"
     use_external_edrixs: bool = False
+    quantum_backend: str = "dense"
+    max_krylov_steps: int = 96
+    max_solver_memory_mb: float = 2048.0
+    ni2o11_max_ligand_holes: int | None = None
+    ni2o11_edrixs_backend: str = "scipy"
     include_collective_magnon: bool = True
     exclude_local_gs_manifold_dim: int | None = None
     include_collective_phonon: bool = False
@@ -209,6 +214,10 @@ class UncertaintyConfig:
     n_mc_samples: int = 24
     max_mc_samples: int = 256
     mcse_tol_mev: float = 1.0
+    quantile_mcse_tol: float = 0.02
+    vector_uncertainty_enabled: bool = True
+    parameter_covariance: dict[str, Any] | None = None
+    propagate_full_2d_uq: bool = False
     include_structural_sensitivity: bool = False
     include_cutoff_sensitivity: bool = False
     model_discrepancy_ev: float = 0.08
@@ -400,6 +409,22 @@ def validate_prediction_config(config: PredictionConfig) -> dict[str, Any]:
             "and explicit flux/efficiency calibration; use normalization='max' or 'area' otherwise."
         )
 
+    from mattercu.contracts.quantum_solver import VALID_QUANTUM_BACKENDS
+
+    if config.channels.quantum_backend not in VALID_QUANTUM_BACKENDS:
+        raise ValueError(
+            f"Unsupported quantum_backend '{config.channels.quantum_backend}'. "
+            f"Allowed: {VALID_QUANTUM_BACKENDS}"
+        )
+    if int(config.channels.max_krylov_steps) < 4:
+        raise ValueError(f"max_krylov_steps must be >= 4, got {config.channels.max_krylov_steps}")
+    if float(config.channels.max_solver_memory_mb) <= 0.0:
+        raise ValueError(f"max_solver_memory_mb must be positive, got {config.channels.max_solver_memory_mb}")
+    if config.channels.ni2o11_max_ligand_holes is not None:
+        cap = int(config.channels.ni2o11_max_ligand_holes)
+        if cap < 0 or cap > 5:
+            raise ValueError(f"ni2o11_max_ligand_holes must be in [0, 5] or None, got {cap}")
+
     fitted_ids: list[str] = []
     has_target_fit_param = any(spec.origin == "target_spectrum_fit" for spec in config.parameters.values())
 
@@ -485,6 +510,8 @@ def validate_prediction_config(config: PredictionConfig) -> dict[str, Any]:
         "crpa_artifact_hash_verified": crpa_artifact_hash_verified,
         "first_principles_grade": first_principles_grade,
         "normalization": str(config.instrument.normalization),
+        "quantum_backend": str(config.channels.quantum_backend),
+        "ni2o11_max_ligand_holes": config.channels.ni2o11_max_ligand_holes,
         "fitted_benchmark_ids": fitted_ids,
         "uses_target_rixs_fit": bool(config.literature.uses_target_rixs_fit or config.sample.uses_target_rixs_fit or has_target_fit_param),
         "edge_alignment_policy": "reference_shifted_separately" if config.mode == "ab_initio" else "constrained",

@@ -44,9 +44,15 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "ScatteringAmplitudeTensor": ("mattercu.contracts.schemas", "ScatteringAmplitudeTensor"),
     "UnsupportedOperatorChannelError": ("mattercu.contracts.schemas", "UnsupportedOperatorChannelError"),
     "validate_parameter_source": ("mattercu.contracts.schemas", "validate_parameter_source"),
+    # Unified quantum solver contracts
+    "VALID_QUANTUM_BACKENDS": ("mattercu.contracts.quantum_solver", "VALID_QUANTUM_BACKENDS"),
+    "MemoryBudgetExceededError": ("mattercu.contracts.quantum_solver", "MemoryBudgetExceededError"),
+    "SolverMemoryBudget": ("mattercu.contracts.quantum_solver", "SolverMemoryBudget"),
+    "SolverDiagnostics": ("mattercu.contracts.quantum_solver", "SolverDiagnostics"),
+    "QuantumSolverProtocol": ("mattercu.contracts.quantum_solver", "QuantumSolverProtocol"),
 }
 
-_SUBMODULES = frozenset({"geometry", "prediction_config", "records", "schemas"})
+_SUBMODULES = frozenset({"geometry", "prediction_config", "quantum_solver", "records", "schemas"})
 
 __all__ = list(_LAZY_MAP.keys())
 
