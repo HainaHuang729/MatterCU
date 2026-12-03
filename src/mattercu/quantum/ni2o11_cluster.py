@@ -440,6 +440,35 @@ class Ni2O11ClusterModel:
             return np.frombuffer(raw[-(expected + 4) : -4], dtype=np.complex128).copy()
         return None
 
+    def projected_solver(self, *, backend, max_ligand_holes, max_memory_mb, max_krylov_steps, n_init_states):
+        """Use the EDRIXS Hamiltonians and their explicit Fock order for projected KH."""
+        from mattercu.contracts.rixs_channels import MissingMicroscopicParameterError
+        from mattercu.contracts.quantum_solver import MemoryBudgetExceededError
+        from .matrix_free_fock import FockSectorBasis, MatrixFreeDipoleAction, MatrixFreeKrylovRIXSSolver
+
+        if backend not in ("scipy", "dense"):
+            raise MissingMicroscopicParameterError("Ni2O11 projected KH requires scipy or dense EDRIXS operators")
+        if backend == "dense" and self.estimate_memory_budget(max_memory_mb).dense_matrix_mb_if_materialized > max_memory_mb:
+            raise MemoryBudgetExceededError("Dense Ni2O11 Hamiltonians exceed the configured memory budget")
+        import edrixs
+        cap = self.config.max_ligand_holes if max_ligand_holes is None else max_ligand_holes
+        prob = self.build_edrixs_inputs(max_ligand_holes=5 if cap is None else cap)
+        bases = []
+        for sector, nv, nc in (("i", 35, 6), ("n", 36, 5)):
+            masks = sorted(prob[f"masks_{sector}"])
+            spec = edrixs.fock_basis.FockBasisSpec.from_args(40, nv, 6, nc)
+            prob[f"basis_{sector}"] = edrixs.fock_basis.FockBasis(masks, 46, spec=spec)
+            bases.append(FockSectorBasis(46, nv, core_orbitals=6, n_core_particles=nc, bitstrings=masks))
+        hi, hn, _ = edrixs.solvers.get_ops(
+            prob["emat_i"], prob["umat_i"], prob["basis_i"], prob["emat_n"], prob["umat_n"],
+            prob["basis_n"], prob["trans_mat"], backend=backend, basis_method="explicit")
+        # EDRIXS backends may return either matrix factories or already constructed operators.
+        return MatrixFreeKrylovRIXSSolver(
+            hi if hasattr(hi, "shape") else hi(), hn if hasattr(hn, "shape") else hn(),
+            MatrixFreeDipoleAction(*bases, prob["trans_mat"]), self.config.edge_energy_ev,
+            self.config.core_hole_gamma_ev, max_krylov_steps=max_krylov_steps, n_init_states=n_init_states,
+            max_memory_mb=max_memory_mb, materialized_dense_hamiltonian=backend == "dense")
+
     def solve_xas_and_rixs(
         self,
         ominc_ev: np.ndarray | Sequence[float],

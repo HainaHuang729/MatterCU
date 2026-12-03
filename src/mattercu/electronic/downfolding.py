@@ -12,15 +12,12 @@ from typing import Any, Sequence
 
 import numpy as np
 
+from mattercu.contracts.rixs_channels import MissingMicroscopicParameterError
 from mattercu.electronic.tb2j import TB2JData, parse_tb2j_exchange, tb2j_to_nickelsim_matrix
 from mattercu.electronic.wannier90 import Wannier90Hamiltonian
 from mattercu.hamiltonian.spin import ExchangeBond, SpinHamiltonian
 from mattercu.quantum.atomic import AtomicRIXSModel, D_ORBITALS
 from mattercu.structure.crystal import Material
-
-
-class MissingMicroscopicParameterError(ValueError):
-    """Raised when required independent microscopic parameters (U, JH, SOC, edge, etc.) are missing."""
 
 
 class ModelDownfolding:

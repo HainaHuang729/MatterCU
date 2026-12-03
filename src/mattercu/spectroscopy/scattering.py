@@ -78,31 +78,53 @@ def convolve_resolution(
     spectrum: np.ndarray,
     fwhm_mev: float,
     kernel: str = "gaussian",
+    *,
+    bin_edges: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Convolve `spectrum` along the last (energy) axis with an area-normalized resolution kernel."""
-    w = np.asarray(omega_grid, dtype=np.float64)
-    spec = np.asarray(spectrum, dtype=np.float64)
-    if fwhm_mev <= 0.0:
+    """Redistribute bin mass with a unit-area kernel on a zero-padded energy axis.
+
+    The returned density spans exactly the input bins. Probability scattered beyond
+    the window stays outside it. All axis coordinates and the FWHM use the same unit.
+    """
+    from scipy.special import ndtr
+    from mattercu.contracts.rixs_channels import bin_edges_from_centers
+
+    w = np.asarray(omega_grid, float)
+    spec = np.asarray(spectrum, float)
+    if (w.ndim != 1 or spec.shape[-1:] != w.shape or not np.isfinite(w).all()
+            or not len(w) or np.any(np.diff(w) <= 0)):
+        raise ValueError("Spectrum needs one bin per increasing, finite energy")
+    if fwhm_mev < 0 or not np.isfinite(fwhm_mev):
+        raise ValueError("Resolution FWHM must be finite and nonnegative")
+    if fwhm_mev == 0:
         return spec.copy()
+    edges = bin_edges_from_centers(w) if bin_edges is None else np.asarray(bin_edges, float)
+    widths = np.diff(edges)
+    if (widths.shape != w.shape or not np.isfinite(edges).all() or
+            np.any(w <= edges[:-1]) or np.any(w >= edges[1:])):
+        raise ValueError("Resolution bins must enclose their energy centers")
 
-    # Build discrete normalized kernel on symmetric energy offsets
-    dw = float(np.mean(np.diff(w)))
-    half_width = max(5.0 * fwhm_mev, 10.0 * dw)
-    n_half = int(np.ceil(half_width / dw))
-    offsets = np.arange(-n_half, n_half + 1, dtype=np.float64) * dw
-
-    if kernel == "gaussian":
-        sigma = fwhm_mev / (2.0 * np.sqrt(2.0 * np.log(2.0)))
-        kern = np.exp(-0.5 * (offsets / sigma) ** 2)
-    elif kernel == "lorentzian":
-        gamma = 0.5 * fwhm_mev
-        kern = 1.0 / (offsets ** 2 + gamma ** 2)
-    else:
+    def cdf(x):
+        if kernel == "gaussian":
+            return ndtr(x * (np.sqrt(8*np.log(2)) / fwhm_mev))
+        if kernel == "lorentzian":
+            return 0.5 + np.arctan(x * (2/fwhm_mev)) / np.pi
         raise ValueError(f"Unknown resolution kernel '{kernel}'")
-    kern /= np.sum(kern)
 
-    out = np.apply_along_axis(lambda row: np.convolve(row, kern, mode="same"), axis=-1, arr=spec)
-    return out
+    if np.allclose(widths, widths[0], rtol=1e-10, atol=0) and np.allclose(
+            w - edges[:-1], widths[0]/2, rtol=1e-10, atol=0):
+        n = len(w)
+        offsets = (np.arange(2*n) - n + 0.5) * widths[0]
+        weights = np.diff(cdf(offsets))
+        return np.apply_along_axis(
+            lambda row: np.convolve(row, weights, mode="full")[n-1:2*n-1], -1, spec)
+    mass = spec * widths
+    result = np.empty_like(spec)
+    for first in range(0, len(w), 256):
+        stop = min(first+256, len(w))
+        weights = np.diff(cdf(edges[first:stop+1, None] - w), axis=0)
+        result[..., first:stop] = mass @ weights.T / widths[first:stop]
+    return result
 
 
 def rixs_sqw_approximation(

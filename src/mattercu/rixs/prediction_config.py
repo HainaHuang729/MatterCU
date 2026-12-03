@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from mattercu.contracts.rixs_channels import (
+    ChannelSource, MissingMicroscopicParameterError, PhononCouplingData, ScanCondition, SpectralBlock,
+)
+
 import importlib
 from typing import Any
 
@@ -16,4 +20,4 @@ def __getattr__(name: str) -> Any:
 
 
 def __dir__() -> list[str]:
-    return dir(importlib.import_module(_TARGET_MODULE))
+    return sorted(set(globals()) | set(dir(importlib.import_module(_TARGET_MODULE))))

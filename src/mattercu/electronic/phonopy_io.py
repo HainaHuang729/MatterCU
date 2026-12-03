@@ -44,6 +44,9 @@ class PhononBandResult:
     labels: list[tuple[int, str]] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
 
+    # Unit eigenvectors of the mass-weighted dynamical matrix [q, branch, atom, xyz].
+    eigenvectors: np.ndarray | None = None
+
     def stability_report(self, imaginary_tol_thz: float = 0.1) -> PhononStabilityReport:
         """Evaluate whether any mode exhibits significant imaginary frequency (< -tol)."""
         min_freq = float(np.min(self.frequencies_thz))
@@ -230,11 +233,14 @@ def compute_harmonic_phonons_from_force_constants(
         if m.shape != (nat,):
             raise ValueError(f"Expected {nat} masses, got {m.shape}")
 
+    if not np.isfinite(m).all() or np.any(m <= 0):
+        raise ValueError("Atomic masses must be finite and positive")
     inv_sqrt_m = 1.0 / np.sqrt(m)
     mass_prefactor = inv_sqrt_m[:, None] * inv_sqrt_m[None, :]  # (Nat, Nat)
 
     nq = q_arr.shape[0]
     freqs_thz = np.zeros((nq, 3 * nat), dtype=np.float64)
+    eigenvectors = np.empty((nq, 3 * nat, nat, 3), dtype=complex)
     # Cumulative reciprocal Cartesian path distance
     q_cart = q_arr @ material.reciprocal_lattice
     dists = np.zeros(nq, dtype=np.float64)
@@ -248,7 +254,8 @@ def compute_harmonic_phonons_from_force_constants(
         dyn *= mass_prefactor[:, None, :, None]
         dyn_mat = dyn.reshape(3 * nat, 3 * nat)
         dyn_mat = 0.5 * (dyn_mat + dyn_mat.conj().T)
-        evals = np.linalg.eigvalsh(dyn_mat)
+        evals, columns = np.linalg.eigh(dyn_mat)
+        eigenvectors[iq] = columns.T.reshape(3 * nat, nat, 3)
         freqs_thz[iq] = np.sign(evals) * np.sqrt(np.abs(evals)) * EV_A2_AMU_TO_THZ
 
     return PhononBandResult(
@@ -256,9 +263,13 @@ def compute_harmonic_phonons_from_force_constants(
         distances=dists,
         frequencies_thz=freqs_thz,
         frequencies_mev=freqs_thz * THZ_TO_MEV,
+        eigenvectors=eigenvectors,
         metadata={
             "data_category": "dft_computed",
             "imaginary_tol_thz": float(imaginary_tol_thz),
+            "phase_convention": "cell",
+            "atom_order": [s.species for s in material.sites],
+            "masses_amu": m.tolist(),
             "reference": reference,
         },
     )
@@ -282,6 +293,23 @@ def parse_phonopy_band_yaml(path: str | Path) -> PhononBandResult:
         if "label" in entry and entry["label"]:
             labels.append((idx, str(entry["label"])))
 
+    bands = [band for entry in phonon_list for band in entry["band"]]
+    eigenvectors = None
+    phase_convention = "atomic"
+    points = data.get("points", data.get("atoms", []))
+    if any("eigenvector" in band for band in bands):
+        if not all("eigenvector" in band for band in bands):
+            raise ValueError("Incomplete Phonopy eigenvectors")
+        pairs = np.asarray([[b["eigenvector"] for b in entry["band"]] for entry in phonon_list], float)
+        eigenvectors = pairs[..., 0] + 1j * pairs[..., 1]
+        # Phonopy includes the atomic basis positions in the Bloch exponential.
+        if points:
+            tau = np.asarray([atom["coordinates"] for atom in points])
+            phase = np.exp(2j * np.pi * (np.asarray(q_points) @ tau.T))
+            eigenvectors *= phase[:, None, :, None]
+            phase_convention = "cell"
+        elif np.allclose(q_points, 0):
+            phase_convention = "cell"
     freq_arr = np.asarray(freqs, dtype=np.float64)
     return PhononBandResult(
         q_points_rlu=np.asarray(q_points, dtype=np.float64),
@@ -289,8 +317,12 @@ def parse_phonopy_band_yaml(path: str | Path) -> PhononBandResult:
         frequencies_thz=freq_arr,
         frequencies_mev=freq_arr * THZ_TO_MEV,
         labels=labels,
+        eigenvectors=eigenvectors,
         metadata={
             "data_category": "dft_computed",
+            "phase_convention": phase_convention,
+            **({"atom_order": [atom["symbol"] for atom in points]} if points and all("symbol" in a for a in points) else {}),
+            **({"masses_amu": [atom["mass"] for atom in points]} if points and all("mass" in a for a in points) else {}),
             "reference": f"Phonopy band.yaml ({Path(path).name})",
         },
     )

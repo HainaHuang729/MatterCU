@@ -16,6 +16,13 @@ VALID_QUANTUM_BACKENDS: tuple[str, ...] = (
 )
 
 
+def outgoing_weight(aggregation: str, count: int) -> float:
+    """Statistical weight for each orthogonal outgoing analyser."""
+    if count < 1 or aggregation not in ("mean", "sum"):
+        raise ValueError("outgoing_aggregation must be 'mean' or 'sum' with at least one analyser")
+    return 1.0 / count if aggregation == "mean" else 1.0
+
+
 class MemoryBudgetExceededError(MemoryError):
     """Raised when a solver's estimated working memory exceeds the configured cap."""
 
@@ -77,6 +84,7 @@ class QuantumSolverProtocol(Protocol):
         temperature_k: float = 300.0,
         exclude_gs_manifold_dim: int = 0,
         energy_cutoff_ev: float | None = None,
+        *, outgoing_aggregation: str = "mean", bin_integrals: bool = False, exclude_pp_only: bool = False,
     ) -> np.ndarray: ...
 
     def estimate_memory_budget(self, max_memory_mb: float = 2048.0) -> SolverMemoryBudget: ...

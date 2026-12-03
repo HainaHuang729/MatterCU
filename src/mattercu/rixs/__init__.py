@@ -6,6 +6,13 @@ import importlib
 from typing import Any
 
 _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
+    'ForwardInputs': ('mattercu.rixs.forward', 'ForwardInputs'),
+    'ChannelSpectrum': ('mattercu.rixs.forward', 'ChannelSpectrum'),
+    'ScanCondition': ('mattercu.contracts.rixs_channels', 'ScanCondition'),
+    'evaluate_scan': ('mattercu.rixs.forward', 'evaluate_scan'),
+    'score_frozen_scan': ('mattercu.rixs.evaluation', 'score_frozen_scan'),
+    'score_frozen_scans': ('mattercu.rixs.evaluation', 'score_frozen_scans'),
+    'score_energy_windows': ('mattercu.rixs.evaluation', 'score_energy_windows'),
     'SCHEMA_VERSION': ('mattercu.contracts.schemas', 'SCHEMA_VERSION'),
     'HBAR_C_EV_ANG': ('mattercu.contracts.geometry', 'HBAR_C_EV_ANG'),
     'LocalBasisSpec': ('mattercu.contracts.schemas', 'LocalBasisSpec'),
@@ -164,7 +171,7 @@ _SUBMODULES = frozenset({
     "atomic", "bilayer_embedding", "cluster_multiplet", "differentiable",
     "edrixs_interface", "emulator", "evaluation", "gpu_backend",
     "joint_inversion", "literature_library", "operator", "prediction_config",
-    "predictor", "response", "rxis_benchmark", "sample_constraints",
+    "predictor", "forward", "response", "rxis_benchmark", "sample_constraints",
     "schemas", "schur_embedding", "sensitivity", "spectrometer",
 })
 

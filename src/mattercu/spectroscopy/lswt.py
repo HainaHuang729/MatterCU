@@ -31,6 +31,23 @@ def _local_spin_frame(spin_vec: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.
     return e1, e2, e3
 
 
+@dataclass(frozen=True)
+class BogoliubovModes:
+    """Positive Colpa columns (U,V) for (a_q, a†_-q), in cell-phase gauge."""
+    q_rlu: np.ndarray
+    energies_ev: np.ndarray
+    U: np.ndarray
+    V: np.ndarray
+    sublattice_positions_rlu: np.ndarray
+    spin_lengths: np.ndarray
+    transverse_frames: np.ndarray
+    longitudinal_axes: np.ndarray
+
+    @property
+    def energies_mev(self):
+        return self.energies_ev * 1000
+
+
 @dataclass
 class LSWTResult:
     """Output of a Linear Spin-Wave Theory calculation."""
@@ -114,7 +131,14 @@ class LSWTSolver:
             self.v[m] = e3
 
         # Precompute q=0 exchange matrix (including 2*A_m) and static longitudinal terms
-        self._j0 = hamiltonian.fourier_exchange(np.zeros(3), include_anisotropy=True)
+        self._quadratic_ham = hamiltonian
+        if hamiltonian.ring_exchanges:
+            if not np.allclose(abs(self.v @ self.v[0]), 1):
+                raise ValueError("Ring spin waves require a collinear reference state")
+            self._quadratic_ham = SpinHamiltonian(
+                hamiltonian.material, hamiltonian.harmonic_bonds(self.gs_spins),
+                anisotropy=hamiltonian.anisotropy, magnetic_field=hamiltonian.magnetic_field)
+        self._j0 = self._quadratic_ham.fourier_exchange(np.zeros(3), include_anisotropy=True)
         self._diag_shift = np.zeros(self.n_sub, dtype=np.float64)
         for m in range(self.n_sub):
             ex_sum = 0.0
@@ -145,17 +169,16 @@ class LSWTSolver:
 
         # A_{mn}(q) = 0.5 * sqrt(S_m S_n) * u_m^T J_{mn}(q) u_n^* - delta_{mn} * diag_shift_m
         # B_{mn}(q) = 0.5 * sqrt(S_m S_n) * u_m^T J_{mn}(q) u_n
-        A = 0.5 * sqrt_ss * np.einsum("mi,mnij,nj->mn", self.u, jq, self.u.conj())
-        A[np.arange(n), np.arange(n)] -= self._diag_shift
-        B = 0.5 * sqrt_ss * np.einsum("mi,mnij,nj->mn", self.u, jq, self.u)
-
-        # Ensure exact Hermiticity of H_BdG
-        H = np.zeros((2 * n, 2 * n), dtype=np.complex128)
-        H[:n, :n] = A
-        H[:n, n:] = B
-        H[n:, :n] = B.conj().T
-        H[n:, n:] = A.conj()
-        return 0.5 * (H + H.conj().T)
+        A = 0.5 * sqrt_ss * np.einsum("mi,...mnij,nj->...mn", self.u, jq, self.u.conj())
+        A_minus = 0.5 * sqrt_ss * np.einsum("mi,...mnij,nj->...mn", self.u, jq.conj(), self.u.conj())
+        idx = np.arange(n)
+        A[..., idx, idx] -= self._diag_shift
+        A_minus[..., idx, idx] -= self._diag_shift
+        B = 0.5 * sqrt_ss * np.einsum("mi,...mnij,nj->...mn", self.u, jq, self.u)
+        top = np.concatenate((A, B), axis=-1)
+        bottom = np.concatenate((B.swapaxes(-1, -2).conj(), A_minus.swapaxes(-1, -2)), axis=-1)
+        H = np.concatenate((top, bottom), axis=-2)
+        return 0.5 * (H + H.swapaxes(-1, -2).conj())
 
     def _colpa_diagonalize(self, H_bdg: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Colpa Cholesky para-unitary diagonalization returning `(energies_asc, T_matrix)`."""
@@ -211,6 +234,31 @@ class LSWTSolver:
 
         return energies, T_phys
 
+    def bogoliubov_modes(self, q_rlu) -> BogoliubovModes:
+        """Return modes at one q or a batch in magnetic-cell RLU, including basis frames."""
+        q = np.asarray(q_rlu, float)
+        if q.ndim not in (1, 2) or q.shape[-1] != 3 or not np.isfinite(q).all():
+            raise ValueError("Expected a finite q triple or an array of triples")
+        h = self._build_bdg(self._quadratic_ham.fourier_exchange(np.atleast_2d(q)))
+        n = self.n_sub
+        energies = np.zeros((len(h), n))
+        columns = np.zeros((len(h), 2*n, n), complex)
+        eigs = np.linalg.eigvalsh(h)
+        regular = eigs[:, 0] > 1e-10 * np.maximum(1., np.max(abs(eigs), axis=1))
+        if regular.any():
+            k = np.linalg.cholesky(h[regular]).conj().swapaxes(1, 2)
+            metric = np.r_[np.ones(n), -np.ones(n)]
+            metric_h = (k * metric) @ k.conj().swapaxes(1, 2)
+            w, rotation = np.linalg.eigh(metric_h)
+            energies[regular] = w[:, n:]
+            columns[regular] = np.linalg.solve(k, rotation[:, :, n:] * np.sqrt(w[:, None, n:]))
+        for i in np.flatnonzero(~regular):
+            energies[i], columns[i] = self._colpa_diagonalize(h[i])
+        if q.ndim == 1:
+            energies, columns = energies[0], columns[0]
+        return BogoliubovModes(q, energies * 1e-3, columns[..., :n, :], columns[..., n:, :],
+                               self._frac_mag.copy(), self.spin_lengths.copy(), self.u.copy(), self.v.copy())
+
     def solve(
         self,
         q_points: np.ndarray | KPath,
@@ -224,9 +272,8 @@ class LSWTSolver:
 
         nq = q_arr.shape[0]
         n = self.n_sub
-        jq_all = self.hamiltonian.fourier_exchange(q_arr, include_anisotropy=True)
-
-        energies = np.zeros((nq, n), dtype=np.float64)
+        modes = self.bogoliubov_modes(q_arr)
+        energies = modes.energies_mev
         s_ab = np.zeros((nq, n, 3, 3), dtype=np.complex128)
         v_sub = np.zeros((nq, n, n, 3), dtype=np.complex128)
         bose_all = np.ones((nq, n), dtype=np.float64)
@@ -235,15 +282,13 @@ class LSWTSolver:
         pref = np.sqrt(self.spin_lengths / 2.0) / np.sqrt(n)
 
         for iq in range(nq):
-            H_bdg = self._build_bdg(jq_all[iq])
-            w_q, T_phys = self._colpa_diagonalize(H_bdg)
-            energies[iq] = w_q
+            w_q = energies[iq]
 
             # Phase e^{-i 2 pi q . f_m}
             phases = np.exp(-1j * 2.0 * np.pi * (self._frac_mag @ q_arr[iq]))
 
-            T_top = T_phys[:n, :]      # (n, n)
-            T_bot = T_phys[n:, :]      # (n, n)
+            T_top = modes.U[iq]      # (n, n)
+            T_bot = modes.V[iq]      # (n, n)
             c_u = (pref * phases)[:, None] * self.u            # (n, 3)
             c_u_star = (pref * phases)[:, None] * self.u.conj()  # (n, 3)
 

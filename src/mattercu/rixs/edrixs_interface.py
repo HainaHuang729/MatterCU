@@ -378,6 +378,8 @@ np.savez(
     intensity=intensity,
     eigenvalues_initial_ev=np.asarray(eval_i - eval_i[0], dtype=float),
     raw_edge_shift_ev=np.array([raw_edge_shift], dtype=float),
+    eigenvalues_intermediate_ev=np.asarray(eval_n - eval_i[0], dtype=float),
+    absorption_dipoles=trans_op,
 )
 '''
     driver_path = root / "edrixs_driver.py"

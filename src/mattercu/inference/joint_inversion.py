@@ -1046,18 +1046,22 @@ def evaluate_multi_window_rixs(
     notes: str = "",
 ) -> MultiWindowRIXSEvaluation:
     """Evaluate peak MAE, relative area, lineshape, resonance, polarization, and coverage per energy window."""
+    from mattercu.rixs.evaluation import FROZEN_WINDOWS_EV, score_energy_windows
+
     e = np.asarray(eloss_ev, dtype=np.float64)
     pm = np.asarray(pred_mean, dtype=np.float64)
     rm = np.asarray(ref_spectrum, dtype=np.float64)
     if windows is None:
         windows = {
-            "low_energy": (max(float(e[0]), 0.05), 0.50),
-            "dd_high_energy": (1.00, min(float(e[-1]), 2.50)),
+            **FROZEN_WINDOWS_EV,
+            "low_energy": (0.05, 0.50),
+            "dd_high_energy": (1.00, 2.50),
             "full_spectrum": (float(e[0]), float(e[-1])),
         }
 
-    total_pred_area = max(float(trapezoid(pm, e)), 1e-30)
-    total_ref_area = max(float(trapezoid(rm, e)), 1e-30)
+    scores = score_energy_windows(e, pm, rm, windows=windows)
+    total_pred_area = max(scores["full"]["predicted_area"], 1e-30)
+    total_ref_area = max(scores["full"]["observed_area"], 1e-30)
     win_results: dict[str, WindowEvaluationMetrics] = {}
 
     for wname, (elo, ehi) in windows.items():
@@ -1070,10 +1074,10 @@ def evaluate_multi_window_rixs(
         p_pk = _resolved_peak_ev(ew, pw)
         r_pk = _resolved_peak_ev(ew, rw)
         pk_err = abs(p_pk - r_pk) * 1000.0 if (p_pk is not None and r_pk is not None) else None
-        area_p = float(trapezoid(pw, ew)) / total_pred_area
-        area_r = float(trapezoid(rw, ew)) / total_ref_area
+        area_p = scores[wname]["predicted_area"] / total_pred_area
+        area_r = scores[wname]["observed_area"] / total_ref_area
         rel_area = abs(area_p - area_r) / max(area_r, 1e-12)
-        rmse = float(np.sqrt(np.mean((pw - rw) ** 2)))
+        rmse = scores[wname]["rmse"]
         denom = float(np.linalg.norm(pw) * np.linalg.norm(rw))
         cos_sim = float(np.dot(pw, rw) / denom) if denom > 0.0 else 0.0
 

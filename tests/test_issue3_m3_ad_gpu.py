@@ -214,6 +214,10 @@ def test_crystal_field_splits_exact_multiplets_without_singular_rixs_gradients(e
         m = BilayerEmbeddingModel(replace(spherical, ds_ev=ds))
         w = m.evecs_inter[:, 0]
         aligned = raw_om - np.vdot(w, m.H_inter @ w).real
+        # Use the smooth centroid anchor of the original degenerate initial
+        # manifold. Dense ED subtracts the lowest split branch from every E_i.
+        ground_dim = np.count_nonzero(dense.evals_init_ev < 1e-11)
+        aligned -= m.evals_init_ev[:ground_dim].mean()
         curves.append(_dense_spectra(m, aligned, loss, GEOM, 800., exclude=exclude)[1])
     np.testing.assert_allclose(jac[..., 0], (curves[0] - curves[1]) / (2*h), atol=3e-7, rtol=2e-5)
 
@@ -544,7 +548,11 @@ def test_live_jax_jacfwd_of_fock_space_resolvent_contraction():
         din = jnp.tensordot(incoming, vertices, axes=1)
         dout = jnp.tensordot(outgoing, vertices, axes=1)
         detuning = omega - config.edge_energy_ev + raw_ground + 1j * gamma
-        amp = dout.conj().T @ jnp.linalg.solve(detuning*identity - h_inter, din)
+        propagated = jax.vmap(
+            lambda ei, column: jnp.linalg.solve((detuning + ei)*identity - h_inter, column),
+            in_axes=(0, 1), out_axes=1,
+        )(energies, din)
+        amp = dout.conj().T @ propagated
         return jnp.sum(lorentz * (weights * jnp.abs(amp)**2), axis=(1, 2))
 
     names = ("gamma_ev", "theta_deg", "two_theta_deg", "phi_deg")

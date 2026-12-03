@@ -18,7 +18,8 @@ from scipy import linalg, sparse
 from scipy.integrate import trapezoid
 from scipy.sparse.linalg import LinearOperator, aslinearoperator, eigsh, splu
 
-from mattercu.contracts.quantum_solver import SolverDiagnostics, SolverMemoryBudget
+from mattercu.contracts.rixs_channels import loss_profiles
+from mattercu.contracts.quantum_solver import SolverDiagnostics, SolverMemoryBudget, outgoing_weight
 from mattercu.quantum.cluster_multiplet import NiOClusterRIXSModel
 
 Matrix = np.ndarray | sparse.spmatrix
@@ -374,7 +375,7 @@ class FeshbachSchurSolver:
         return results
 
     def _response(self, vin: np.ndarray, vout: np.ndarray, method: str, max_steps: int,
-                  want_projected: bool = False) -> Callable[[complex], tuple[np.ndarray, np.ndarray | None]]:
+                  want_projected: bool = False) -> Callable[..., tuple[np.ndarray, np.ndarray | None]]:
         p, q = self.inter_partition.p_indices, self.inter_partition.q_indices
         vi, vo = vin[q], vout[q]
         hqp = self._hqp
@@ -389,19 +390,19 @@ class FeshbachSchurSolver:
             raise ValueError(f'unknown resolvent method {method!r}')
         hpq, voh = hqp.conj().T, vo.conj().T
         vi_p, vo_p_h = vin[p], vout[p].conj().T
-        rhs_q = np.column_stack((hqp, vi))
-
-        def response(z: complex) -> tuple[np.ndarray, np.ndarray | None]:
+        def response(z: complex, columns=slice(None)) -> tuple[np.ndarray, np.ndarray | None]:
+            rhs_q = np.column_stack((hqp, vi[:, columns]))
+            incoming_p = vi_p[:, columns]
             w = z - shift
             y = _resolvent(hqq, w, rhs_q)
             yh, yi = np.split(y, [len(p)], axis=1)
-            dressed_in = vi_p + hpq @ yi
-            rhs_p = np.column_stack((dressed_in, vi_p)) if want_projected else dressed_in
+            dressed_in = incoming_p + hpq @ yi
+            rhs_p = np.column_stack((dressed_in, incoming_p)) if want_projected else dressed_in
             xp = _resolvent(self._hpp + hpq @ yh, w, rhs_p)
             # The left vertex uses the SAME retarded shift, not the adjoint
             # of the retarded right vertex. This also retains the pure-Q term.
-            full = (vo_p_h + voh @ yh) @ xp[:, :vi_p.shape[1]] + voh @ yi
-            projected = vo_p_h @ xp[:, vi_p.shape[1]:] if want_projected else None
+            full = (vo_p_h + voh @ yh) @ xp[:, :incoming_p.shape[1]] + voh @ yi
+            projected = vo_p_h @ xp[:, incoming_p.shape[1]:] if want_projected else None
             return full, projected
 
         return response
@@ -412,7 +413,12 @@ class FeshbachSchurSolver:
         """Return the full amplitude matrix in the initial Hamiltonian's eigenbasis."""
         vi = _dipoles(self.D_abs, eps_in, self.evecs_init)
         vo = _dipoles(self.D_abs, eps_out, self.evecs_init)
-        return self._response(vi, vo, method, max_steps)(complex(omega_in_ev, self.gamma_ev))[0]
+        amplitude = np.empty((vo.shape[1], vi.shape[1]), complex)
+        response = self._response(vi, vo, method, max_steps)
+        for energy in np.unique(self.evals_init_ev):
+            cols = self.evals_init_ev == energy
+            amplitude[:, cols] = response(complex(omega_in_ev + energy, self.gamma_ev), cols)[0]
+        return amplitude
 
     def _thermal(self, temperature_k: float) -> tuple[np.ndarray, np.ndarray]:
         weights = np.exp(-np.clip(self.evals_init_ev / (8.617333262e-5 * max(temperature_k, 1e-6)), 0., 500.))
@@ -436,35 +442,37 @@ class FeshbachSchurSolver:
     def _maps(self, ominc_ev: ArrayLike, eloss_ev: ArrayLike, eps_in: Polarization,
               eps_out: Polarization | Sequence[Polarization], intrinsic_fwhm_ev: float,
               temperature_k: float, exclude_gs_manifold_dim: int, energy_cutoff_ev: float | None,
-              method: str, max_steps: int, leakage: bool) -> ProjectionLeakageReport:
+              method: str, max_steps: int, leakage: bool, outgoing_aggregation: str = "mean",
+              bin_integrals: bool = False, exclude_pp_only: bool = False) -> ProjectionLeakageReport:
         grid = np.atleast_1d(np.asarray(ominc_ev, float))
         loss = np.atleast_1d(np.asarray(eloss_ev, float))
         weights, active = self._thermal(temperature_k)
         energies = self.evals_init_ev
-        keep = np.arange(len(energies)) >= exclude_gs_manifold_dim
+        keep = np.arange(len(energies)) >= (0 if exclude_pp_only else exclude_gs_manifold_dim)
         if energy_cutoff_ev is not None:
             keep &= energies <= energy_cutoff_ev
         final = np.flatnonzero(keep)
         vi = _dipoles(self.D_abs, eps_in, self.evecs_init[:, active])
         outs = np.atleast_2d(np.asarray(eps_out, complex))
         vo = np.column_stack([_dipoles(self.D_abs, pol, self.evecs_init[:, final]) for pol in outs])
-        response = self._response(vi, vo, method, max_steps, leakage)
-        half = max(intrinsic_fwhm_ev / 2, 1e-4)
-        profiles = [(half / np.pi) / ((loss[:, None] - (energies[final] - energies[i])) ** 2 + half ** 2)
+        pol_weight = outgoing_weight(outgoing_aggregation, len(outs))
+        profiles = [loss_profiles(loss, energies[final] - energies[i], intrinsic_fwhm_ev, bin_integrals=bin_integrals)
                     for i in active]
-        shape = (len(outs), len(final), len(active))
-        exact = np.zeros((len(grid), len(loss)))
+        exact = np.zeros((len(grid), len(loss)-int(bin_integrals)))
         projected = np.zeros_like(exact)
         amp_error = 0.
-        for k, om in enumerate(grid):
-            full, approx = response(complex(om, self.gamma_ev))
-            if approx is not None:
-                amp_error = max(amp_error, float(np.max(abs(full - approx), initial=0.)))
-            for amplitude, intensity in ((full, exact), (approx, projected)):
-                if amplitude is not None:
-                    strength = np.mean(abs(amplitude.reshape(shape)) ** 2, axis=0)
-                    for j, i in enumerate(active):
-                        intensity[k] += weights[i] * (profiles[j] @ strength[:, j])
+        response = self._response(vi, vo, method, max_steps, leakage)
+        for j, i in enumerate(active):
+            for k, om in enumerate(grid):
+                full, approx = response(complex(om + energies[i], self.gamma_ev), slice(j, j + 1))
+                if approx is not None:
+                    amp_error = max(amp_error, float(np.max(abs(full - approx), initial=0.)))
+                for amplitude, intensity in ((full, exact), (approx, projected)):
+                    if amplitude is not None:
+                        strength = np.sum(abs(amplitude.reshape(len(outs), len(final))) ** 2, axis=0)
+                        if exclude_pp_only and i < exclude_gs_manifold_dim:
+                            strength[final < exclude_gs_manifold_dim] = 0
+                        intensity[k] += weights[i] * pol_weight * (profiles[j] @ strength)
         q0 = self.init_partition.q_indices
         q = self.inter_partition.q_indices
         q_weights = np.clip(np.sum(abs(self.evecs_init[q0]) ** 2, axis=0), 0., 1.)
@@ -483,10 +491,12 @@ class FeshbachSchurSolver:
                         eps_out: Polarization | Sequence[Polarization], intrinsic_fwhm_ev: float = .03,
                         temperature_k: float = 300., exclude_gs_manifold_dim: int = 0,
                         energy_cutoff_ev: float | None = None, method: str = 'exact',
-                        max_steps: int = 24) -> np.ndarray:
-        """Intrinsic thermal 2D RIXS map, averaging the supplied outgoing polarizations."""
+                        max_steps: int = 24, *, outgoing_aggregation: str = "mean",
+                        bin_integrals: bool = False, exclude_pp_only: bool = False) -> np.ndarray:
+        """Intrinsic thermal RIXS with mean or summed analyser intensities."""
         return self._maps(ominc_ev, eloss_ev, eps_in, eps_out, intrinsic_fwhm_ev, temperature_k,
-                          exclude_gs_manifold_dim, energy_cutoff_ev, method, max_steps, False).exact_spectrum
+                          exclude_gs_manifold_dim, energy_cutoff_ev, method, max_steps, False, outgoing_aggregation,
+                          bin_integrals, exclude_pp_only).exact_spectrum
 
     def kramers_heisenberg_p_only_projected(
         self, ominc_ev: ArrayLike, eloss_ev: ArrayLike, eps_in: Polarization,
@@ -574,7 +584,7 @@ class DirectLanczosRIXSSolver:
                    default_max_steps=default_max_steps)
 
     def _batch(self, shifts: np.ndarray, vi: np.ndarray, vo: np.ndarray, max_steps: int,
-               tol: float) -> np.ndarray:
+               tol: float, initial_energies: np.ndarray | None = None) -> np.ndarray:
         # On one- and two-dimensional spaces a single vector suffices and
         # avoids materializing a square seed. Every outgoing channel still
         # enters the final contraction.
@@ -594,9 +604,13 @@ class DirectLanczosRIXSSolver:
         identity = sparse.eye(t.shape[0], format='csc')
         in_k = np.vstack([q.conj().T @ vi for q in blocks])
         out_h = np.column_stack([vo.conj().T @ q for q in blocks])
-        for k, shift in enumerate(shifts):
-            reduced = splu(shift * identity - t).solve(in_k)
-            result[k] = out_h @ reduced
+        # Reuse one reduced Krylov chain over all photon and initial energies.
+        offsets = np.zeros(vi.shape[1]) if initial_energies is None else initial_energies
+        for energy in np.unique(offsets):
+            cols = offsets == energy
+            for k, shift in enumerate(shifts):
+                reduced = splu((shift + energy) * identity - t).solve(in_k[:, cols])
+                result[k][:, cols] = out_h @ reduced
         return result
 
     def kramers_heisenberg_multi_shift(self, ominc_ev: ArrayLike, eps_in: Polarization,
@@ -615,7 +629,8 @@ class DirectLanczosRIXSSolver:
             for f in range(0, count, width):
                 ins = slice(i, min(i + width, count))
                 outs = slice(f, min(f + width, count))
-                amplitude[:, outs, ins] = self._batch(shifts, vi[:, ins], vo[:, outs], max_steps, tol)
+                amplitude[:, outs, ins] = self._batch(
+                    shifts, vi[:, ins], vo[:, outs], max_steps, tol, self.evals_init_ev[ins])
         return amplitude
 
     def compute_xas(self, ominc_ev: ArrayLike, eps_in: Polarization, temperature_k: float = 300.,
@@ -646,6 +661,7 @@ class DirectLanczosRIXSSolver:
         energy_cutoff_ev: float | None = None,
         max_steps: int | None = None,
         tol: float = 1e-12,
+        *, outgoing_aggregation: str = "mean", bin_integrals: bool = False, exclude_pp_only: bool = False,
     ) -> np.ndarray:
         """Compute thermal 2D RIXS map via multi-shift block Lanczos."""
         grid = np.atleast_1d(np.asarray(ominc_ev, float))
@@ -657,25 +673,26 @@ class DirectLanczosRIXSSolver:
         weights = np.exp(-np.clip(self.evals_init_ev / (8.617333262e-5 * max(temperature_k, 1e-6)), 0., 500.))
         weights /= weights.sum()
         active = np.flatnonzero(weights > 1e-8)
-        keep = np.arange(len(self.evals_init_ev)) >= int(exclude_gs_manifold_dim)
+        keep = np.arange(len(self.evals_init_ev)) >= (0 if exclude_pp_only else exclude_gs_manifold_dim)
         if energy_cutoff_ev is not None:
             keep &= self.evals_init_ev <= float(energy_cutoff_ev)
         final = np.flatnonzero(keep)
 
         shifts = grid - self.e_inter_shift + 1j * self.gamma_ev
         vi = _dipoles(self.D_abs, eps_in, self.evecs_init[:, active])
-        half = max(intrinsic_fwhm_ev / 2, 1e-4)
-        pol_w = 1.0 / float(len(eout_list))
+        pol_w = outgoing_weight(outgoing_aggregation, len(eout_list))
         profiles = [
-            (half / np.pi) / ((loss[:, None] - (self.evals_init_ev[final] - self.evals_init_ev[i])[None, :]) ** 2 + half ** 2)
+            loss_profiles(loss, self.evals_init_ev[final] - self.evals_init_ev[i], intrinsic_fwhm_ev, bin_integrals=bin_integrals)
             for i in active
         ]
-        intensity = np.zeros((len(grid), len(loss)), dtype=np.float64)
+        intensity = np.zeros((len(grid), len(loss)-int(bin_integrals)), dtype=np.float64)
         for pol in eout_list:
             vo = _dipoles(self.D_abs, pol, self.evecs_init[:, final])
-            amps = self._batch(shifts, vi, vo, steps, tol)  # (N_om, N_final, N_active)
+            amps = self._batch(shifts, vi, vo, steps, tol, self.evals_init_ev[active])
             for j, i in enumerate(active):
                 strength = np.abs(amps[:, :, j]) ** 2  # (N_om, N_final)
+                if exclude_pp_only and i < exclude_gs_manifold_dim:
+                    strength[:, final < exclude_gs_manifold_dim] = 0
                 intensity += float(weights[i] * pol_w) * (strength @ profiles[j].T)
         return np.maximum(intensity, 0.)
 
@@ -739,16 +756,10 @@ def benchmark_schur_vs_dense(
         direct = DirectLanczosRIXSSolver.from_cluster_model(model)
         grid = model.edge_energy_ev + offsets
         def schur_grid(method: str) -> np.ndarray:
-            vi = _dipoles(schur.D_abs, ein, schur.evecs_init)
-            vo = _dipoles(schur.D_abs, eout, schur.evecs_init)
-            response = schur._response(vi, vo, method, 24)
-            return np.stack([response(complex(om, model.gamma_ev))[0] for om in grid])
+            return np.stack([schur.kramers_heisenberg_exact_schur(om, ein, eout, method) for om in grid])
 
         def dense_grid() -> np.ndarray:
-            vi = np.tensordot(ein, model._D_eig, axes=(0, 0))
-            vo_h = np.tensordot(eout, model._D_eig, axes=(0, 0)).conj().T
-            return np.stack([vo_h @ (vi / (om + 1j * model.gamma_ev - model.evals_inter_ev[:, None]))
-                             for om in grid])
+            return np.stack([model.kramers_heisenberg_operator(om, ein, eout) for om in grid])
 
         dense, td, md = _measured(dense_grid)
         exact, ts, ms = _measured(lambda: schur_grid('exact'))

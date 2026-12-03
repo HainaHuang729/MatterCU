@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 import hashlib
 import json
 from pathlib import Path
@@ -10,6 +10,11 @@ from typing import Any, Callable, Sequence
 
 import numpy as np
 from scipy.integrate import trapezoid
+from scipy.optimize import linear_sum_assignment
+from scipy.signal import find_peaks
+
+from mattercu.contracts.prediction_config import ProvenanceViolationError
+from mattercu.contracts.rixs_channels import ScanCondition
 
 from mattercu.rixs.literature_library import DEFAULT_LITERATURE_ENTRIES
 
@@ -44,6 +49,16 @@ class FrozenExperimentalBenchmark:
     intensity_err_units: str = ""
     benchmark_category: str = "published_experiment"
 
+    scan_condition: ScanCondition | None = None
+    composition: str = ""
+    sample_id: str = ""
+    covariance: np.ndarray | None = None
+    mask: np.ndarray | None = None
+    intensity_scale: float = 1.0
+    expected_config_sha256: str = ""
+    expected_input_hashes: dict[str, str] = field(default_factory=dict)
+    private: bool = False
+
     def __post_init__(self) -> None:
         if not self.already_instrument_broadened:
             raise ValueError(
@@ -70,20 +85,11 @@ class FrozenExperimentalBenchmark:
 
     def compute_data_sha256(self) -> str:
         """Compute deterministic SHA-256 digest over the benchmark coordinates, spectrum, and metadata."""
-        payload = {
-            "dataset_id": self.dataset_id,
-            "material": self.material,
-            "edge": self.edge,
-            "doi": self.doi,
-            "peak_positions_ev": [round(float(x), 8) for x in self.peak_positions_ev],
-            "eloss_ev": [round(float(x), 8) for x in self.eloss_ev] if self.eloss_ev is not None else None,
-            "intensity": [round(float(x), 8) for x in self.intensity] if self.intensity is not None else None,
-            "intensity_err": [round(float(x), 8) for x in self.intensity_err] if self.intensity_err is not None else None,
-            "q_rlu": [round(float(x), 6) for x in self.q_rlu] if self.q_rlu is not None else None,
-            "pol_in": self.pol_in,
-            "temperature_k": float(self.temperature_k) if self.temperature_k is not None else None,
-        }
-        return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+        payload = asdict(self)
+        payload.pop("data_sha256")
+        payload["scan_condition"] = self.scan_condition.to_dict() if self.scan_condition else None
+        return hashlib.sha256(json.dumps(payload, sort_keys=True, allow_nan=False,
+                                         default=lambda x: np.asarray(x).tolist()).encode()).hexdigest()
 
     @classmethod
     def from_literature_entry(cls, entry_id: str) -> FrozenExperimentalBenchmark:
@@ -131,6 +137,9 @@ class BlindEvaluationMetrics:
     chi2_scale_factor: float | None = None
     chi2_type: str | None = None
     metadata_checks: dict[str, Any] = field(default_factory=dict)
+    windows: dict = field(default_factory=dict)
+    chi2: float | None = None
+    covariance_rank: int | None = None
 
 
 def evaluate_prediction_blind(
@@ -149,6 +158,24 @@ def evaluate_prediction_blind(
     temperature, polarization, or momentum). Strict condition/hash completeness is tracked
     via `is_strict_verified_blind`.
     """
+    if benchmark.scan_condition is not None:
+        try:
+            score = score_frozen_scan(result, benchmark, peak_match_tol_ev=peak_match_tol_ev)
+            if score["status"] != "evaluated":
+                return BlindEvaluationMetrics(benchmark.dataset_id, result.mode, result.evaluation_class,
+                                              False, np.nan, np.nan, None, None, None, None, None, None,
+                                              notes=score["reason"])
+        except ProvenanceViolationError as exc:
+            return BlindEvaluationMetrics(benchmark.dataset_id, result.mode, result.evaluation_class,
+                                          False, np.nan, np.nan, None, None, None, None, None, None, notes=str(exc))
+        full = score["windows"]["full"]
+        return BlindEvaluationMetrics(
+            benchmark.dataset_id, result.mode, result.evaluation_class, True,
+            full["peak_error_mean_mev"], full["peak_error_max_mev"], None, full["rmse"], None, None, None, None,
+            windows=score["windows"], chi2=full["chi2"], covariance_rank=full["covariance_rank"],
+            chi2_dof=full["dof"], weighted_chi2_red=full["chi2_red"], chi2_type="frozen_scale",
+            missing_peaks_ev=full.get("missing_peaks_ev", []), extra_peaks_ev=full.get("extra_peaks_ev", []),
+            is_strict_verified_blind=True)
     prov = result.provenance_report
     res_meta = getattr(result, "metadata", {}) or {}
     fitted_ids = list(prov.get("fitted_benchmark_ids", []))
@@ -170,7 +197,7 @@ def evaluate_prediction_blind(
 
     r_temp = res_meta.get("temperature_k")
     if benchmark.temperature_k is not None and r_temp is not None:
-        if abs(float(r_temp) - float(benchmark.temperature_k)) <= 15.0:
+        if abs(float(r_temp) - float(benchmark.temperature_k)) <= 1e-8:
             cond_checks["temperature_k"] = "match"
         else:
             cond_checks["temperature_k"] = "mismatch"
@@ -194,7 +221,7 @@ def evaluate_prediction_blind(
     if benchmark.q_rlu is not None and r_qs:
         b_q = np.asarray(benchmark.q_rlu, dtype=np.float64)
         min_dq = min(float(np.linalg.norm(np.asarray(q, dtype=np.float64) - b_q)) for q in r_qs)
-        if min_dq <= 0.05:
+        if min_dq <= 1e-9:
             cond_checks["q_rlu"] = "match"
         else:
             cond_checks["q_rlu"] = "mismatch"
@@ -214,6 +241,14 @@ def evaluate_prediction_blind(
     missing_conds = [k for k in ("temperature_k", "pol_in", "q_rlu") if cond_checks[k] == "missing"]
     config_hash_ok = bool(res_meta.get("config_sha256"))
     bench_hash_ok = bool(benchmark.data_sha256)
+    if bench_hash_ok and benchmark.data_sha256 != benchmark.compute_data_sha256():
+        reasons.append("benchmark_hash_mismatch")
+    if benchmark.expected_config_sha256 and benchmark.expected_config_sha256 != res_meta.get("config_sha256"):
+        reasons.append("config_hash_mismatch")
+    if benchmark.composition and benchmark.composition != res_meta.get("composition"):
+        reasons.append("composition_mismatch")
+    if benchmark.metadata.get("energy_shift_ev") or res_meta.get("target_derived_shift"):
+        reasons.append("target_derived_shift")
     hashes_present = config_hash_ok and bench_hash_ok
 
     if require_metadata_match and (missing_conds or cond_checks.get("resolution_fwhm_mev") == "mismatch"):
@@ -221,6 +256,26 @@ def evaluate_prediction_blind(
     if require_hashes and not hashes_present:
         reasons.append("missing_provenance_hashes")
 
+    slice_keys = sorted(result.fixed_ein_slices)
+    res_key = slice_keys[len(slice_keys)//2] if slice_keys else None
+    selected_row = None
+    if benchmark.resonance_energy_ev is not None:
+        res_key = next((e for e in slice_keys if abs(e-benchmark.resonance_energy_ev) < 1e-8), None)
+        if res_key is None:
+            reasons.append("incident_energy_mismatch")
+    if getattr(result, "scan_conditions", ()) and any(v is not None for v in
+            (benchmark.q_rlu, benchmark.pol_in, benchmark.temperature_k, benchmark.resonance_energy_ev)):
+        options = [i for i, s in enumerate(result.scan_conditions) if
+                   (res_key is None or abs(s.ein_ev-res_key) < 1e-8)
+                   and (benchmark.q_rlu is None or np.allclose(s.q_rlu, benchmark.q_rlu, rtol=0, atol=1e-9))
+                   and (benchmark.pol_in is None or _norm_label(s.pol_in) == _norm_label(benchmark.pol_in))
+                   and (benchmark.temperature_k is None or abs(s.temperature_k-benchmark.temperature_k)<1e-8)
+                   and (not benchmark.metadata.get("theta_deg") or (s.geometry and
+                        abs(s.geometry.theta_deg-benchmark.metadata["theta_deg"]) < 1e-8))]
+        if len(options) == 1:
+            selected_row = options[0]
+        else:
+            reasons.append("missing_or_ambiguous_scan")
     is_blind = len(reasons) == 0
     is_strict_verified_blind = bool(
         is_blind
@@ -232,6 +287,14 @@ def evaluate_prediction_blind(
 
     pred_peaks_ev = [float(p["energy_ev"]) for p in result.peak_table]
     pred_areas = [float(p["area"]) for p in result.peak_table]
+    if selected_row is not None:
+        curve = result.instrument_spectrum[selected_row]
+        peaks, _ = find_peaks(curve, prominence=.03*np.ptp(curve))
+        pred_peaks_ev = result.eloss_ev[peaks].tolist()
+        pred_areas = []
+        for p in peaks:
+            region = slice(max(p-3, 0), min(p+4, len(curve)))
+            pred_areas.append(float(trapezoid(curve[region], result.eloss_ev[region])))
 
     exp_peaks = np.asarray(benchmark.peak_positions_ev, dtype=np.float64)
     matched_peaks: list[dict[str, float]] = []
@@ -312,7 +375,7 @@ def evaluate_prediction_blind(
     chi2_type: str | None = None
 
     slice_keys = sorted(result.fixed_ein_slices.keys())
-    if benchmark.eloss_ev is not None and benchmark.intensity is not None and slice_keys:
+    if benchmark.eloss_ev is not None and benchmark.intensity is not None and res_key is not None:
         in_domain = (benchmark.eloss_ev >= result.eloss_ev[0] - 1e-12) & (
             benchmark.eloss_ev <= result.eloss_ev[-1] + 1e-12
         )
@@ -326,8 +389,8 @@ def evaluate_prediction_blind(
         el_eval = benchmark.eloss_ev[in_domain]
         ref = benchmark.intensity[in_domain]
 
-        res_key = slice_keys[int(np.argmax(result.xas_instrument))] if len(slice_keys) == len(result.ominc_ev) else slice_keys[0]
-        pred_slice = np.interp(el_eval, result.eloss_ev, result.fixed_ein_slices[res_key])
+        selected = result.fixed_ein_slices[res_key] if selected_row is None else result.instrument_spectrum[selected_row]
+        pred_slice = np.interp(el_eval, result.eloss_ev, selected)
         p_norm = pred_slice / max(float(np.max(pred_slice)), 1e-12)
         r_max = max(float(np.max(ref)), 1e-12)
         r_norm = ref / r_max
@@ -393,9 +456,9 @@ def evaluate_prediction_blind(
         coverage_95=cov_95,
         notes=note,
         peak_error_mev_rms=peak_err_mev_rms,
-        matched_peaks=matched_peaks,
-        missing_peaks_ev=missing_peaks_ev,
-        extra_peaks_ev=extra_peaks_ev,
+        matched_peaks=[] if benchmark.private else matched_peaks,
+        missing_peaks_ev=[] if benchmark.private else missing_peaks_ev,
+        extra_peaks_ev=[] if benchmark.private else extra_peaks_ev,
         weighted_chi2_red=weighted_chi2_red,
         full_spectrum_residual_max=full_spec_res_max,
         benchmark_category=benchmark.benchmark_category,
@@ -609,3 +672,194 @@ def compare_abc_modes(
             summary["incremental_value"][mode_name] = delta_dict
 
     return summary
+
+
+FROZEN_WINDOWS_EV = {"magnon": (0.05, 0.35), "continuum": (0.35, 0.75), "dd_ct": (0.80, 3.10)}
+
+
+def _match_peaks(predicted, observed, tolerance):
+    """Maximize the number of matches within tolerance, then minimize total distance."""
+    p, o = np.asarray(predicted), np.asarray(observed)
+    distances = abs(o[:, None] - p)
+    rows, cols = linear_sum_assignment(np.where(distances <= tolerance, distances,
+                                                 (1 + tolerance)*(1 + len(p) + len(o))))
+    keep = distances[rows, cols] <= tolerance
+    rows, cols = rows[keep], cols[keep]
+    err = distances[rows, cols]*1000
+    return dict(matched_peaks=len(err), missing_peaks_ev=np.delete(o, rows).tolist(),
+                extra_peaks_ev=np.delete(p, cols).tolist(),
+                peak_error_mean_mev=float(err.mean()) if err.size else None,
+                peak_error_max_mev=float(err.max()) if err.size else None,
+                peak_error_rms_mev=float(np.sqrt(np.mean(err**2))) if err.size else None)
+
+
+def _chi_square(residual, covariance, errors):
+    chi = rank = None
+    if covariance is not None and len(residual):
+        eigen, vectors = np.linalg.eigh(covariance)
+        tol = np.max(abs(eigen)) * len(eigen) * np.finfo(float).eps
+        if eigen.min() < -tol:
+            raise ValueError("Covariance must be positive semidefinite")
+        keep = eigen > tol
+        rank = int(keep.sum())
+        chi = float(np.sum((vectors[:, keep].T @ residual)**2 / eigen[keep])) if rank else None
+    elif errors is not None:
+        keep = errors > 0
+        rank = int(keep.sum())
+        chi = float(np.sum((residual[keep] / errors[keep])**2)) if rank else None
+    return dict(chi2=chi, covariance_rank=rank, dof=rank, chi2_red=chi/rank if rank else None)
+
+
+def score_energy_windows(eloss_ev, predicted, observed, *, errors=None, covariance=None, mask=None,
+                         windows=None, reference_peaks=None, peak_match_tol_ev=0.05, private=False):
+    """Score densities in their frozen units on the measured signed-loss grid, with no refit."""
+    x, p, y = (np.asarray(v, float) for v in (eloss_ev, predicted, observed))
+    if (x.ndim != 1 or len(x) < 2 or p.shape != x.shape or y.shape != x.shape or
+            not np.isfinite(x).all() or np.any(np.diff(x) <= 0)):
+        raise ValueError("Expected two spectra on the same increasing signed-loss grid")
+    valid = np.ones(len(x), bool) if mask is None else np.asarray(mask, bool)
+    if valid.shape != x.shape or not np.isfinite(p[valid]).all() or not np.isfinite(y[valid]).all():
+        raise ValueError("Mask and finite measured points must agree")
+    if covariance is not None:
+        covariance = np.asarray(covariance, float)
+        if (covariance.shape != (len(x), len(x)) or not np.isfinite(covariance).all()
+                or not np.allclose(covariance, covariance.T, rtol=1e-12, atol=0)):
+            raise ValueError("Expected a finite symmetric covariance matrix")
+    if errors is not None:
+        errors = np.asarray(errors, float)
+        if errors.shape != x.shape or not np.isfinite(errors).all() or np.any(errors < 0):
+            raise ValueError("Invalid pointwise measurement errors")
+    indices = np.flatnonzero(valid)
+    runs = np.split(indices, np.flatnonzero(np.diff(indices) != 1)+1)
+    def peaks(curve):
+        return [float(x[run[k]]) for run in runs if len(run) >= 3
+                for k in find_peaks(curve[run], prominence=max(0., 0.03*np.ptp(curve[run])))[0]]
+    pred_peaks = peaks(p)
+    ref_peaks = peaks(y) if reference_peaks is None else reference_peaks
+    ranges = {**(FROZEN_WINDOWS_EV if windows is None else windows), "full": (float(x[0]), float(x[-1]))}
+    scores = {}
+    for name, (lo, hi) in ranges.items():
+        if hi <= lo:
+            raise ValueError("Invalid scoring window")
+        select = valid & (x >= lo) & (x <= hi)
+        diff = (p-y)[select]
+        cov = covariance[np.ix_(select, select)] if covariance is not None else None
+        chi = _chi_square(diff, cov, errors[select] if errors is not None else None)
+        area_p = area_y = extent = 0.
+        spans = []
+        for run in runs:
+            if not len(run):
+                continue
+            left, right = max(lo, x[run[0]]), min(hi, x[run[-1]])
+            if left >= right:
+                continue
+            axis = np.r_[left, x[run][(x[run] > left) & (x[run] < right)], right]
+            area_p += float(trapezoid(np.interp(axis, x[run], p[run]), axis))
+            area_y += float(trapezoid(np.interp(axis, x[run], y[run]), axis))
+            extent += right-left
+            spans.append((left, right))
+        match = _match_peaks([peak for peak in pred_peaks if lo <= peak <= hi],
+                             [peak for peak in ref_peaks if any(l <= peak <= r for l, r in spans)],
+                             peak_match_tol_ev)
+        match["missing_peak_count"] = len(match["missing_peaks_ev"])
+        match["extra_peak_count"] = len(match["extra_peaks_ev"])
+        if private:
+            del match["missing_peaks_ev"], match["extra_peaks_ev"]
+        scores[name] = dict(window_ev=[lo, hi], coverage_fraction=float(np.clip(extent/(hi-lo), 0, 1)),
+                            n_points=int(select.sum()), predicted_area=area_p if extent else None,
+                            observed_area=area_y if extent else None,
+                            signed_area_residual=area_p-area_y if extent else None,
+                            rmse=float(np.sqrt(np.mean(diff**2))) if diff.size else None, **chi, **match)
+    return scores
+
+
+def score_frozen_scan(result, benchmark: FrozenExperimentalBenchmark, *, peak_match_tol_ev=0.05):
+    """Verify the independent frozen record and select exactly one predicted detector row."""
+    b, meta, prov = benchmark, result.metadata, result.provenance_report
+    if not b.data_sha256 or b.compute_data_sha256() != b.data_sha256:
+        raise ProvenanceViolationError("Frozen benchmark data or condition hash mismatch")
+    if not b.expected_config_sha256 or b.expected_config_sha256 != meta.get("config_sha256"):
+        raise ProvenanceViolationError("Frozen model configuration hash mismatch")
+    if b.expected_input_hashes != meta.get("input_hashes", {}):
+        raise ProvenanceViolationError("Microscopic input hash mismatch")
+    serialized = [s.to_dict() for s in result.scan_conditions]
+    digest = hashlib.sha256(json.dumps(serialized, sort_keys=True, allow_nan=False).encode()).hexdigest()
+    if digest != meta.get("scan_sha256"):
+        raise ProvenanceViolationError("Prediction scan hash mismatch")
+    if (b.dataset_id in prov.get("fitted_benchmark_ids", ()) or prov.get("uses_target_rixs_fit")
+            or result.evaluation_class == "reproduction_or_calibration"
+            or prov.get("eligible_for_blind_validation") is False):
+        raise ProvenanceViolationError("Fitted benchmark ID or target calibration in frozen prediction")
+    if any(record.get(key) for record in (b.metadata, meta, prov)
+           for key in ("energy_shift_ev", "target_derived_shift", "target_exchange_fit", "align_edge_to_target_xas")):
+        raise ProvenanceViolationError("Target shifts and fitted exchange are forbidden in frozen scoring")
+    if (_norm_label(b.material) != _norm_label(result.material) or _norm_label(b.edge) != _norm_label(result.edge)
+            or not b.composition or b.composition != meta.get("composition")
+            or not b.sample_id or b.sample_id != meta.get("sample_id")):
+        raise ProvenanceViolationError("Frozen material, composition, sample or edge mismatch")
+    if b.exp_resolution_fwhm_mev != meta.get("resolution_fwhm_mev"):
+        raise ProvenanceViolationError("Frozen detector resolution mismatch")
+    if b.scan_condition is None or b.scan_condition.geometry is None:
+        raise ProvenanceViolationError("Frozen scoring requires the complete measured scan geometry")
+    condition = b.scan_condition
+    if ((b.resonance_energy_ev is not None and condition.ein_ev != b.resonance_energy_ev)
+            or (b.pol_in is not None and not np.array_equal(b.pol_in, condition.pol_in))
+            or (b.q_rlu is not None and not np.array_equal(b.q_rlu, condition.q_rlu))
+            or (b.temperature_k is not None and b.temperature_k != condition.temperature_k)):
+        raise ProvenanceViolationError("Conflicting measured scan coordinates")
+    match = [i for i, s in enumerate(serialized) if s == condition.to_dict()]
+    if len(match) != 1:
+        raise ProvenanceViolationError("Expected exactly one row at the frozen incident energy, q, geometry and polarization")
+    if not np.isfinite(b.intensity_scale) or b.intensity_scale <= 0:
+        raise ValueError("Frozen intensity scale must be positive")
+    if b.intensity is None or b.eloss_ev is None:
+        return dict(status="not_evaluated", reason="Missing measured spectrum")
+    x = b.eloss_ev
+    mask = (x >= result.eloss_ev[0]) & (x <= result.eloss_ev[-1])
+    if b.mask is not None:
+        mask &= np.asarray(b.mask, bool)
+    if not mask.any():
+        return dict(status="not_evaluated", reason="No measured energy overlap")
+    prediction = np.interp(x, result.eloss_ev, result.instrument_spectrum[match[0]]) * b.intensity_scale
+    scores = score_energy_windows(x, prediction, b.intensity, errors=b.intensity_err, covariance=b.covariance,
+                                  mask=mask, reference_peaks=b.peak_positions_ev or None,
+                                  peak_match_tol_ev=peak_match_tol_ev, private=b.private)
+    return dict(status="evaluated", evaluation_class=result.evaluation_class, split="held_out",
+                scale=b.intensity_scale, windows=scores, missing_channels=list(result.missing_channels))
+
+
+def score_frozen_scans(result, benchmarks):
+    """Aggregate scores and pi/sigma area ratios only within matched same-sample pairs."""
+    benchmarks = list(benchmarks)
+    return summarize_frozen_scans(benchmarks, [score_frozen_scan(result, b) for b in benchmarks])
+
+
+def summarize_frozen_scans(benchmarks, scans):
+    """Group already scored rows, including held-out calibrated comparators, on identical settings."""
+    groups, scales = {}, {}
+    for b, score in zip(benchmarks, scans, strict=True):
+        if score["status"] != "evaluated":
+            continue
+        scale_key = (b.sample_id, b.edge, b.intensity_units)
+        if scales.setdefault(scale_key, b.intensity_scale) != b.intensity_scale:
+            raise ProvenanceViolationError("Matched scans require one independently frozen intensity scale")
+        condition = b.scan_condition.to_dict()
+        pol = condition.pop("pol_in")
+        key = (b.sample_id, b.composition, b.material, b.edge, b.exp_resolution_fwhm_mev,
+               b.intensity_scale, b.intensity_units, tuple(b.eloss_ev),
+               None if b.mask is None else tuple(b.mask), json.dumps(condition, sort_keys=True))
+        if isinstance(pol, str) and pol in ("pi", "sigma"):
+            group = groups.setdefault(key, {})
+            if pol in group:
+                raise ProvenanceViolationError("Ambiguous replicate polarization row")
+            group[pol] = score["windows"]["full"]
+    ratios = []
+    for group in groups.values():
+        if len(group) != 2:
+            continue
+        pi, sigma = group["pi"], group["sigma"]
+        if sigma["predicted_area"] and sigma["observed_area"]:
+            ratios.append(dict(predicted=pi["predicted_area"]/sigma["predicted_area"],
+                               observed=pi["observed_area"]/sigma["observed_area"]))
+    return dict(scans=scans, polarization_pairs=ratios,
+                polarization_status="matched" if ratios else "missing_matched_same_sample_pair")

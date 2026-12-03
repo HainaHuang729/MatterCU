@@ -85,6 +85,8 @@ class ScatteringAmplitudeTensor:
     eps_in: np.ndarray                      # (3,) complex unit polarization vector
     eps_out: np.ndarray                     # (3,) complex unit polarization vector
     metadata: dict[str, Any] = field(default_factory=dict)
+    bond_ids: tuple[str, ...] = ()
+    c_bond: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         self.c_scalar = np.asarray(self.c_scalar, dtype=np.complex128)
@@ -94,6 +96,13 @@ class ScatteringAmplitudeTensor:
         self.eps_in = np.asarray(self.eps_in, dtype=np.complex128)
         self.eps_out = np.asarray(self.eps_out, dtype=np.complex128)
         n_sub = self.c_scalar.shape[0]
+        if bool(self.bond_ids) != (self.c_bond is not None) or ("bond" in self.operator_channels and not self.bond_ids):
+            raise ValueError("Bond operators require identities and amplitudes")
+        if self.c_bond is not None:
+            self.c_bond = np.asarray(self.c_bond, complex)
+            if (self.c_bond.shape != (len(self.bond_ids),) or len(set(self.bond_ids)) != len(self.bond_ids)
+                    or not np.isfinite(self.c_bond).all()):
+                raise ValueError("Expected one amplitude per distinct bond operator")
         if self.c_dipole.shape != (n_sub, 3):
             raise ValueError(f"c_dipole must have shape ({n_sub}, 3), got {self.c_dipole.shape}")
         self.metadata = _ensure_provenance_metadata(self.metadata)
@@ -112,6 +121,9 @@ class CollectiveResponseTensor:
     reciprocal_lattice: np.ndarray            # (3, 3) A^-1
     delta_e_mev: float | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    bond_ids: tuple[str, ...] = ()
+    s_bond: np.ndarray | None = None        # [q, mode/bin, bond, bond]
+    s_site_bond: np.ndarray | None = None   # [q, mode/bin, site, xyz, bond]
 
     def __post_init__(self) -> None:
         self.q_rlu = np.asarray(self.q_rlu, dtype=np.float64)
@@ -125,6 +137,32 @@ class CollectiveResponseTensor:
             )
         if self.representation not in ("mode_resolved", "grid_resolved"):
             raise ValueError(f"Invalid representation '{self.representation}'")
+        if not self.bond_ids and ("bond" in self.supported_channels or self.s_bond is not None or self.s_site_bond is not None):
+            raise ValueError("Bond correlations require bond operator identities")
+        if self.bond_ids:
+            nb = len(self.bond_ids)
+            shape = self.s_sublattice.shape[:2]
+            self.s_bond = np.asarray(self.s_bond, complex)
+            if self.s_bond.shape != (*shape, nb, nb) or len(set(self.bond_ids)) != nb:
+                raise ValueError("Invalid indexed bond Gram tensor")
+            if self.s_site_bond is not None:
+                self.s_site_bond = np.asarray(self.s_site_bond, complex)
+                if self.s_site_bond.shape != (*shape, self.s_sublattice.shape[2], 3, nb):
+                    raise ValueError("Invalid site–bond Gram tensor")
+            # Check the joint Gram with site/cartesian grouped as one operator index.
+            nspin = 3*self.s_sublattice.shape[2]
+            for iq, bonds in enumerate(self.s_bond):
+                gram = bonds
+                if self.s_site_bond is not None:
+                    sites = self.s_sublattice[iq].transpose(0, 1, 3, 2, 4).reshape(-1, nspin, nspin)
+                    cross = self.s_site_bond[iq].reshape(-1, nspin, nb)
+                    gram = np.concatenate((np.concatenate((sites, cross), axis=2),
+                                           np.concatenate((cross.conj().swapaxes(1, 2), bonds), axis=2)), axis=1)
+                scale = np.maximum(abs(gram).max(axis=(1, 2)), 1e-30)
+                if (not np.isfinite(gram).all() or
+                        np.any(abs(gram - gram.conj().swapaxes(1, 2)).max(axis=(1, 2)) > 1e-10*scale)
+                        or np.any(np.linalg.eigvalsh(gram)[:, 0] < -1e-10*scale)):
+                    raise ValueError("The site and bond Gram must be Hermitian and positive semidefinite")
         self.metadata = _ensure_provenance_metadata(self.metadata)
 
 

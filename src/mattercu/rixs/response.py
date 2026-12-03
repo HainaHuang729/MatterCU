@@ -236,6 +236,10 @@ class CollectiveResponse:
 
         meta = dict(data.get("metadata", {}))
         meta["external_adapter"] = source_name
+        def gram(name):
+            if name+"_real" in data:
+                return np.asarray(data[name+"_real"]) + 1j*np.asarray(data.get(name+"_imag", 0.))
+            return data.get(name)
         return CollectiveResponseTensor(
             q_rlu=q_rlu,
             energies_mev=energies,
@@ -246,6 +250,9 @@ class CollectiveResponse:
             reciprocal_lattice=recip,
             delta_e_mev=data.get("delta_e_mev"),
             metadata=meta,
+            bond_ids=tuple(data.get("bond_ids", ())),
+            s_bond=gram("s_bond"),
+            s_site_bond=gram("s_site_bond"),
         )
 
     @classmethod
@@ -403,6 +410,18 @@ def contract_rixs_response(
         c_s = amplitudes.c_scalar
         s_tr = np.einsum("qkmnab,ab->qkmn", s_sub, np.eye(3, dtype=np.complex128))
         intensities += np.real(np.einsum("m,qkmn,n->qk", c_s.conj(), s_tr, c_s))
+    if "bond" in req:
+        if amplitudes.c_bond is None or set(amplitudes.bond_ids) != set(response.bond_ids):
+            raise ValueError("Bond amplitudes must match the response operator identities")
+        order = [amplitudes.bond_ids.index(key) for key in response.bond_ids]
+        c = amplitudes.c_bond[order]
+        rows = slice(None) if q_indices is None else list(q_indices)
+        intensities += np.einsum("a,qkab,b->qk", c.conj(), response.s_bond[rows], c).real
+        if "dipole" in req:
+            if response.s_site_bond is None:
+                raise UnsupportedOperatorChannelError("Joint contraction requires the site–bond Gram block")
+            cross = np.einsum("ma,qkmab,b->qk", amplitudes.c_dipole.conj(), response.s_site_bond[rows], c)
+            intensities += 2 * cross.real
 
     # Check physical non-negativity (PSD correlator contraction must be >= 0)
     max_val = max(float(np.max(intensities)), 1.0)

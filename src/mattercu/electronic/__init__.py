@@ -30,6 +30,7 @@ from mattercu.electronic.downfolding import (
     MissingMicroscopicParameterError,
     ModelDownfolding,
 )
+from mattercu.electronic.phonon_coupling import project_core_force_difference
 from mattercu.electronic.phonopy_io import (
     EV_A2_AMU_TO_THZ,
     HAS_PHONOPY,
@@ -116,6 +117,7 @@ __all__ = [
     "EV_A2_AMU_TO_THZ",
     "PhononStabilityReport",
     "PhononBandResult",
+    "project_core_force_difference",
     "generate_phonopy_supercell_inputs",
     "compute_harmonic_phonons_from_force_constants",
     "parse_phonopy_band_yaml",

@@ -6,6 +6,11 @@ import importlib
 from typing import Any
 
 _LAZY_MAP: dict[str, tuple[str, str]] = {
+    "ScanCondition": ("mattercu.contracts.rixs_channels", "ScanCondition"),
+    "SpectralBlock": ("mattercu.contracts.rixs_channels", "SpectralBlock"),
+    "PhononCouplingData": ("mattercu.contracts.rixs_channels", "PhononCouplingData"),
+    "ChannelSource": ("mattercu.contracts.rixs_channels", "ChannelSource"),
+    "MissingMicroscopicParameterError": ("mattercu.contracts.rixs_channels", "MissingMicroscopicParameterError"),
     # Geometry
     "HBAR_C_EV_ANG": ("mattercu.contracts.geometry", "HBAR_C_EV_ANG"),
     "RIXSGeometry": ("mattercu.contracts.geometry", "RIXSGeometry"),

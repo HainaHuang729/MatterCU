@@ -11,10 +11,12 @@ from scipy.linalg import eigh_tridiagonal
 from scipy.sparse import csr_matrix
 from scipy.sparse.linalg import LinearOperator, eigsh
 
+from mattercu.contracts.rixs_channels import loss_profiles
 from mattercu.contracts.quantum_solver import (
     MemoryBudgetExceededError,
     SolverDiagnostics,
     SolverMemoryBudget,
+    outgoing_weight,
 )
 
 # 256-entry uint8 popcount lookup table for fast vectorized uint64 bit-parity
@@ -78,6 +80,7 @@ class FockSectorBasis:
         core_orbitals: int = 0,
         n_core_particles: int = 0,
         h1_for_symmetry_check: np.ndarray | None = None,
+        bitstrings: np.ndarray | None = None,
     ) -> None:
         n_orb = int(n_orbitals)
         n_val_orb = n_orb - int(core_orbitals)
@@ -100,6 +103,16 @@ class FockSectorBasis:
         self.sz_twice = sz_twice
         self.core_orbitals = n_c_orb
         self.n_core_particles = n_c_occ
+
+        if bitstrings is not None:
+            bits = np.asarray(bitstrings, np.uint64)
+            if bits.ndim != 1 or not len(bits) or np.any(bits[1:] <= bits[:-1]):
+                raise ValueError("Explicit Fock masks must be sorted and distinct")
+            if any((int(b) >> n_val_orb).bit_count() != n_c_occ or int(b).bit_count() != n_occ+n_c_occ
+                   or int(b).bit_length() > n_orb for b in bits):
+                raise ValueError("Explicit Fock masks disagree with the particle sectors")
+            self.bitstrings = bits
+            return
 
         if sz_twice is None:
             val_masks = []
@@ -504,10 +517,7 @@ class _ClusterDipoleAction:
 def _as_linear_operator(mat_or_op: np.ndarray | csr_matrix | LinearOperator) -> LinearOperator:
     if isinstance(mat_or_op, LinearOperator):
         return mat_or_op
-    if isinstance(mat_or_op, csr_matrix):
-        sp = mat_or_op
-    else:
-        sp = csr_matrix(np.asarray(mat_or_op, dtype=np.complex128))
+    sp = csr_matrix(mat_or_op, dtype=np.complex128)
     n = sp.shape[0]
     return LinearOperator(
         shape=(n, n),
@@ -878,6 +888,7 @@ class MatrixFreeKrylovRIXSSolver:
         temperature_k: float = 300.0,
         exclude_gs_manifold_dim: int = 0,
         energy_cutoff_ev: float | None = None,
+        *, outgoing_aggregation: str = "mean", bin_integrals: bool = False, exclude_pp_only: bool = False,
     ) -> np.ndarray:
         om_arr = np.atleast_1d(np.asarray(ominc_ev, dtype=np.float64))
         el_arr = np.atleast_1d(np.asarray(eloss_ev, dtype=np.float64))
@@ -886,9 +897,8 @@ class MatrixFreeKrylovRIXSSolver:
 
         weights = self._boltzmann_weights(temperature_k)
         active = np.flatnonzero(weights > self.thermal_weight_tol)
-        half_fwhm = max(0.5 * float(intrinsic_fwhm_ev), 1e-4)
-        pol_weight = 1.0 / float(len(eout_list))
-        intensity = np.zeros((len(om_arr), len(el_arr)), dtype=np.float64)
+        pol_weight = outgoing_weight(outgoing_aggregation, len(eout_list))
+        intensity = np.zeros((len(om_arr), len(el_arr)-int(bin_integrals)), dtype=np.float64)
 
         excl = int(exclude_gs_manifold_dim)
         if excl > self.evecs_init.shape[1]:
@@ -911,7 +921,7 @@ class MatrixFreeKrylovRIXSSolver:
             e_i = float(self.evals_init_ev[idx])
 
             for k, om in enumerate(om_arr):
-                shift_inter = complex(float(om) - self._e_inter_shift, self.gamma_ev)
+                shift_inter = complex(float(om) - self._e_inter_shift + e_i, self.gamma_ev)
                 y = _solve_tridiagonal(a_inter, b_inter, shift_inter)
                 phi = q_inter @ (norm0 * y)
 
@@ -921,7 +931,7 @@ class MatrixFreeKrylovRIXSSolver:
 
                 for eout in eout_list:
                     chi = self._dipole.apply_adjoint(eout, phi)
-                    if v_excl is not None:
+                    if v_excl is not None and (not exclude_pp_only or idx < excl):
                         chi = chi - v_excl @ (v_excl.conj().T @ chi)
                     q_fin, a_fin, b_fin, chi_norm = _lanczos_tridiagonal(
                         self._h_init, chi, self.max_krylov_steps
@@ -942,7 +952,7 @@ class MatrixFreeKrylovRIXSSolver:
                         w_all = w_all[keep]
                     if len(evals_f) > 0:
                         de_f = evals_f - e_i
-                        prof = (half_fwhm / np.pi) / ((el_arr[:, None] - de_f[None, :]) ** 2 + half_fwhm ** 2)
+                        prof = loss_profiles(el_arr, de_f, intrinsic_fwhm_ev, bin_integrals=bin_integrals)
                         intensity[k] += float(weights[idx] * pol_weight) * (prof @ w_all)
 
         self._last_krylov_steps = max_steps_used

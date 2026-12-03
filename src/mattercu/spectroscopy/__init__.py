@@ -8,11 +8,13 @@ from mattercu.spectroscopy.fft_sqw import (
 )
 from mattercu.spectroscopy.kpath import KPath, square_2d_path
 from mattercu.spectroscopy.lswt import (
+    BogoliubovModes,
     LSWTResult,
     LSWTSolver,
     UnstableMagneticStateError,
     altermagnetic_magnon_chirality,
 )
+from mattercu.spectroscopy.two_magnon import compare_pair_to_ed, pair_response
 from mattercu.spectroscopy.scattering import (
     convolve_resolution,
     ins_intensity,
@@ -24,6 +26,9 @@ __all__ = [
     "KPath",
     "square_2d_path",
     "LSWTSolver",
+    "BogoliubovModes",
+    "pair_response",
+    "compare_pair_to_ed",
     "LSWTResult",
     "UnstableMagneticStateError",
     "altermagnetic_magnon_chirality",

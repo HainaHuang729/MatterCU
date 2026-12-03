@@ -9,10 +9,11 @@ from mattercu.hamiltonian.groundstate import (
     relax_ground_state,
     stripe_state,
 )
-from mattercu.hamiltonian.spin import ExchangeBond, SpinHamiltonian, build_exchange_matrix, dm_matrix
+from mattercu.hamiltonian.spin import ExchangeBond, RingExchange, SpinHamiltonian, build_exchange_matrix, dm_matrix
 
 __all__ = [
     "ExchangeBond",
+    "RingExchange",
     "SpinHamiltonian",
     "build_exchange_matrix",
     "dm_matrix",

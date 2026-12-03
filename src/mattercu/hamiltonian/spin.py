@@ -78,6 +78,47 @@ class ExchangeBond:
         object.__setattr__(self, "dR", (int(self.dR[0]), int(self.dR[1]), int(self.dR[2])))
 
 
+CellSite = tuple[int, tuple[int, int, int]]
+
+
+@dataclass(frozen=True)
+class RingExchange:
+    """One oriented cycle per unit cell, with energy K(P_1234 + P_4321) in meV.
+
+    Sites are (sublattice, cell offset) in cyclic order. An integer denotes
+    a sublattice in the reference cell.
+    """
+
+    sites: tuple[CellSite, ...]
+    k_mev: float
+
+    def __post_init__(self):
+        normalized = []
+        for site in self.sites:
+            sub, offset = (site, (0, 0, 0)) if isinstance(site, (int, np.integer)) else site
+            if len(offset) != 3 or tuple(offset) != tuple(map(int, offset)) or sub != int(sub):
+                raise ValueError("A plaquette site needs an integer sublattice and integer cell offset")
+            normalized.append((int(sub), tuple(map(int, offset))))
+        if len(normalized) != 4 or len(set(normalized)) != 4 or not np.isfinite(self.k_mev):
+            raise ValueError("A ring requires four distinct sites and a finite exchange")
+        object.__setattr__(self, "sites", tuple(normalized))
+
+    @staticmethod
+    def permutation_indices(dimensions, sites):
+        """Map each product-basis ket to its forward cyclic permutation."""
+        if len(set(sites)) != 4 or len({dimensions[i] for i in sites}) != 1:
+            raise ValueError("Periodic ring must contain four distinct sites of equal spin")
+        sites = tuple(sites)
+        digits = np.array(np.unravel_index(np.arange(np.prod(dimensions)), dimensions))
+        digits[list(sites)] = digits[list(sites[-1:] + sites[:-1])]
+        return np.ravel_multi_index(digits, dimensions)
+
+    def bond_products(self):
+        """Spin-1/2 identity: 1/4 + sum of six B + 4 sum sign * B_ab B_cd."""
+        a, b, c, d = self.sites
+        return ((1, (a, b), (c, d)), (1, (a, d), (b, c)), (-1, (a, c), (b, d)))
+
+
 class SpinHamiltonian:
     """Vectorized periodic spin Hamiltonian over `material.magnetic_sites`."""
 
@@ -90,6 +131,7 @@ class SpinHamiltonian:
         data_category: str | None = None,
         reference: str | None = None,
         model_notes: str = "",
+        ring_exchanges: Sequence[RingExchange] = (),
     ) -> None:
         self.material = material
         self.mag_sites = material.magnetic_sites
@@ -126,6 +168,13 @@ class SpinHamiltonian:
             "model_regime": "classical_or_semiclassical_spin",
             "notes": model_notes,
         }
+
+        self.ring_exchanges = tuple(ring_exchanges)
+        for ring in self.ring_exchanges:
+            if any(not 0 <= sub < self.n_sub for sub, _ in ring.sites):
+                raise ValueError("Ring sublattice outside the magnetic cell")
+            if len({self.spins_mag[sub] for sub, _ in ring.sites}) != 1:
+                raise ValueError("Permutation exchange needs equal local spin dimensions")
 
         # Expand undirected bonds into directed tensors grouped by shift dR
         self._directed_bonds: list[ExchangeBond] = []
@@ -165,12 +214,13 @@ class SpinHamiltonian:
         data_category: str | None = None,
         reference: str | None = None,
         model_notes: str = "",
+        ring_exchanges: Sequence[RingExchange] = (),
     ) -> SpinHamiltonian:
         """Build SpinHamiltonian from high-level exchange specification.
 
         Supported `exchange_parameters` forms:
         1. Dict with named layered couplings: `J_parallel` (or `J1`), optional `J_perp`,
-           optional `J2`, optional `xxz_delta`, optional `dm_vector`, optional `r_max`.
+           optional `J2/J3`, optional `xxz_delta`, optional `dm_vector`, optional `r_max`.
            Automatically separates in-plane bonds (`|dz| < 0.8 A`) from interlayer
            apical bonds (`|dz| >= 0.8 A`) within the nearest-neighbor distance shell.
         2. Dict with `"shells"`: list of `{r_min, r_max, J, xxz_delta?, dm_vector?, label?}`.
@@ -219,6 +269,7 @@ class SpinHamiltonian:
                     data_category=data_category,
                     reference=reference,
                     model_notes=model_notes,
+                    ring_exchanges=ring_exchanges,
                 )
             else:
                 # Layered vs isotropic 3D parameter dictionary
@@ -226,6 +277,7 @@ class SpinHamiltonian:
                 j_par = exchange_parameters.get("J_parallel", exchange_parameters.get("J1"))
                 j_perp = exchange_parameters.get("J_perp", 0.0)
                 j2 = exchange_parameters.get("J2", 0.0)
+                j3 = exchange_parameters.get("J3", 0.0)
                 xxz_delta = float(exchange_parameters.get("xxz_delta", 1.0))
                 dm_vec = exchange_parameters.get("dm_vector")
 
@@ -243,14 +295,8 @@ class SpinHamiltonian:
                         for nb in nbrs:
                             if abs(nb.distance - d1) <= 0.15:
                                 bonds.append(ExchangeBond(nb.sub_a, nb.sub_b, nb.dR, mat_j1, "J1"))
-                    if j2 != 0.0:
-                        rem = [nb for nb in nbrs if nb.distance > d1 + 0.15]
-                        if rem:
-                            d2 = min(nb.distance for nb in rem)
-                            mat_j2 = build_exchange_matrix(j2, xxz_delta=xxz_delta)
-                            for nb in rem:
-                                if abs(nb.distance - d2) <= 0.15:
-                                    bonds.append(ExchangeBond(nb.sub_a, nb.sub_b, nb.dR, mat_j2, "J2"))
+                    shell_neighbors = nbrs
+                    nearest = d1
                 else:
                     in_plane = [nb for nb in nbrs if abs(nb.displacement_cart[2]) < 0.8]
                     out_plane = [nb for nb in nbrs if abs(nb.displacement_cart[2]) >= 0.8]
@@ -262,21 +308,35 @@ class SpinHamiltonian:
                             if abs(nb.distance - d1_par) <= 0.15:
                                 bonds.append(ExchangeBond(nb.sub_a, nb.sub_b, nb.dR, mat_par, "J_parallel"))
 
-                        if j2 != 0.0:
-                            rem_par = [nb for nb in in_plane if nb.distance > d1_par + 0.15]
-                            if rem_par:
-                                d2_par = min(nb.distance for nb in rem_par)
-                                mat_j2 = build_exchange_matrix(j2, xxz_delta=xxz_delta)
-                                for nb in rem_par:
-                                    if abs(nb.distance - d2_par) <= 0.15:
-                                        bonds.append(ExchangeBond(nb.sub_a, nb.sub_b, nb.dR, mat_j2, "J2"))
+                    shell_neighbors = in_plane
+                    nearest = min((nb.distance for nb in in_plane), default=0.)
 
-                    if j_perp != 0.0 and out_plane:
-                        d1_perp = min(nb.distance for nb in out_plane)
-                        mat_perp = build_exchange_matrix(j_perp, xxz_delta=xxz_delta)
-                        for nb in out_plane:
-                            if abs(nb.distance - d1_perp) <= 0.25:
-                                bonds.append(ExchangeBond(nb.sub_a, nb.sub_b, nb.dR, mat_perp, "J_perp"))
+                # Assign J2 and J3 by shell index even when the intervening J2 is zero.
+                if (j2 or j3) and (not has_layered_keys or (j_par is not None and in_plane)):
+                    if j3 and "r_max" not in exchange_parameters:
+                        wider = material.find_neighbors(0.5, max(r_max_search, 2*nearest + 0.15),
+                                                        magnetic_only=True, unique_undirected=True)
+                        shell_neighbors = ([nb for nb in wider if abs(nb.displacement_cart[2]) < 0.8]
+                                           if has_layered_keys else wider)
+                    for idx, value in enumerate((j2, j3), start=2):
+                        remaining = [nb for nb in shell_neighbors if nb.distance > nearest + 0.15]
+                        if not remaining:
+                            if j3:
+                                raise ValueError("Insufficient neighbor shell coverage for J3; increase r_max")
+                            break
+                        nearest = min(nb.distance for nb in remaining)
+                        if value:
+                            matrix = build_exchange_matrix(value, xxz_delta=xxz_delta)
+                            for nb in remaining:
+                                if abs(nb.distance - nearest) <= 0.15:
+                                    bonds.append(ExchangeBond(nb.sub_a, nb.sub_b, nb.dR, matrix, f"J{idx}"))
+
+                if has_layered_keys and j_perp != 0.0 and out_plane:
+                    d1_perp = min(nb.distance for nb in out_plane)
+                    mat_perp = build_exchange_matrix(j_perp, xxz_delta=xxz_delta)
+                    for nb in out_plane:
+                        if abs(nb.distance - d1_perp) <= 0.25:
+                            bonds.append(ExchangeBond(nb.sub_a, nb.sub_b, nb.dR, mat_perp, "J_perp"))
         else:
             raise TypeError("exchange_parameters must be a dict or list of bond dicts.")
 
@@ -297,6 +357,7 @@ class SpinHamiltonian:
             data_category=data_category,
             reference=reference,
             model_notes=model_notes,
+            ring_exchanges=ring_exchanges,
         )
 
     # ------------------------------------------------------------------
@@ -315,6 +376,18 @@ class SpinHamiltonian:
         )
 
     @classmethod
+    def from_square_planes(cls, material, j1_mev, j2_mev=0., j3_mev=0., *, interlayer_bonds=()):
+        """Fold explicit axial and diagonal in-plane exchange from the supplied structural cell."""
+        bonds = list(interlayer_bonds)
+        for label, strength, offsets in (("J1", j1_mev, ((1, 0, 0), (0, 1, 0))),
+                                         ("J2", j2_mev, ((1, 1, 0), (1, -1, 0))),
+                                         ("J3", j3_mev, ((2, 0, 0), (0, 2, 0)))):
+            if strength:
+                bonds.extend(ExchangeBond(i, i, dr, strength*np.eye(3), label)
+                             for i in range(material.n_magnetic) for dr in offsets)
+        return cls(material, bonds).to_magnetic_supercell([[1, 1, 0], [-1, 1, 0], [0, 0, 1]])
+
+    @classmethod
     def heisenberg_square(
         cls,
         J1: float = 100.0,
@@ -323,12 +396,15 @@ class SpinHamiltonian:
         Kz: float = 0.0,
         xxz_delta: float = 1.0,
         magnetic_cell: str = "sqrt2",
+        J3: float = 0.0,
+        ring_exchanges: Sequence[RingExchange] = (),
     ) -> SpinHamiltonian:
         mat = square_lattice_2d(spin=spin, magnetic_cell=magnetic_cell)
         aniso = np.diag([0.0, 0.0, Kz]) if Kz != 0.0 else None
         return cls.from_parameters(
             mat,
-            {"J1": J1, "J2": J2, "xxz_delta": xxz_delta, "r_max": 5.8},
+            {"J1": J1, "J2": J2, "J3": J3, "xxz_delta": xxz_delta, "r_max": 8.0 if J3 else 5.8},
+            ring_exchanges=ring_exchanges,
             anisotropy=aniso,
             data_category="analytical_benchmark",
             reference="2D square-lattice Heisenberg AFM analytical benchmark",
@@ -399,7 +475,7 @@ class SpinHamiltonian:
         else:
             raise ValueError("temperature_label must be '10K' or '295K'")
         mat = square_lattice_2d(a=3.803, c=13.153, spin=0.5, magnetic_cell="sqrt2", ion_type="Cu2+")
-        return cls.from_parameters(
+        ham = cls.from_parameters(
             mat,
             {"J1": j_nn, "J2": j_nnn, "r_max": 5.8},
             data_category="published_experiment",
@@ -409,6 +485,9 @@ class SpinHamiltonian:
                 "exchange J_c is mapped onto effective J1/J2 in classical LSWT."
             ),
         )
+
+        ham.metadata["effective_ring_fit"] = True
+        return ham
 
     @classmethod
     def la3ni2o7_bilayer_model(
@@ -450,6 +529,41 @@ class SpinHamiltonian:
             field -= np.einsum("abij,xyzbj->xyzai", j_tensor, shifted)
         return field
 
+    def validate_ring_exchange(self, *, spin_wave=False):
+        if self.ring_exchanges and self.metadata.get("effective_ring_fit"):
+            raise ValueError("Explicit ring exchange double counts the Coldea effective bilinears")
+        if spin_wave and any(self.spins_mag[sub] != 0.5 for ring in self.ring_exchanges for sub, _ in ring.sites):
+            raise ValueError("The semiclassical permutation expansion requires spin 1/2")
+
+    def harmonic_bonds(self, reference_spins):
+        """Bilinear Hessian of the spin-1/2 ring polynomial about collinear order."""
+        self.validate_ring_exchange(spin_wave=True)
+        bonds = list(self.bonds)
+        for ring in self.ring_exchanges:
+            for sign, left, right in ring.bond_products():
+                for (a, b), (c, d) in ((left, right), (right, left)):
+                    weight = ring.k_mev * (1 + 4 * sign * (reference_spins[c[0]] @ reference_spins[d[0]]))
+                    offset = tuple(np.subtract(b[1], a[1]))
+                    bonds.append(ExchangeBond(a[0], b[0], offset, weight * np.eye(3), "ring_harmonic"))
+        return bonds
+
+    def _ring_energy_field(self, spins, field=None):
+        self.validate_ring_exchange(spin_wave=True)
+        energy = 0.
+        for ring in self.ring_exchanges:
+            vectors = {site: np.roll(spins[..., site[0], :], np.negative(site[1]), (0, 1, 2))
+                       for site in ring.sites}
+            energy += ring.k_mev * np.prod(spins.shape[:3]) / 4
+            for sign, (a, b), (c, d) in ring.bond_products():
+                left = np.sum(vectors[a] * vectors[b], axis=-1)
+                right = np.sum(vectors[c] * vectors[d], axis=-1)
+                energy += ring.k_mev * np.sum(left + right + 4 * sign * left * right)
+                if field is not None:
+                    for i, j, other in ((a, b, right), (b, a, right), (c, d, left), (d, c, left)):
+                        grad = ring.k_mev * (1 + 4 * sign * other[..., None]) * vectors[j]
+                        field[..., i[0], :] -= np.roll(grad, i[1], (0, 1, 2))
+        return energy
+
     def effective_field(self, spins: np.ndarray) -> np.ndarray:
         """Total effective field B_eff = -dH/dS, shape (Lx, Ly, Lz, N_sub, 3), units [meV]."""
         arr = self._validate_spins_shape(spins)
@@ -458,6 +572,8 @@ class SpinHamiltonian:
             b_eff -= 2.0 * np.einsum("aij,xyzaj->xyzai", self.anisotropy, arr)
         if np.any(self.zeeman_mev):
             b_eff += self.zeeman_mev[None, None, None, :, :]
+        if self.ring_exchanges:
+            self._ring_energy_field(arr, b_eff)
         return b_eff
 
     def energy(self, spins: np.ndarray) -> float:
@@ -472,7 +588,7 @@ class SpinHamiltonian:
         e_zeeman = 0.0
         if np.any(self.zeeman_mev):
             e_zeeman = -float(np.einsum("ai,xyzai->", self.zeeman_mev, arr))
-        return e_exch + e_aniso + e_zeeman
+        return e_exch + e_aniso + e_zeeman + self._ring_energy_field(arr)
 
     def energy_per_spin(self, spins: np.ndarray) -> float:
         arr = self._validate_spins_shape(spins)
@@ -586,16 +702,25 @@ class SpinHamiltonian:
         for sc_a, (_, orig_a) in enumerate(sc_info):
             new_aniso[sc_a] = self.anisotropy[orig_a]
 
+        rings = []
+        for ring in self.ring_exchanges:
+            anchor, shift = ring.sites[0]
+            for origin, sub in sc_info:
+                if sub == anchor:
+                    sites = tuple(fold_site(origin - shift + np.array(offset), site) for site, offset in ring.sites)
+                    rings.append(RingExchange(sites, ring.k_mev))
+
         out_ham = SpinHamiltonian(
             material=sc_mat,
             bonds=new_bonds,
+            ring_exchanges=rings,
             anisotropy=new_aniso,
             magnetic_field=self.magnetic_field,
             data_category=self.metadata["data_category"],
             reference=self.metadata.get("reference", ""),
             model_notes=self.metadata.get("notes", ""),
         )
-        for extra_key in ("parameter_source", "downfolding_diagnostics"):
+        for extra_key in ("parameter_source", "downfolding_diagnostics", "effective_ring_fit"):
             if extra_key in self.metadata:
                 out_ham.metadata[extra_key] = self.metadata[extra_key]
         return out_ham

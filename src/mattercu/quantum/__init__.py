@@ -6,6 +6,19 @@ import importlib
 from typing import Any
 
 _LAZY_MAP: dict[str, tuple[str, str]] = {
+    "SpinOperator": ("mattercu.quantum.magnetic_rixs", "SpinOperator"),
+    "CoreKHBlock": ("mattercu.quantum.magnetic_rixs", "CoreKHBlock"),
+    "CuL3KHBlocks": ("mattercu.quantum.magnetic_rixs", "CuL3KHBlocks"),
+    "SpinIsometry": ("mattercu.quantum.magnetic_rixs", "SpinIsometry"),
+    "VertexSet": ("mattercu.quantum.magnetic_rixs", "VertexSet"),
+    "project_cu_l3_vertices": ("mattercu.quantum.magnetic_rixs", "project_cu_l3_vertices"),
+    "endpoint_exchange_operator": ("mattercu.quantum.magnetic_rixs", "endpoint_exchange_operator"),
+    "dipole_operator": ("mattercu.quantum.magnetic_rixs", "dipole_operator"),
+    "fleury_loudon": ("mattercu.quantum.magnetic_rixs", "fleury_loudon"),
+    "spin_lehmann": ("mattercu.quantum.spin_response", "spin_lehmann"),
+    "VibronicVertices": ("mattercu.quantum.vibronic", "VibronicVertices"),
+    "holstein_rixs": ("mattercu.quantum.vibronic", "holstein_rixs"),
+    "displacement_overlap": ("mattercu.quantum.vibronic", "displacement_overlap"),
     # Atomic & multiplet ED
     "AtomicRIXSModel": ("mattercu.quantum.atomic", "AtomicRIXSModel"),
     "D_ORBITALS": ("mattercu.quantum.atomic", "D_ORBITALS"),
@@ -45,6 +58,7 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "MatrixFreeKrylovRIXSSolver": ("mattercu.quantum.matrix_free_fock", "MatrixFreeKrylovRIXSSolver"),
     "validate_conserved_symmetries": ("mattercu.quantum.matrix_free_fock", "validate_conserved_symmetries"),
     # Hubbard / spin Hamiltonians (re-exported cleanly)
+    "RingExchange": ("mattercu.hamiltonian", "RingExchange"),
     "ExchangeBond": ("mattercu.hamiltonian", "ExchangeBond"),
     "HubbardEDResult": ("mattercu.hamiltonian", "HubbardEDResult"),
     "HubbardModel": ("mattercu.hamiltonian", "HubbardModel"),
@@ -52,7 +66,7 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "SpinHamiltonian": ("mattercu.hamiltonian", "SpinHamiltonian"),
 }
 
-_SUBMODULES = frozenset({"atomic", "cluster_multiplet", "matrix_free_fock", "schur_embedding", "bilayer_embedding", "ni2o11_cluster"})
+_SUBMODULES = frozenset({"magnetic_rixs", "spin_response", "vibronic", "atomic", "cluster_multiplet", "matrix_free_fock", "schur_embedding", "bilayer_embedding", "ni2o11_cluster"})
 
 __all__ = list(_LAZY_MAP.keys())
 

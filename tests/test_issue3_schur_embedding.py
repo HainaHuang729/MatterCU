@@ -151,7 +151,10 @@ def test_pure_q_dipole_survives_disconnected_bath():
         np.diag([0, 0.8]), h, d, 1.0, 0.4,
         inter_partition=ns.HilbertPartition(np.array([0, 1]), np.array([2, 3])),
     )
-    expected = d[1].conj().T @ np.linalg.solve((2 + 0.4j) * np.eye(4) - h, d[1])
+    expected = np.column_stack([
+        d[1].conj().T @ np.linalg.solve((2 + ei + 0.4j) * np.eye(4) - h, d[1, :, i])
+        for i, ei in enumerate([0., 0.8])
+    ])
     for method in ("exact", "block_lanczos"):
         actual = solver.kramers_heisenberg_exact_schur(2.0, SIGMA, SIGMA, method=method)
         np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-12)
@@ -185,7 +188,10 @@ def test_matrix_free_direct_multishift_matches_dense():
     reduced = solver.kramers_heisenberg_multi_shift(shifts, PI, SIGMA, max_steps=24)
     shift = 40.0 - np.linalg.eigvalsh(h)[0]
     for om, actual in zip(shifts, reduced, strict=True):
-        reference = d_out.conj().T @ np.linalg.solve((om - shift + 0.2j) * np.eye(23) - h, d_in)
+        reference = np.column_stack([
+            d_out.conj().T @ np.linalg.solve((om + ei - shift + 0.2j) * np.eye(23) - h, d_in[:, i])
+            for i, ei in enumerate([0., 1.])
+        ])
         np.testing.assert_allclose(actual, reference, atol=1e-10, rtol=0)
     assert calls and all(s != h.shape for s in calls)
 

@@ -312,8 +312,7 @@ class DifferentiableRIXSModel:
 
     The anchored intermediate energies are edge + E_n − E_n0. Disabling
     fixed_edge_anchor gives edge + E_n in the raw cluster energy convention.
-    XAS references thermally occupied initial states to their ground energy,
-    matching the dense cluster model. RIXS uses its incident-only resolvent.
+    Both resolvents reference each thermal initial energy to its ground energy.
     At an exactly degenerate threshold the energy derivative is the normalized
     trace over the ground manifold. A direction that physically splits this
     manifold can give the lowest individual branch a cusp.
@@ -469,21 +468,27 @@ class DifferentiableRIXSModel:
         spectrum = np.zeros((len(om), len(loss)))
         jac = np.zeros(spectrum.shape + (len(names),))
         for row, incident in enumerate(om):
-            g = 1 / ((incident-self.config.edge_energy_ev) - en + 1j*self.config.gamma_ev)
-            x = g[:, None] * sources
+            initial_levels = ei if mix_initial else ei[active]
+            g = 1 / ((incident-self.config.edge_energy_ev - en[:, None])
+                     + initial_levels + 1j*self.config.gamma_ev)
+            x = g * sources
             xa = x[:, active] if mix_initial else x
+            ga = g[:, active] if mix_initial else g
             raw_x = vn @ xa if any(d.inter is not None for d in dirs) else None
-            # dX = G[(dH_eff - dz)X + dD_in] at fixed atomic coordinates.
+            # Differentiate (z-H_n)X + X(H_i-E_0) = D in the fixed basis.
+            # The full right action is needed even within degenerate initial manifolds.
             dx = {}
             for k, d in enumerate(dirs):
-                if d.inter is None and not (d.edge_shift or d.gamma or k in d_din):
+                if d.initial is None and d.inter is None and not (d.edge_shift or d.gamma or k in d_din):
                     continue
-                rhs = (d.edge_shift - 1j*d.gamma) * xa
+                rhs = (d.edge_shift + d.initial_ground - 1j*d.gamma) * xa
+                if d.initial is not None:
+                    rhs -= x @ d.initial[:, active]
                 if d.inter is not None:
                     rhs += vn.conj().T @ (d.inter @ raw_x)
                 if k in d_din:
                     rhs += d_din[k][:, active]
-                dx[k] = g[:, None] * rhs
+                dx[k] = ga * rhs
             for dout, d_dout in outputs:
                 amp = dout.conj().T @ x
                 d_amp = {k: dout.conj().T @ v for k, v in dx.items()}

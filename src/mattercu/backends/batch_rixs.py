@@ -369,8 +369,8 @@ def _spectrum(
 
     def at_energy(omega: Any) -> tuple[Any, Any]:
         # Subtract the absolute edge in float64 before casting the small detuning.
-        z = (omega - en + 1j * gamma).astype(dtype)
-        amplitudes = detector @ (dipole * (1 / z)[:, None])
+        z = ((omega - en[:, None]) + ei + 1j * gamma).astype(dtype)
+        amplitudes = detector @ (dipole / z)
         intensity = xp.abs(amplitudes.astype(xp.complex128)) ** 2
         lines = xp.mean(intensity.reshape((pol_count, n_final, ei.shape[0])), axis=0)
         spectrum = xp.sum(lorentz * (lines * weights)[None, :, :], axis=(1, 2))

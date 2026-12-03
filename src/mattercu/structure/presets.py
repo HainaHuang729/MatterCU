@@ -202,4 +202,7 @@ def srcuo2() -> Material:
 
 def slco() -> Material:
     """Load bundled electron-doped Sr_{0.9}La_{0.1}CuO2 (SLCO) P4/mmm cell (`published_experiment`)."""
-    return _load_bundled_cif("SLCO.cif")
+    mat = _load_bundled_cif("SLCO.cif")
+    mat.metadata.update(nominal_composition="Sr0.9La0.1CuO2", explicit_la_sites=False,
+                        composition_model="average structural cell with Sr on the A site")
+    return mat

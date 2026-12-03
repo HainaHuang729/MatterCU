@@ -9,7 +9,8 @@ from typing import Any, Literal, Sequence
 
 import numpy as np
 
-from mattercu.contracts.quantum_solver import SolverDiagnostics, SolverMemoryBudget
+from mattercu.contracts.rixs_channels import loss_profiles
+from mattercu.contracts.quantum_solver import SolverDiagnostics, SolverMemoryBudget, outgoing_weight
 from mattercu.quantum.atomic import (
     D_ORBITALS,
     P_ORBITALS,
@@ -419,8 +420,134 @@ def _apply_dipole_d_to_p(
     return D
 
 
+class EigenstateKH:
+    """Finite-temperature KH in a common eigenbasis, including imported ED eigenstates."""
+    def __init__(self, initial_ev, intermediate_ev, dipoles, gamma_ev):
+        self.evals_init_ev = np.asarray(initial_ev, float)
+        self.evals_inter_ev = np.asarray(intermediate_ev, float)
+        self._D_eig = np.asarray(dipoles, complex)
+        self.gamma_ev = float(gamma_ev)
+        if self._D_eig.shape != (3, len(self.evals_inter_ev), len(self.evals_init_ev)) or self.gamma_ev <= 0:
+            raise ValueError("Expected Cartesian [xyz,intermediate,initial] absorption dipoles and positive HWHM")
+
+    def _boltzmann_weights(self, temperature_k: float) -> np.ndarray:
+        t_k = max(float(temperature_k), 1e-6)
+        kb_ev = 8.617333262e-5
+        beta = 1.0 / (kb_ev * t_k)
+        # Degeneracy-preserving weights anchored at ground energy 0
+        w = np.exp(-np.clip(self.evals_init_ev * beta, 0.0, 500.0))
+        return w / np.sum(w)
+
+    def projected_kh(self, dimension, omega_in_ev, eps_in, eps_out):
+        """P R_i P with the same dipoles and energy references as the local KH spectrum."""
+        dipoles = self._D_eig[:, :, :dimension]
+        din, dout = (np.tensordot(pol, dipoles, axes=1) for pol in (eps_in, eps_out))
+        z = (omega_in_ev - self.evals_inter_ev[:, None]) + self.evals_init_ev[:dimension] + 1j*self.gamma_ev
+        return dout.conj().T @ (din / z)
+
+    def kramers_heisenberg_operator(
+        self,
+        omega_in_ev: float,
+        eps_in: Sequence[complex] | np.ndarray,
+        eps_out: Sequence[complex] | np.ndarray,
+    ) -> np.ndarray:
+        """Compute exact Kramers-Heisenberg amplitude matrix R_{f, i}(omega_in)."""
+        ein = np.asarray(eps_in, dtype=np.complex128)
+        eout = np.asarray(eps_out, dtype=np.complex128)
+        d_in = np.tensordot(ein, self._D_eig, axes=(0, 0))
+        d_out = np.tensordot(eout, self._D_eig, axes=(0, 0))
+        denom = (omega_in_ev - self.evals_inter_ev[:, None]) + self.evals_init_ev + 1j * self.gamma_ev
+        return d_out.conj().T @ (d_in / denom)
+
+    def compute_xas(
+        self,
+        ominc_ev: np.ndarray | Sequence[float],
+        eps_in: Sequence[complex] | np.ndarray,
+        temperature_k: float = 300.0,
+    ) -> np.ndarray:
+        """Compute exact non-negative theoretical XAS absorption intensity along `ominc_ev`."""
+        om_arr = np.atleast_1d(np.asarray(ominc_ev, dtype=np.float64))
+        ein = np.asarray(eps_in, dtype=np.complex128)
+        d_in = np.tensordot(ein, self._D_eig, axes=(0, 0))
+        weights_i = self._boltzmann_weights(temperature_k)
+        active = np.where(weights_i > 1e-8)[0]
+
+        xas = np.zeros_like(om_arr)
+        g = float(self.gamma_ev)
+        for i in active:
+            osc = np.abs(d_in[:, i]) ** 2
+            de = self.evals_inter_ev - self.evals_init_ev[i]
+            diff = om_arr[:, None] - de[None, :]
+            prof = (g / np.pi) / (diff ** 2 + g ** 2)
+            xas += weights_i[i] * (prof @ osc)
+        return np.maximum(xas, 0.0)
+
+    def compute_rixs_2d(
+        self,
+        ominc_ev: np.ndarray | Sequence[float],
+        eloss_ev: np.ndarray | Sequence[float],
+        eps_in: Sequence[complex] | np.ndarray,
+        eps_out: Sequence[complex] | np.ndarray | Sequence[Sequence[complex]],
+        intrinsic_fwhm_ev: float = 0.03,
+        temperature_k: float = 300.0,
+        exclude_gs_manifold_dim: int = 0,
+        energy_cutoff_ev: float | None = None,
+        *, outgoing_aggregation: str = "mean", bin_integrals: bool = False, exclude_pp_only: bool = False,
+    ) -> np.ndarray:
+        """Compute exact 2D intrinsic RIXS map `I(E_in, E_loss)` via Kramers-Heisenberg formula.
+
+        With bin_integrals=True the loss axis supplies bin edges and the result is bin mass.
+        exclude_pp_only restricts the exclusion to initial states also in P. By default,
+        `exclude_gs_manifold_dim > 0` excludes final states `f < exclude_gs_manifold_dim` to
+        prevent double counting low-energy magnon/quasi-elastic excitations modeled collectively.
+        """
+        om_arr = np.atleast_1d(np.asarray(ominc_ev, dtype=np.float64))
+        el_arr = np.atleast_1d(np.asarray(eloss_ev, dtype=np.float64))
+        ein = np.asarray(eps_in, dtype=np.complex128)
+        eout_arr = np.asarray(eps_out, dtype=np.complex128)
+        eout_list = [eout_arr] if eout_arr.ndim == 1 else list(eout_arr)
+
+        weights_i = self._boltzmann_weights(temperature_k)
+        active = np.where(weights_i > 1e-8)[0]
+        min_final = 0 if exclude_pp_only else int(exclude_gs_manifold_dim)
+
+        if energy_cutoff_ev is not None:
+            keep_f = np.where(
+                (np.arange(len(self.evals_init_ev)) >= min_final)
+                & (self.evals_init_ev <= float(energy_cutoff_ev))
+            )[0]
+        else:
+            keep_f = np.where(np.arange(len(self.evals_init_ev)) >= min_final)[0]
+
+        d_in_act = np.tensordot(ein, self._D_eig[:, :, active], axes=(0, 0))  # (N_inter, N_act)
+        d_out_keep = [
+            np.tensordot(np.asarray(eout, dtype=np.complex128), self._D_eig[:, :, keep_f], axes=(0, 0)).conj().T
+            for eout in eout_list
+        ]  # each (N_keep, N_inter)
+
+        intensity = np.zeros((len(om_arr), len(el_arr) - int(bin_integrals)), dtype=np.float64)
+        pol_weight = outgoing_weight(outgoing_aggregation, len(eout_list))
+        lorentz_by_i = [
+            loss_profiles(el_arr, self.evals_init_ev[keep_f] - self.evals_init_ev[i],
+                          intrinsic_fwhm_ev, bin_integrals=bin_integrals)
+            for i in active
+        ]
+
+        for i_om, om in enumerate(om_arr):
+            denom = (om - self.evals_inter_ev[:, None]) + self.evals_init_ev[active] + 1j * self.gamma_ev
+            scaled_din = d_in_act / denom
+            for d_out_dag in d_out_keep:
+                r_sub = d_out_dag @ scaled_din  # (N_keep, N_act)
+                for idx_a, i in enumerate(active):
+                    amp2 = np.abs(r_sub[:, idx_a]) ** 2
+                    if exclude_pp_only and i < exclude_gs_manifold_dim:
+                        amp2[keep_f < exclude_gs_manifold_dim] = 0
+                    intensity[i_om] += (weights_i[i] * pol_weight) * (lorentz_by_i[idx_a] @ amp2)
+        return np.maximum(intensity, 0.0)
+
+
 @dataclass
-class NiOClusterRIXSModel:
+class NiOClusterRIXSModel(EigenstateKH):
     """Exact Slater-Condon and Ni-O charge-transfer cluster Kramers-Heisenberg RIXS/XAS engine.
 
     Supports five exact diagonalization cluster scopes in one unified hole Fock space:
@@ -684,14 +811,6 @@ class NiOClusterRIXSModel:
         self._D_abs = d_abs
         self._D_eig = np.array([v_n.conj().T @ d_abs[a] @ v_i for a in range(3)], dtype=np.complex128)
 
-    def _boltzmann_weights(self, temperature_k: float) -> np.ndarray:
-        t_k = max(float(temperature_k), 1e-6)
-        kb_ev = 8.617333262e-5
-        beta = 1.0 / (kb_ev * t_k)
-        # Degeneracy-preserving weights anchored at ground energy 0
-        w = np.exp(-np.clip(self.evals_init_ev * beta, 0.0, 500.0))
-        return w / np.sum(w)
-
     def ground_state_character(self) -> dict[str, float]:
         """Return orbital/charge-transfer configuration weights for the ground state."""
         v0_sq = np.abs(self.evecs_init[:, 0]) ** 2
@@ -731,100 +850,22 @@ class NiOClusterRIXSModel:
             "n_apical_o_holes": float(np.sum(v0_sq * lap)),
         }
 
-    def kramers_heisenberg_operator(
-        self,
-        omega_in_ev: float,
-        eps_in: Sequence[complex] | np.ndarray,
-        eps_out: Sequence[complex] | np.ndarray,
-    ) -> np.ndarray:
-        """Compute exact Kramers-Heisenberg amplitude matrix R_{f, i}(omega_in)."""
-        ein = np.asarray(eps_in, dtype=np.complex128)
-        eout = np.asarray(eps_out, dtype=np.complex128)
-        d_in = np.tensordot(ein, self._D_eig, axes=(0, 0))
-        d_out = np.tensordot(eout, self._D_eig, axes=(0, 0))
-        denom = float(omega_in_ev) - self.evals_inter_ev + 1j * float(self.gamma_ev)
-        return d_out.conj().T @ (d_in / denom[:, None])
+    def projected_spin_basis(self, dimension):
+        """Identity and physical spin generators in the dressed low-energy manifold."""
+        v = self.evecs_init[:, :dimension]
+        # For the bilayer dipole the core sits on Ni1 (first two eg orbitals).
+        n = 2 if self.model_type == "bilayer_ni2o_ct" else self._n_val_orbs // 2
+        spins = [_apply_one_body(self._init_basis, np.kron(np.eye(n), axis)) for axis in self._S_half]
+        return np.array([np.eye(dimension), *(v.conj().T @ op @ v for op in spins)])
 
-    def compute_xas(
-        self,
-        ominc_ev: np.ndarray | Sequence[float],
-        eps_in: Sequence[complex] | np.ndarray,
-        temperature_k: float = 300.0,
-    ) -> np.ndarray:
-        """Compute exact non-negative theoretical XAS absorption intensity along `ominc_ev`."""
-        om_arr = np.atleast_1d(np.asarray(ominc_ev, dtype=np.float64))
-        ein = np.asarray(eps_in, dtype=np.complex128)
-        d_in = np.tensordot(ein, self._D_eig, axes=(0, 0))
-        weights_i = self._boltzmann_weights(temperature_k)
-        active = np.where(weights_i > 1e-8)[0]
-
-        xas = np.zeros_like(om_arr)
-        g = float(self.gamma_ev)
-        for i in active:
-            osc = np.abs(d_in[:, i]) ** 2
-            de = self.evals_inter_ev - self.evals_init_ev[i]
-            diff = om_arr[:, None] - de[None, :]
-            prof = (g / np.pi) / (diff ** 2 + g ** 2)
-            xas += weights_i[i] * (prof @ osc)
-        return np.maximum(xas, 0.0)
-
-    def compute_rixs_2d(
-        self,
-        ominc_ev: np.ndarray | Sequence[float],
-        eloss_ev: np.ndarray | Sequence[float],
-        eps_in: Sequence[complex] | np.ndarray,
-        eps_out: Sequence[complex] | np.ndarray | Sequence[Sequence[complex]],
-        intrinsic_fwhm_ev: float = 0.03,
-        temperature_k: float = 300.0,
-        exclude_gs_manifold_dim: int = 0,
-        energy_cutoff_ev: float | None = None,
-    ) -> np.ndarray:
-        """Compute exact 2D intrinsic RIXS map `I(E_in, E_loss)` via Kramers-Heisenberg formula.
-
-        `exclude_gs_manifold_dim > 0` excludes final states `f < exclude_gs_manifold_dim` to
-        prevent double counting low-energy magnon/quasi-elastic excitations modeled collectively.
-        """
-        om_arr = np.atleast_1d(np.asarray(ominc_ev, dtype=np.float64))
-        el_arr = np.atleast_1d(np.asarray(eloss_ev, dtype=np.float64))
-        ein = np.asarray(eps_in, dtype=np.complex128)
-        eout_arr = np.asarray(eps_out, dtype=np.complex128)
-        eout_list = [eout_arr] if eout_arr.ndim == 1 else list(eout_arr)
-
-        weights_i = self._boltzmann_weights(temperature_k)
-        active = np.where(weights_i > 1e-8)[0]
-        half_fwhm = max(0.5 * float(intrinsic_fwhm_ev), 1e-4)
-
-        if energy_cutoff_ev is not None:
-            keep_f = np.where(
-                (np.arange(len(self.evals_init_ev)) >= int(exclude_gs_manifold_dim))
-                & (self.evals_init_ev <= float(energy_cutoff_ev))
-            )[0]
-        else:
-            keep_f = np.where(np.arange(len(self.evals_init_ev)) >= int(exclude_gs_manifold_dim))[0]
-
-        d_in_act = np.tensordot(ein, self._D_eig[:, :, active], axes=(0, 0))  # (N_inter, N_act)
-        d_out_keep = [
-            np.tensordot(np.asarray(eout, dtype=np.complex128), self._D_eig[:, :, keep_f], axes=(0, 0)).conj().T
-            for eout in eout_list
-        ]  # each (N_keep, N_inter)
-
-        intensity = np.zeros((len(om_arr), len(el_arr)), dtype=np.float64)
-        pol_weight = 1.0 / float(len(eout_list))
-        lorentz_by_i = [
-            (half_fwhm / np.pi)
-            / ((el_arr[:, None] - (self.evals_init_ev[keep_f] - self.evals_init_ev[i])[None, :]) ** 2 + half_fwhm ** 2)
-            for i in active
-        ]
-
-        for i_om, om in enumerate(om_arr):
-            inv_denom = 1.0 / (float(om) - self.evals_inter_ev + 1j * float(self.gamma_ev))
-            scaled_din = d_in_act * inv_denom[:, None]
-            for d_out_dag in d_out_keep:
-                r_sub = d_out_dag @ scaled_din  # (N_keep, N_act)
-                for idx_a, i in enumerate(active):
-                    amp2 = np.abs(r_sub[:, idx_a]) ** 2
-                    intensity[i_om] += (weights_i[i] * pol_weight) * (lorentz_by_i[idx_a] @ amp2)
-        return np.maximum(intensity, 0.0)
+    def l3_scalar_numerator(self, dimension):
+        """Cartesian scalar numerator in P for the separated 2p3/2 pole of a d9 cluster."""
+        if self.model_type not in ("atomic_3d9", "nio6_3d9_ct") or dimension != 2:
+            return None
+        if self.evals_inter_ev[4] - self.evals_inter_ev[3] <= self.gamma_ev:
+            return None
+        dip = self._D_eig[:, :4, :dimension]
+        return np.einsum("ami,bmi->ab", dip.conj(), dip) / dimension
 
     def estimate_memory_budget(self, max_memory_mb: float = 2048.0) -> SolverMemoryBudget:
         dim_i = int(self._H_init.shape[0])

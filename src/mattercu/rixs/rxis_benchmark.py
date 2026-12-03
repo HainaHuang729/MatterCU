@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass, field
+import hashlib
 import json
 from pathlib import Path
 import time
@@ -16,13 +17,12 @@ from scipy.optimize import least_squares
 
 from mattercu.constants import KB_MEV_PER_K
 from mattercu.hamiltonian.spin import SpinHamiltonian
-from mattercu.quantum.atomic import AtomicRIXSModel
 from mattercu.quantum.cluster_multiplet import NiOClusterRIXSModel
-from mattercu.rixs.evaluation import FrozenExperimentalBenchmark
-from mattercu.rixs.operator import ScatteringOperator
-from mattercu.contracts.prediction_config import ProvenanceViolationError
-from mattercu.rixs.response import CollectiveResponse
-from mattercu.rixs.spectrometer import RIXSGeometry, VirtualSpectrometer
+from mattercu.contracts.rixs_channels import ScanCondition, bin_edges_from_centers
+from mattercu.rixs.evaluation import FrozenExperimentalBenchmark, score_energy_windows
+from mattercu.rixs.forward import ForwardInputs, evaluate_scan
+from mattercu.contracts.prediction_config import PredictionConfig, ProvenanceViolationError
+from mattercu.rixs.spectrometer import geometry_for_inplane_q
 from mattercu.spectroscopy.kpath import KPath
 from mattercu.spectroscopy.lswt import LSWTSolver
 from mattercu.spectroscopy.scattering import convolve_resolution
@@ -205,7 +205,7 @@ def load_rxis_qscan_dataset(
     ) * 1000.0
     norm_range = [float(x) for x in cfg.get("normalization", {}).get("range_meV", [1000.0, 6000.0])]
     dd_marks = [float(x) for x in cfg.get("plot", {}).get("dd_mark_eV", [1.34, 1.45])]
-    pol_in = "pi" if "_LH_" in dataset_name else "sigma"
+    pol_in = cfg.get("polarization", "pi" if "_LH_" in dataset_name else "sigma")
     shifts_map = {float(k): float(v) for k, v in dict(cfg.get("energy_shift_eV_by_H", {})).items()}
 
     rows = _read_xlsx_sheet_rows(wb_p, "Normalized", use_stdlib_xml=use_stdlib_xml)
@@ -286,18 +286,22 @@ def load_rxis_qscan_dataset(
                 dataset_id=f"{dataset_name}:{sid}",
                 material=material_name,
                 edge="Cu_L3",
-                doi="unpublished_private_tps202606",
+                doi="" if cfg.get("data_category") == "synthetic" else "unpublished_private_tps202606",
+                benchmark_category=cfg.get("data_category", "private_experiment"),
+                private=cfg.get("data_category") != "synthetic",
                 exp_resolution_fwhm_mev=res_mev,
                 peak_positions_ev=list(dd_marks),
                 resonance_energy_ev=meta.Ei_ev,
                 eloss_ev=e_arr,
                 intensity=i_arr,
                 already_instrument_broadened=True,
-                q_rlu=[meta.H, meta.K, 0.0],
+                q_rlu=[meta.H, meta.K, float(sraw["L"])] if sraw.get("L") is not None else None,
                 pol_in=pol_in,
                 temperature_k=meta.T_K,
                 notes=f"Normalized scan {sid} at H=K={meta.H:.3f}, T={meta.T_K:.1f} K",
-                metadata={"scan_id": sid, "theta_deg": meta.theta_deg, "energy_shift_ev": shift_ev},
+                metadata={"scan_id": sid, "theta_deg": meta.theta_deg, "q_inplane_rlu": [meta.H, meta.K],
+                          "polarization_source": "config" if "polarization" in cfg else "filename_inference",
+                          "energy_shift_ev": shift_ev},
             )
         )
 
@@ -407,13 +411,7 @@ def _write_minimal_xlsx(xlsx_path: Path, sheets: dict[str, list[list[Any]]]) -> 
 
 
 def _convolve_gaussian_mev(x_ev: np.ndarray, y: np.ndarray, fwhm_mev: float) -> np.ndarray:
-    sigma_ev = (float(fwhm_mev) / 1000.0) / (2.0 * np.sqrt(2.0 * np.log(2.0)))
-    dx = float(np.mean(np.diff(x_ev)))
-    half = int(np.ceil(5.0 * sigma_ev / dx))
-    offsets = np.arange(-half, half + 1, dtype=np.float64) * dx
-    kern = np.exp(-0.5 * (offsets / sigma_ev) ** 2)
-    kern /= np.sum(kern)
-    return np.convolve(y, kern, mode="same")
+    return convolve_resolution(x_ev * 1000, y, fwhm_mev)
 
 
 def _dho_susceptibility_ev(omega_ev: np.ndarray, w0_ev: float, gamma_ev: float, temp_k: float) -> np.ndarray:
@@ -484,6 +482,7 @@ def create_synthetic_rxis_qscan_fixture(
                 "set_theta": theta_val + 13.0,
                 "Ei": 930.8,
                 "H": h_val,
+                "L": 0.0,
                 "K": h_val,
             }
         )
@@ -523,6 +522,8 @@ def create_synthetic_rxis_qscan_fixture(
     _write_minimal_xlsx(xlsx_path, {"Metadata": meta_rows, "Normalized": norm_rows})
     cfg_payload = {
         "dataset_name": dataset_name,
+        "data_category": "synthetic",
+        "polarization": pol_in,
         "workbook_path": str(xlsx_path),
         "energy_shift_eV_by_H": shifts,
         "normalization": {"range_meV": [1000.0, 6000.0]},
@@ -550,10 +551,11 @@ class CuL3QScanPrediction:
     evaluation_class: str
     provenance: str
     wall_time_s: float
+    dd_condition: ScanCondition | None = None
 
 
 class CuL3QScanModel:
-    """Combined Cu L3-edge `nio6_3d9_ct` dd/CT + `LSWTSolver`/`VirtualSpectrometer` q-scan engine."""
+    """Legacy magnetic-only q map and local dd/CT slice through the condition-resolved forward model."""
 
     def __init__(
         self,
@@ -611,63 +613,49 @@ class CuL3QScanModel:
             delta_ct_ev=self.delta_ct_ev,
             v_pd_ev=self.v_pd_ev,
         )
-        geom0 = RIXSGeometry(omega_in_ev=930.8, two_theta_deg=self.two_theta_deg, theta_deg=20.0)
-        dd_raw = cluster.compute_rixs_2d(
-            [930.8],
-            e_dd,
-            geom0.polarization_in(pol_in),
-            [geom0.polarization_out("pi"), geom0.polarization_out("sigma")],
-            intrinsic_fwhm_ev=0.05,
-            temperature_k=self.temperature_k,
-            exclude_gs_manifold_dim=2,
-        )[0]
-        dd_conv = convolve_resolution(e_dd * 1000.0, dd_raw, fwhm_mev=self.resolution_fwhm_mev, kernel="gaussian")
-        dd_conv = np.maximum(dd_conv / max(float(np.max(dd_conv)), 1e-12), 0.0)
-
         from scipy.signal import find_peaks
 
-        pk_idx, _ = find_peaks(dd_conv, prominence=0.05)
-        dd_peaks = [float(e_dd[i]) for i in pk_idx] or [float(e_dd[int(np.argmax(dd_conv))])]
-
-        # Collective LSWT + VirtualSpectrometer along (H, H, 0)
-        ham = SpinHamiltonian.heisenberg_square(J1=self.j1_mev, J2=self.j2_mev, spin=0.5, magnetic_cell="sqrt2")
-        sc_mat = np.asarray(ham.material.metadata["supercell_matrix"], dtype=np.float64)
-        h_arr = np.asarray(h_values, dtype=np.float64)
+        h_arr = np.asarray(h_values, dtype=float)
+        if h_arr.ndim != 1 or not len(h_arr):
+            raise ValueError("Supply at least one in-plane scan coordinate")
         q_struct = np.column_stack([h_arr, h_arr, np.zeros_like(h_arr)])
-        q_mag = q_struct @ sc_mat.T
-        kp = KPath(q_rlu=q_mag, distance=h_arr, tick_positions=[float(h_arr[0])], tick_labels=["HH"], points_rlu=q_mag[:1])
-        lswt = LSWTSolver(ham).solve(kp, temperature_K=self.temperature_k)
-        resp_mag = CollectiveResponse.from_lswt(lswt, ham.material)
+        scans = []
+        for q in q_struct:
+            geom, l_actual = geometry_for_inplane_q(q, self.material, cluster.edge_energy_ev, self.two_theta_deg)
+            scans.append(ScanCondition(cluster.edge_energy_ev, [q[0], q[1], l_actual], geom,
+                                       pol_in=pol_in, pol_out="unpolarized", temperature_k=self.temperature_k))
+        ham = SpinHamiltonian.from_square_planes(self.material, self.j1_mev, self.j2_mev)
+        cfg = PredictionConfig(material=self.material.name, edge="Cu_L3")
+        cfg.instrument.normalization = "none"
+        cfg.instrument.resolution_fwhm_mev = self.resolution_fwhm_mev
+        cfg.channels.local_model_type = cluster.model_type
+        cfg.channels.include_local_multiplet = False
+        cfg.channels.intrinsic_final_fwhm_ev = 0.
+        magnetic = evaluate_scan(cfg, ForwardInputs(cluster=cluster, spin_hamiltonian=ham,
+                                                     loss_centers_ev=w_mag/1000),
+                                 scans, bin_edges_from_centers(w_mag/1000))
+        q_mag = np.array([s.q_rlu for s in scans]) @ np.asarray(ham.material.metadata["supercell_matrix"]).T
+        disp_mev = LSWTSolver(ham).solve(q_mag, temperature_K=self.temperature_k).energies_mev.mean(axis=1)
 
-        at_op = AtomicRIXSModel(
-            configuration="3d9",
-            crystal_field_ev=cluster.crystal_field_ev,
-            zeta_3d_ev=ref.zeta_3d_ev,
-            zeta_2p_ev=ref.zeta_2p_ev,
-            edge_energy_ev=930.8,
-            gamma_ev=ref.core_hole_gamma_ev,
-        )
-        sc_op = ScatteringOperator(at_op, n_sublattices=ham.n_sub)
-        vspec = VirtualSpectrometer(
-            sc_op,
-            resp_mag,
-            ham.material,
-            omega_in_ev=930.8,
-            two_theta_deg=self.two_theta_deg,
-            resolution_fwhm_mev=self.resolution_fwhm_mev,
-            resolution_kernel="gaussian",
-            normalization="none",
-        )
-        q_map = vspec.measure_map(q_mag, w_mag, pol_in=pol_in, pol_out="unpolarized")
-        disp_mev = np.mean(lswt.energies_mev, axis=1)
+        # The legacy dd view contains one scan on its own output grid.
+        dd_scan = scans[len(scans)//2]
+        cfg.channels.include_local_multiplet = True
+        cfg.channels.include_collective_magnon = False
+        cfg.channels.intrinsic_final_fwhm_ev = .05
+        cfg.channels.exclude_local_gs_manifold_dim = 2
+        local = evaluate_scan(cfg, ForwardInputs(local_solver=cluster, loss_centers_ev=e_dd),
+                              dd_scan, bin_edges_from_centers(e_dd))
+        dd_conv = local.instrument_spectrum[0]
+        pk_idx, _ = find_peaks(dd_conv, prominence=.05*dd_conv.max())
+        dd_peaks = [float(e_dd[i]) for i in pk_idx] or [float(e_dd[int(np.argmax(dd_conv))])]
         return CuL3QScanPrediction(
             material=self.material.name,
             h_values=h_arr,
             magnon_dispersion_mev=disp_mev,
             w_loss_mev=w_mag,
-            magnon_q_map=q_map.intensity,
+            magnon_q_map=magnetic.instrument_spectrum / 1000,
             dd_eloss_ev=e_dd,
-            dd_spectrum=dd_conv,
+            dd_spectrum=dd_conv, dd_condition=dd_scan,
             dd_peaks_ev=dd_peaks,
             evaluation_class=self.evaluation_class,
             provenance="mode_a_cu_l3_multiplet_plus_lswt" if self.evaluation_class == "blind_prediction" else "reproduction_or_calibration",
@@ -695,8 +683,18 @@ class QScanInversionSummary:
     per_q_details: list[dict[str, Any]]
     wall_time_s: float
 
+    model: str = "phenomenological_continuum_approximation"
+    split: str = "in_sample"
+    private: bool = False
+
     def to_dict(self) -> dict[str, Any]:
+        if self.private:
+            return dict(model=self.model, evaluation_class=self.evaluation_class, split=self.split,
+                        n_scans=len(self.h_values), full_model_rmse=self.full_model_rmse,
+                        single_magnon_only_high_window_rmse=self.single_magnon_only_high_window_rmse,
+                        continuum_full_model_high_window_rmse=self.continuum_full_model_high_window_rmse)
         return {
+            "model": self.model, "split": self.split,
             "dataset_name": self.dataset_name,
             "evaluation_class": self.evaluation_class,
             "provenance_components": self.provenance_components,
@@ -717,6 +715,9 @@ class QScanInversionSummary:
 
 class CuL3VirtualSpectrometerInverter:
     """Issue #8 M5 full-spectrum decomposition and LSWT dispersion inverter."""
+
+    model = "phenomenological_continuum_approximation"
+    evaluation_class = "reproduction_or_calibration"
 
     def __init__(self, resolution_fwhm_mev: float = 104.0, temperature_k: float = 32.0) -> None:
         self.resolution_fwhm_mev = float(resolution_fwhm_mev)
@@ -745,10 +746,41 @@ class CuL3VirtualSpectrometerInverter:
             "background": bg,
         }
 
+    def score_frozen(self, benchmark: FrozenExperimentalBenchmark, parameters, *, condition: ScanCondition,
+                     calibration_ids: Sequence[str], sample_id: str, composition: str):
+        """Score independently frozen DHO parameters without a target fit or amplitude profiling."""
+        params = np.asarray(parameters, float)
+        if not calibration_ids or params.shape != (11,) or not np.isfinite(params).all():
+            raise ValueError("Frozen DHO scoring requires eleven parameters and calibration dataset IDs")
+        if not benchmark.data_sha256 or benchmark.data_sha256 != benchmark.compute_data_sha256():
+            raise ProvenanceViolationError("Frozen comparator benchmark hash mismatch")
+        frozen = dict(parameters=params.tolist(), condition=condition.to_dict(), calibration_ids=list(calibration_ids),
+                      resolution_fwhm_mev=self.resolution_fwhm_mev, composition=composition, sample_id=sample_id)
+        digest = hashlib.sha256(json.dumps(frozen, sort_keys=True).encode()).hexdigest()
+        if digest != benchmark.expected_config_sha256:
+            raise ProvenanceViolationError("Frozen DHO calibration hash mismatch")
+        if (benchmark.scan_condition is None or condition.to_dict() != benchmark.scan_condition.to_dict()
+                or condition.temperature_k != self.temperature_k or self.resolution_fwhm_mev != benchmark.exp_resolution_fwhm_mev
+                or not sample_id or sample_id != benchmark.sample_id or not composition or composition != benchmark.composition):
+            raise ProvenanceViolationError("Frozen DHO sample or scan coordinates mismatch")
+        split = "in_sample" if benchmark.dataset_id in calibration_ids else "held_out"
+        if split == "held_out" and any(benchmark.metadata.get(k) for k in
+                                       ("energy_shift_ev", "target_derived_shift", "target_exchange_fit")):
+            raise ProvenanceViolationError("Target calibration in held-out DHO comparison")
+        if not np.isfinite(benchmark.intensity_scale) or benchmark.intensity_scale <= 0:
+            raise ValueError("Frozen DHO intensity scale must be positive")
+        label = dict(model=self.model, evaluation_class=self.evaluation_class, split=split)
+        if benchmark.eloss_ev is None or benchmark.intensity is None:
+            return dict(**label, status="not_evaluated", reason="Missing measured spectrum")
+        pred = self._forward_components(benchmark.eloss_ev, params)["total"] * benchmark.intensity_scale
+        windows = score_energy_windows(benchmark.eloss_ev, pred, benchmark.intensity, errors=benchmark.intensity_err,
+                                       covariance=benchmark.covariance, mask=benchmark.mask, private=benchmark.private,
+                                       reference_peaks=benchmark.peak_positions_ev or None)
+        return dict(**label, status="evaluated", windows=windows)
+
     def fit_dataset(self, dataset: RXISQScanDataset, e_fit_window: tuple[float, float] = (-0.20, 0.80)) -> QScanInversionSummary:
         t0 = time.perf_counter()
         grid_ev = np.linspace(float(e_fit_window[0]), float(e_fit_window[1]), 201)
-        high_mask = (grid_ev >= 0.35) & (grid_ev <= 0.75)
 
         h_list: list[float] = []
         w0_list: list[float] = []
@@ -782,9 +814,12 @@ class CuL3VirtualSpectrometerInverter:
             comps = self._forward_components(grid_ev, fit_full.x, include_continuum=True)
             comps_nocont = self._forward_components(grid_ev, fit_full.x, include_continuum=False)
 
-            rmse_full = float(np.sqrt(np.mean((comps["total"] - y_norm) ** 2)))
-            rmse_hi_full = float(np.sqrt(np.mean((comps["total"][high_mask] - y_norm[high_mask]) ** 2)))
-            rmse_hi_nocont = float(np.sqrt(np.mean((comps_nocont["total"][high_mask] - y_norm[high_mask]) ** 2)))
+            overlap = (grid_ev >= bench.eloss_ev[0]) & (grid_ev <= bench.eloss_ev[-1])
+            scores = score_energy_windows(grid_ev, comps["total"], y_norm, mask=overlap, private=bench.private)
+            ablated = score_energy_windows(grid_ev, comps_nocont["total"], y_norm, mask=overlap, private=bench.private)
+            rmse_full = scores["full"]["rmse"]
+            rmse_hi_full = scores["continuum"]["rmse"]
+            rmse_hi_nocont = ablated["continuum"]["rmse"]
 
             h_val = float(scan_meta.H)
             w0_mev = float(fit_full.x[5] * 1000.0)
@@ -857,6 +892,7 @@ class CuL3VirtualSpectrometerInverter:
             full_model_rmse=float(np.mean(rmses)),
             single_magnon_only_high_window_rmse=float(np.mean(high_only_rmses)),
             continuum_full_model_high_window_rmse=float(np.mean(high_full_rmses)),
-            per_q_details=details,
+            per_q_details=[] if any(b.private for b in dataset.benchmarks) else details,
+            private=any(b.private for b in dataset.benchmarks),
             wall_time_s=round(time.perf_counter() - t0, 4),
         )

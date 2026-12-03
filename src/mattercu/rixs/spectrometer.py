@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any, Callable, Sequence
 
 import numpy as np
-from scipy.integrate import trapezoid
+from scipy.special import ndtr
 
+from mattercu.contracts.rixs_channels import bin_edges_from_centers, loss_profiles
 from mattercu.contracts.geometry import HBAR_C_EV_ANG, RIXSGeometry
 from mattercu.contracts.schemas import CollectiveResponseTensor, RIXSSpectrum
 from mattercu.rixs.operator import ScatteringOperator
@@ -81,6 +81,8 @@ class VirtualSpectrometer:
         self.two_theta_deg = float(two_theta_deg)
         self.resolution_fwhm_mev = float(resolution_fwhm_mev)
         self.resolution_kernel = str(resolution_kernel)
+        if not 0 <= self.resolution_fwhm_mev < float("inf"):
+            raise ValueError("Resolution FWHM must be finite and nonnegative")
         if normalization not in ("none", "max", "area"):
             raise ValueError("normalization must be 'none', 'max', or 'area'.")
         self.normalization = normalization
@@ -92,18 +94,16 @@ class VirtualSpectrometer:
         omega_loss_grid: np.ndarray,
     ) -> np.ndarray:
         """Broaden mode-resolved delta peaks onto `omega_loss_grid`."""
-        w = np.asarray(omega_loss_grid, dtype=np.float64)
-        fwhm = max(self.resolution_fwhm_mev, 1e-3)
-        diff = w[None, None, :] - mode_energies[:, :, None]
+        edges = bin_edges_from_centers(omega_loss_grid)
+        fwhm = self.resolution_fwhm_mev
+        if fwhm == 0 or self.resolution_kernel == "lorentzian":
+            return np.array([loss_profiles(edges, e, fwhm, bin_integrals=True) @ weights / np.diff(edges)
+                             for e, weights in zip(mode_energies, mode_weights)])
         if self.resolution_kernel == "gaussian":
             sigma = fwhm / (2.0 * np.sqrt(2.0 * np.log(2.0)))
-            prof = np.exp(-0.5 * (diff / sigma) ** 2) / (sigma * np.sqrt(2.0 * np.pi))
-        elif self.resolution_kernel == "lorentzian":
-            gamma = 0.5 * fwhm
-            prof = (gamma / np.pi) / (diff ** 2 + gamma ** 2)
-        else:
-            raise ValueError(f"Unknown resolution_kernel '{self.resolution_kernel}'")
-        return np.sum(mode_weights[:, :, None] * prof, axis=1)
+            mass = np.diff(ndtr((edges - mode_energies[:, :, None]) / sigma), axis=2)
+            return np.einsum("qmw,qm->qw", mass, mode_weights) / np.diff(edges)
+        raise ValueError(f"Unknown resolution_kernel '{self.resolution_kernel}'")
 
     def measure_map(
         self,
@@ -144,7 +144,7 @@ class VirtualSpectrometer:
         if not np.allclose(resp.q_rlu, q_eval, atol=1e-6):
             raise ValueError("Precomputed CollectiveResponseTensor q_rlu does not match evaluated q points.")
 
-        p_out_list = ["pi", "sigma"] if pol_out.strip().lower() == "unpolarized" else [pol_out]
+        p_out_list = ["pi", "sigma"] if pol_out.strip().lower() in ("unpolarized", "unanalysed", "unanalyzed", "all") else [pol_out]
         total_intensity = np.zeros((nq, len(w_grid)), dtype=np.float64)
 
         last_amp_meta: dict[str, Any] = {}
@@ -155,7 +155,7 @@ class VirtualSpectrometer:
             ein = geom.polarization_in(pol_in)
             for p_out in p_out_list:
                 eout = geom.polarization_out(p_out)
-                amp = self.scattering_operator.evaluate(self.omega_in_ev, ein, eout, include_scalar=False)
+                amp = self.scattering_operator.evaluate(self.omega_in_ev, ein, eout, include_scalar="phonon" in channels)
                 max_proj_res = max(max_proj_res, float(np.max(amp.projection_residual)))
                 max_dd_out = max(max_dd_out, float(np.max(amp.dd_weight_outside_manifold)))
                 last_amp_meta = amp.metadata
@@ -174,7 +174,7 @@ class VirtualSpectrometer:
         if self.normalization == "max" and np.max(total_intensity) > 0:
             total_intensity /= float(np.max(total_intensity))
         elif self.normalization == "area":
-            area = float(np.sum(trapezoid(total_intensity, w_grid, axis=1)))
+            area = float(np.sum(total_intensity @ np.diff(bin_edges_from_centers(w_grid))))
             if area > 0:
                 total_intensity /= area
 
@@ -239,6 +239,7 @@ def apply_instrument_response_2d(
     detector_efficiency: np.ndarray | float | None = None,
     self_absorption_weights: np.ndarray | None = None,
     normalization: str = "none",
+    *, loss_edges_ev: np.ndarray | None = None,
 ) -> tuple[np.ndarray, dict[str, Any]]:
     """Apply area-preserving instrumental broadening, self-absorption, and detector weighting.
 
@@ -249,28 +250,27 @@ def apply_instrument_response_2d(
     spec = np.maximum(np.asarray(intensity_2d, dtype=np.float64), 0.0)
     if spec.ndim != 2 or spec.shape[1] != el_arr.shape[0]:
         raise ValueError(f"intensity_2d shape {spec.shape} incompatible with eloss_ev length {len(el_arr)}")
+    if resolution_fwhm_mev and kernel != "gaussian":
+        raise ValueError("Detector resolution must be Gaussian")
 
-    if self_absorption_weights is not None:
-        sa = np.asarray(self_absorption_weights, dtype=np.float64)
-        spec = spec * sa
-    if detector_efficiency is not None:
-        spec = spec * np.asarray(detector_efficiency, dtype=np.float64)
+    for weights in (self_absorption_weights, detector_efficiency):
+        if weights is not None:
+            gains = np.broadcast_to(np.asarray(weights, float), spec.shape)
+            if not np.isfinite(gains).all() or np.any(gains < 0):
+                raise ValueError("Detector and absorption weights must be finite and nonnegative")
+            spec = spec * gains
 
-    out = np.zeros_like(spec)
-    w_mev = el_arr * 1000.0
-    for i in range(spec.shape[0]):
-        conv_i = convolve_resolution(w_mev, spec[i], resolution_fwhm_mev, kernel)
-        if len(conv_i) != len(w_mev):
-            w_up = np.linspace(w_mev[0], w_mev[-1], len(conv_i))
-            conv_i = np.interp(w_mev, w_up, conv_i)
-        out[i] = np.maximum(conv_i, 0.0)
+    edges = bin_edges_from_centers(el_arr) if loss_edges_ev is None else np.asarray(loss_edges_ev, float)
+    widths = np.diff(edges)
+    out = convolve_resolution(el_arr * 1000, spec, resolution_fwhm_mev, kernel, bin_edges=edges * 1000)
+    outside = (spec - out) @ widths
 
     if normalization == "max":
         mx = float(np.max(out))
         if mx > 0:
             out = out / mx
     elif normalization == "area":
-        area = float(np.sum(trapezoid(out, el_arr, axis=1)))
+        area = float(np.sum(out @ widths))
         if area > 0:
             out = out / area
     elif normalization not in ("none", "absolute"):
@@ -279,6 +279,7 @@ def apply_instrument_response_2d(
     meta = {
         "instrument_resolution_fwhm_mev": float(resolution_fwhm_mev),
         "instrument_kernel": str(kernel),
+        "out_of_window_weight": outside.tolist(),
         "self_absorption_applied": bool(self_absorption_weights is not None),
         "detector_efficiency_applied": bool(detector_efficiency is not None),
         "normalization": str(normalization),

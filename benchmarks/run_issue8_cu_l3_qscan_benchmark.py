@@ -121,38 +121,48 @@ def main() -> None:
 
     # (a) Representative q-scan decomposition at highest H (~0.315 or last scan)
     ax = axes[0, 0]
-    rep = inv_sco.per_q_details[-1]
-    ge = np.asarray(rep["grid_ev"])
-    ax.plot(ge, rep["observed_norm"], "o", ms=2.5, color="#333333", alpha=0.65, label=f"Observed H={rep['H']:.3f}")
-    ax.plot(ge, rep["fitted_total_norm"], "-", lw=1.8, color="#d62728", label="M5 Total Fit")
-    ax.plot(ge, rep["fitted_magnon_norm"], "--", lw=1.5, color="#1f77b4", label="Single Magnon (DHO)")
-    ax.plot(ge, rep["fitted_continuum_norm"], ":", lw=1.6, color="#ff7f0e", label="Continuum (Phenom.)")
-    ax.set_xlabel("Energy Loss (eV)")
-    ax.set_ylabel("Normalized Intensity")
-    ax.set_title("(a) Virtual-Spectrometer Spectral Decomposition")
-    ax.legend(loc="upper right", fontsize=8, frameon=True)
-    ax.grid(alpha=0.25)
+    if inv_sco.private:
+        ax.bar(["Full fit", "Continuum removed"], [inv_sco.continuum_full_model_high_window_rmse,
+                                                   inv_sco.single_magnon_only_high_window_rmse])
+        ax.set_ylabel("Continuum window RMSE")
+    else:
+        rep = inv_sco.per_q_details[-1]
+        ge = np.asarray(rep["grid_ev"])
+        ax.plot(ge, rep["observed_norm"], "o", ms=2.5, color="#333333", alpha=0.65, label=f"Observed H={rep['H']:.3f}")
+        ax.plot(ge, rep["fitted_total_norm"], "-", lw=1.8, color="#d62728", label="M5 Total Fit")
+        ax.plot(ge, rep["fitted_magnon_norm"], "--", lw=1.5, color="#1f77b4", label="Single Magnon (DHO)")
+        ax.plot(ge, rep["fitted_continuum_norm"], ":", lw=1.6, color="#ff7f0e", label="Continuum (Phenom.)")
+        ax.set_xlabel("Energy Loss (eV)")
+        ax.set_ylabel("Normalized Intensity")
+        ax.set_title("(a) Virtual-Spectrometer Spectral Decomposition")
+        ax.legend(loc="upper right", fontsize=8, frameon=True)
+        ax.grid(alpha=0.25)
 
     # (b) Magnon dispersion w0(H) across SCO & SLCO + cross-dataset transfer
     ax = axes[0, 1]
-    ax.plot(inv_sco.h_values, inv_sco.fitted_magnon_w0_mev, "o-", color="#1f77b4", label=f"SCO Inverted (J1={inv_sco.lswt_fit_j1_mev:.1f} meV)")
-    ax.plot(inv_sco.h_values, mode_a_sco.magnon_dispersion_mev, "s--", color="#17becf", label="SCO Mode A Prior")
-    ax.plot(inv_slco.h_values, inv_slco.fitted_magnon_w0_mev, "^-", color="#d62728", label=f"SLCO Inverted (J1={inv_slco.lswt_fit_j1_mev:.1f} meV)")
-    ax.plot(inv_slco.h_values, slco_pred_from_sco, "x:", lw=1.8, color="#9467bd", label=f"SCO->SLCO Transfer (MAE={transfer_mae_mev:.1f} meV)")
-    ax.set_xlabel("In-Plane Momentum H = K (r.l.u.)")
-    ax.set_ylabel("Magnon Energy (meV)")
-    ax.set_title("(b) Cu L3 Magnon Dispersion & Transferability")
-    ax.legend(loc="lower right", fontsize=8, frameon=True)
-    ax.grid(alpha=0.25)
+    if inv_sco.private or inv_slco.private:
+        ax.bar(["SCO", "SLCO", "SCO to SLCO"], [sco_mode_a_mae, slco_mode_a_mae, transfer_mae_mev])
+        ax.set_ylabel("Mean absolute dispersion error (meV)")
+    else:
+        ax.plot(inv_sco.h_values, inv_sco.fitted_magnon_w0_mev, "o-", color="#1f77b4", label=f"SCO Inverted (J1={inv_sco.lswt_fit_j1_mev:.1f} meV)")
+        ax.plot(inv_sco.h_values, mode_a_sco.magnon_dispersion_mev, "s--", color="#17becf", label="SCO Mode A Prior")
+        ax.plot(inv_slco.h_values, inv_slco.fitted_magnon_w0_mev, "^-", color="#d62728", label=f"SLCO Inverted (J1={inv_slco.lswt_fit_j1_mev:.1f} meV)")
+        ax.plot(inv_slco.h_values, slco_pred_from_sco, "x:", lw=1.8, color="#9467bd", label=f"SCO->SLCO Transfer (MAE={transfer_mae_mev:.1f} meV)")
+        ax.set_xlabel("In-Plane Momentum H = K (r.l.u.)")
+        ax.set_ylabel("Magnon Energy (meV)")
+        ax.set_title("(b) Cu L3 Magnon Dispersion & Transferability")
+        ax.legend(loc="lower right", fontsize=8, frameon=True)
+        ax.grid(alpha=0.25)
 
     # (c) Mode A Cu L3 0.8-3.1 eV dd multiplet excitations
     ax = axes[1, 0]
     ax.plot(mode_a_sco.dd_eloss_ev, mode_a_sco.dd_spectrum, lw=2.0, color="#1f77b4", label="SrCuO2 (sigma, nio6_3d9_ct)")
     ax.plot(mode_a_slco.dd_eloss_ev, mode_a_slco.dd_spectrum, "--", lw=1.8, color="#d62728", label="SLCO (pi, nio6_3d9_ct)")
-    for mk in ds_sco.dd_marks_ev:
-        ax.axvline(mk, color="#555555", ls=":", lw=1.2)
+    if not inv_sco.private:
+        for mk in ds_sco.dd_marks_ev:
+            ax.axvline(mk, color="#555555", ls=":", lw=1.2)
     ax.set_xlabel("Energy Loss (eV)")
-    ax.set_ylabel("Normalized dd Intensity")
+    ax.set_ylabel("dd intensity (arb. units/eV)")
     ax.set_title("(c) Mode A Local dd/CT Multiplet Excitations (Cu L3)")
     ax.legend(loc="upper right", fontsize=8, frameon=True)
     ax.grid(alpha=0.25)
@@ -171,13 +181,18 @@ def main() -> None:
     ax.set_xticks(np.arange(len(labels)))
     ax.set_xticklabels(labels, fontsize=8.5)
     ax.set_ylabel("0.35-0.75 eV Window RMSE")
-    ax.set_title("(d) Negative Result: Unexplained Continuum Without Bimagnon")
+    ax.set_title("(d) In-sample DHO continuum ablation")
     ax.grid(axis="y", alpha=0.25)
 
     out_fig = Path(args.output_fig)
     out_fig.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_fig, bbox_inches="tight")
     plt.close(fig)
+
+    def inversion_summary(fit):
+        public = fit.to_dict()
+        public.pop("per_q_details", None)
+        return public
 
     payload = {
         "data_origin": data_origin,
@@ -192,27 +207,8 @@ def main() -> None:
             "dd_peaks_ev": mode_a_slco.dd_peaks_ev,
             "dispersion_mae_vs_inverted_mev": slco_mode_a_mae,
         },
-        "sco_inversion_summary": {
-            "evaluation_class": inv_sco.evaluation_class,
-            "lswt_fit_j1_mev": inv_sco.lswt_fit_j1_mev,
-            "lswt_fit_j2_mev": inv_sco.lswt_fit_j2_mev,
-            "full_model_rmse": inv_sco.full_model_rmse,
-            "single_magnon_only_high_window_rmse": inv_sco.single_magnon_only_high_window_rmse,
-            "continuum_full_model_high_window_rmse": inv_sco.continuum_full_model_high_window_rmse,
-            "h_values": inv_sco.h_values,
-            "fitted_magnon_w0_mev": inv_sco.fitted_magnon_w0_mev,
-            "v5_csv_comparison": v5_cmp,
-        },
-        "slco_inversion_summary": {
-            "evaluation_class": inv_slco.evaluation_class,
-            "lswt_fit_j1_mev": inv_slco.lswt_fit_j1_mev,
-            "lswt_fit_j2_mev": inv_slco.lswt_fit_j2_mev,
-            "full_model_rmse": inv_slco.full_model_rmse,
-            "single_magnon_only_high_window_rmse": inv_slco.single_magnon_only_high_window_rmse,
-            "continuum_full_model_high_window_rmse": inv_slco.continuum_full_model_high_window_rmse,
-            "h_values": inv_slco.h_values,
-            "fitted_magnon_w0_mev": inv_slco.fitted_magnon_w0_mev,
-        },
+        "sco_inversion_summary": {**inversion_summary(inv_sco), "v5_csv_comparison": v5_cmp},
+        "slco_inversion_summary": inversion_summary(inv_slco),
         "cross_dataset_transfer": {
             "sco_j1_j2_applied_to_slco_mae_mev": transfer_mae_mev,
             "sco_j1_j2_applied_to_slco_max_mev": transfer_max_mev,

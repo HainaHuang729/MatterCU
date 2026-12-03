@@ -363,9 +363,8 @@ class AtomicRIXSModel:
         # D_in = sum_a eps_in[a] * D_a ; D_out = sum_b eps_out[b] * D_b  => D_out^dag uses conj(eps_out)
         d_in = np.einsum("a,ain->in", ein, self._D_eig)
         d_out = np.einsum("b,bin->in", eout, self._D_eig)
-        denom = float(omega_in_ev) - self.evals_inter_ev + 1j * float(self.gamma_ev)
-        # R_{f, i} = sum_m (D_out^\dag)_{f, m} D_{in; m, i} / denom_m = sum_m conj(d_out_{m,f}) d_in_{m,i} / denom_m
-        return np.einsum("mf,m,mi->fi", d_out.conj(), 1.0 / denom, d_in)
+        denom = (omega_in_ev - self.evals_inter_ev[:, None]) + self.evals_init_ev + 1j*self.gamma_ev
+        return d_out.conj().T @ (d_in / denom)
 
     # ------------------------------------------------------------------
     # Curated material & benchmark presets
@@ -387,6 +386,7 @@ class AtomicRIXSModel:
             zeta_2p_ev=zeta_2p_ev,
             edge_energy_ev=edge_energy_ev,
             gamma_ev=gamma_ev,
+            zeeman_splitting_ev=0.0,  # Exact zero-field selection rules for the Kramers doublet.
             data_category="analytical_benchmark",
             parameter_source="analytical_benchmark",
             reference="Ament et al., PRL 103, 117003 (2009); Haverkort, PRL 105, 167404 (2010)",
@@ -409,6 +409,7 @@ class AtomicRIXSModel:
             zeta_2p_ev=zeta_2p_ev,
             edge_energy_ev=edge_energy_ev,
             gamma_ev=gamma_ev,
+            zeeman_splitting_ev=0.0,  # Exact zero-field selection rules for the Kramers doublet.
             data_category="analytical_benchmark",
             parameter_source="analytical_benchmark",
             reference="Haverkort, PRL 105, 167404 (2010)",

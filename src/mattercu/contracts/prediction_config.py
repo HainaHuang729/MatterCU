@@ -184,6 +184,14 @@ class InstrumentConfig:
     normalization: str = "max"
     absolute_cross_section_calibrated: bool = False
     flux_calibration_factor: float | None = None
+    # Multiplicative intensity conversion factors for a calibrated cross section.
+    absolute_calibration: dict[str, float] = field(default_factory=dict)
+
+    def has_absolute_calibration(self) -> bool:
+        import math
+        return self.absolute_cross_section_calibrated and all(
+            math.isfinite(self.absolute_calibration.get(key, 0)) and self.absolute_calibration.get(key, 0) > 0
+            for key in ("dipole", "flux", "solid_angle", "sample", "efficiency"))
 
 
 @dataclass
@@ -204,6 +212,12 @@ class ChannelConfig:
     phonon_elph_coupling_mev: float | None = None
     phonon_q_rlu_override: list[list[float]] | None = None
     allow_heuristic_channel_scaling: bool | None = None
+    magnetic_continuum_solver: str | None = None
+    magnetic_vertex: str | None = None
+    phonon_solver: str | None = None
+    max_phonon_order: int = 1
+    required_channels: list[str] = field(default_factory=list)
+    intrinsic_final_fwhm_ev: float | None = None
 
 
 @dataclass
@@ -354,6 +368,18 @@ class PredictionConfig:
         return p
 
 
+def validate_microscopic_source(metadata: dict[str, Any]) -> None:
+    """Reject calibrated comparators and target-derived inputs in a strict microscopic run."""
+    phenomenological = {"dho", "phenomenological_continuum_approximation"}
+    if any(str(metadata.get(k, "")).lower() in phenomenological for k in ("model", "solver", "magnetic_vertex")):
+        raise ProvenanceViolationError("DHO is a phenomenological_continuum_approximation")
+    if (metadata.get("origin") == "target_spectrum_fit" or any(metadata.get(k) for k in
+            ("target_derived", "target_exchange_fit", "target_derived_shift", "energy_shift_ev", "uses_target_rixs_fit"))):
+        raise ProvenanceViolationError("Microscopic channels forbid target-derived shifts and exchange fits")
+    if metadata.get("empirical_fallback") or any(k in metadata for k in ("empirical_scale", "per_channel_empirical_scaling")):
+        raise ProvenanceViolationError("Microscopic channels forbid empirical fallbacks and channel scaling")
+
+
 def validate_prediction_config(config: PredictionConfig) -> dict[str, Any]:
     """Validate provenance rules, parameter origins, units, and blind-prediction eligibility."""
     assumptions_used = sorted(k for k, spec in config.parameters.items() if spec.is_assumption)
@@ -364,6 +390,13 @@ def validate_prediction_config(config: PredictionConfig) -> dict[str, Any]:
     )
 
     if config.strict_physics:
+        validate_microscopic_source(config.metadata)
+        for selector in (config.channels.magnetic_continuum_solver, config.channels.magnetic_vertex, config.channels.phonon_solver):
+            validate_microscopic_source({"solver": selector})
+        if (config.align_edge_to_target_xas or config.literature.uses_target_rixs_fit
+                or config.sample.uses_target_rixs_fit or any(p.origin == "target_spectrum_fit"
+                                                           for p in config.parameters.values())):
+            raise ProvenanceViolationError("Strict microscopic channels forbid target-derived shifts and fits")
         if config.dry_run:
             raise ProvenanceViolationError(
                 "strict_physics=True forbids dry_run=True synthetic placeholder fallback parameters."
@@ -401,16 +434,26 @@ def validate_prediction_config(config: PredictionConfig) -> dict[str, Any]:
                     f"Parameter '{name}' (origin='{spec.origin}') lacks input_sha256/output_sha256 while "
                     "require_computed_artifact_hashes=True."
                 )
-    if config.instrument.resolution_fwhm_mev > 0 and config.instrument.resolution_kernel not in ("gaussian", "lorentzian"):
-        raise ValueError(f"Unsupported resolution_kernel '{config.instrument.resolution_kernel}'")
-    if config.instrument.normalization == "absolute" and not config.instrument.absolute_cross_section_calibrated:
+    if not 0 < config.instrument.core_hole_gamma_ev < float("inf"):
+        raise ValueError("Core-hole HWHM must be finite and positive")
+    if not 0 <= config.instrument.resolution_fwhm_mev < float("inf"):
+        raise ValueError("Detector FWHM must be finite and nonnegative")
+    if config.instrument.resolution_fwhm_mev and config.instrument.resolution_kernel != "gaussian":
+        raise ValueError("The unified detector response requires a Gaussian resolution kernel")
+    if config.instrument.normalization == "absolute" and not config.instrument.has_absolute_calibration():
         raise ProvenanceViolationError(
             "Absolute RIXS intensity normalization requires absolute_cross_section_calibrated=True "
-            "and explicit flux/efficiency calibration; use normalization='max' or 'area' otherwise."
+            "and dipole, flux, solid_angle, sample and efficiency calibration factors."
         )
 
     from mattercu.contracts.quantum_solver import VALID_QUANTUM_BACKENDS
 
+    order = config.channels.max_phonon_order
+    if not isinstance(order, int) or isinstance(order, bool) or order < 0:
+        raise ValueError("max_phonon_order must be a nonnegative integer")
+    width = config.channels.intrinsic_final_fwhm_ev
+    if width is not None and not (0 <= width < float("inf")):
+        raise ValueError("intrinsic_final_fwhm_ev must be finite and nonnegative")
     if config.channels.quantum_backend not in VALID_QUANTUM_BACKENDS:
         raise ValueError(
             f"Unsupported quantum_backend '{config.channels.quantum_backend}'. "
@@ -425,16 +468,19 @@ def validate_prediction_config(config: PredictionConfig) -> dict[str, Any]:
         if cap < 0 or cap > 5:
             raise ValueError(f"ni2o11_max_ligand_holes must be in [0, 5] or None, got {cap}")
 
-    fitted_ids: list[str] = []
+    fitted_ids = sorted(set(config.literature.fitted_benchmark_ids + config.sample.fitted_benchmark_ids))
     has_target_fit_param = any(spec.origin == "target_spectrum_fit" for spec in config.parameters.values())
+    target_shift = bool(config.align_edge_to_target_xas or config.metadata.get("target_derived_shift")
+                        or config.metadata.get("energy_shift_ev"))
+    target_exchange = bool(config.metadata.get("target_exchange_fit"))
 
     if config.mode == "ab_initio":
-        if config.align_edge_to_target_xas:
+        if target_shift:
             raise ProvenanceViolationError(
                 "Mode A (ab_initio) forbids aligning the theoretical edge energy to target XAS; "
                 "report theoretical edge offset against experiment instead, or switch to Mode B/C."
             )
-        if config.literature.uses_target_rixs_fit or config.sample.uses_target_rixs_fit or has_target_fit_param:
+        if config.literature.uses_target_rixs_fit or config.sample.uses_target_rixs_fit or has_target_fit_param or target_exchange or fitted_ids:
             raise ProvenanceViolationError(
                 "Mode A (ab_initio) forbids fitting to target RIXS or literature/sample empirical fits."
             )
@@ -466,8 +512,7 @@ def validate_prediction_config(config: PredictionConfig) -> dict[str, Any]:
             raise ProvenanceViolationError(
                 "Mode B literature reference_ids require matching DOI metadata in literature.reference_dois."
             )
-        fitted_ids = list(config.literature.fitted_benchmark_ids)
-        is_repro = bool(config.literature.uses_target_rixs_fit or has_target_fit_param or fitted_ids)
+        is_repro = bool(config.literature.uses_target_rixs_fit or has_target_fit_param or fitted_ids or target_shift or target_exchange)
         evaluation_class = "reproduction_or_calibration" if is_repro else "transfer_prediction"
         data_category = "synthetic" if config.dry_run else "published_experiment"
         parameter_source = "fitted_model" if is_repro else "ab_initio"
@@ -478,9 +523,9 @@ def validate_prediction_config(config: PredictionConfig) -> dict[str, Any]:
                 raise ProvenanceViolationError(
                     f"Sample observable '{obs.get('name', '?')}' must specify positive measurement uncertainty `sigma`."
                 )
-        fitted_ids = sorted(set(config.literature.fitted_benchmark_ids + config.sample.fitted_benchmark_ids))
         is_repro = bool(
-            config.literature.uses_target_rixs_fit or config.sample.uses_target_rixs_fit or has_target_fit_param
+            config.literature.uses_target_rixs_fit or config.sample.uses_target_rixs_fit
+            or has_target_fit_param or target_shift or target_exchange or fitted_ids
         )
         evaluation_class = "reproduction_or_calibration" if is_repro else "sample_constrained_prediction"
         data_category = "synthetic" if config.dry_run else "published_experiment"
@@ -513,6 +558,7 @@ def validate_prediction_config(config: PredictionConfig) -> dict[str, Any]:
         "quantum_backend": str(config.channels.quantum_backend),
         "ni2o11_max_ligand_holes": config.channels.ni2o11_max_ligand_holes,
         "fitted_benchmark_ids": fitted_ids,
+        "target_derived_shift": target_shift, "target_exchange_fit": target_exchange,
         "uses_target_rixs_fit": bool(config.literature.uses_target_rixs_fit or config.sample.uses_target_rixs_fit or has_target_fit_param),
         "edge_alignment_policy": "reference_shifted_separately" if config.mode == "ab_initio" else "constrained",
     }
