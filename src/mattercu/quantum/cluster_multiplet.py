@@ -18,6 +18,8 @@ from mattercu.quantum.atomic import (
     angular_momentum_p,
     dipole_transition_dp,
     spin_matrices_half,
+    wigner_d_real_d_orbitals,
+    wigner_d_real_p_orbitals,
 )
 
 ClusterModelType = Literal[
@@ -446,6 +448,9 @@ class NiOClusterRIXSModel:
     G3_dp_ev: float = 2.4
     delta_ct_ev: float = 2.5
     v_pd_ev: np.ndarray | float = field(default_factory=lambda: np.array([1.2, 0.7, 0.7, 1.5, 0.7]))
+    ligand_onsite_ev: np.ndarray | None = None
+    local_frame_rotation: np.ndarray | None = None
+    orbital_basis_unitary: np.ndarray | None = None
     t_perp_ev: float = 0.65
     delta_apical_ev: float = 2.0
     zeeman_splitting_ev: float = 1e-6
@@ -464,13 +469,48 @@ class NiOClusterRIXSModel:
             raise ValueError(f"crystal_field_ev must have shape (5,) or (5, 5), got {cf.shape}")
         self.crystal_field_ev = 0.5 * (cf + cf.conj().T)
 
-        v_arr = np.asarray(self.v_pd_ev, dtype=np.float64)
+        v_arr = np.asarray(self.v_pd_ev, dtype=np.complex128)
         if v_arr.ndim == 0:
-            self._v_pd_5 = np.full(5, float(v_arr), dtype=np.float64)
+            self._v_pd_mat = complex(v_arr) * np.eye(5, dtype=np.complex128)
+            self._v_pd_5 = np.full(5, float(np.real(v_arr)), dtype=np.float64)
         elif v_arr.shape == (5,):
-            self._v_pd_5 = v_arr.copy()
+            self._v_pd_mat = np.diag(v_arr)
+            self._v_pd_5 = np.asarray(np.real(v_arr), dtype=np.float64)
+        elif v_arr.shape == (5, 5):
+            self._v_pd_mat = v_arr.copy()
+            self._v_pd_5 = np.sqrt(np.sum(np.abs(v_arr) ** 2, axis=1)).astype(np.float64)
         else:
-            raise ValueError(f"v_pd_ev must be scalar or length-5, got shape {v_arr.shape}")
+            raise ValueError(f"v_pd_ev must be scalar, length-5, or (5, 5), got shape {v_arr.shape}")
+
+        if self.ligand_onsite_ev is None:
+            self._ligand_onsite_5x5 = np.zeros((5, 5), dtype=np.complex128)
+        else:
+            lig = np.asarray(self.ligand_onsite_ev, dtype=np.complex128)
+            if lig.shape == (5,):
+                lig = np.diag(lig)
+            elif lig.shape != (5, 5):
+                raise ValueError(f"ligand_onsite_ev must have shape (5,) or (5, 5), got {lig.shape}")
+            self._ligand_onsite_5x5 = 0.5 * (lig + lig.conj().T)
+
+        if self.local_frame_rotation is None:
+            self._local_rot = np.eye(3, dtype=np.float64)
+            self._has_local_rot = False
+        else:
+            self._local_rot = wigner_d_real_p_orbitals(self.local_frame_rotation)
+            self._has_local_rot = True
+
+        if self.orbital_basis_unitary is None:
+            self._u_d = np.eye(5, dtype=np.complex128)
+            self._has_u_d = False
+        else:
+            ud = np.asarray(self.orbital_basis_unitary, dtype=np.complex128)
+            if ud.shape != (5, 5):
+                raise ValueError(f"orbital_basis_unitary must have shape (5, 5), got {ud.shape}")
+            uerr = float(np.max(np.abs(ud.conj().T @ ud - np.eye(5))))
+            if uerr > 1e-8:
+                raise ValueError(f"orbital_basis_unitary is not unitary (max error {uerr:.3e}).")
+            self._u_d = ud.copy()
+            self._has_u_d = True
 
         self._T_dp = dipole_transition_dp()
         self._L_d = angular_momentum_d()
@@ -479,7 +519,12 @@ class NiOClusterRIXSModel:
         self._build_cluster()
 
     def _build_1body_d_and_p(self) -> tuple[np.ndarray, np.ndarray]:
-        ls_d = _spin_orbit_matrix(self._L_d)
+        l_d_eff = (
+            np.array([self._u_d.conj().T @ self._L_d[a] @ self._u_d for a in range(3)], dtype=np.complex128)
+            if self._has_u_d
+            else self._L_d
+        )
+        ls_d = _spin_orbit_matrix(l_d_eff)
         h_d = np.kron(self.crystal_field_ev, np.eye(2, dtype=np.complex128)) - float(self.zeta_3d_ev) * ls_d
         if self.zeeman_splitting_ev != 0.0:
             sz_d = np.kron(np.eye(5), self._S_half[2])
@@ -491,9 +536,20 @@ class NiOClusterRIXSModel:
 
     def _build_cluster(self) -> None:
         h_d1, h_p1 = self._build_1body_d_and_p()
-        t_so = np.array([np.kron(self._T_dp[a], np.eye(2, dtype=np.complex128)) for a in range(3)])
+        t_dp_eff = self._T_dp
+        if self._has_u_d:
+            # Dipole absorption is proportional to p^\dagger d, so d_i = sum_a U_{i,a} d'_a transforms T by U_d^T
+            t_dp_eff = np.array([self._u_d.T @ t_dp_eff[a] for a in range(3)], dtype=np.complex128)
+        if self._has_local_rot:
+            t_dp_eff = np.einsum("ab,bmq->amq", self._local_rot, t_dp_eff)
+        t_so = np.array([np.kron(t_dp_eff[a], np.eye(2, dtype=np.complex128)) for a in range(3)])
         g_dd = slater_3d_4index_tensor(self.F0_dd_ev, self.F2_dd_ev, self.F4_dd_ev)
         g_dir, g_exc = slater_2p3d_4index_tensors(self.F0_dp_ev, self.F2_dp_ev, self.G1_dp_ev, self.G3_dp_ev)
+        if self._has_u_d:
+            ud = self._u_d
+            g_dd = np.einsum("ia,jb,ijkl,kc,ld->abcd", ud.conj(), ud.conj(), g_dd, ud, ud)
+            g_dir = np.einsum("ia,ijkl,kc->ajcl", ud.conj(), g_dir, ud)
+            g_exc = np.einsum("ia,ijkl,ld->ajkd", ud.conj(), g_exc, ud)
 
         if self.model_type == "atomic_3d9":
             init_b = _generate_combinations(10, 1)
@@ -520,8 +576,11 @@ class NiOClusterRIXSModel:
             # Valence: bits 0..9 = d_so, bits 10..19 = L_so; Core: bits 20..25 = p_so
             init_b = _generate_combinations(20, 1)
             inter_b = [m << 20 for m in _generate_combinations(6, 1)]
-            e_l = (float(np.mean(np.real(np.diag(self.crystal_field_ev)))) + float(self.delta_ct_ev)) * np.eye(10)
-            v_hyb = np.kron(np.diag(self._v_pd_5), np.eye(2, dtype=np.complex128))
+            mean_cf = float(np.real(np.trace(self.crystal_field_ev)) / 5.0)
+            e_l = (mean_cf + float(self.delta_ct_ev)) * np.eye(10, dtype=np.complex128) + np.kron(
+                self._ligand_onsite_5x5, np.eye(2, dtype=np.complex128)
+            )
+            v_hyb = np.kron(self._v_pd_mat, np.eye(2, dtype=np.complex128))
             h1_val = np.zeros((20, 20), dtype=np.complex128)
             h1_val[:10, :10] = h_d1
             h1_val[10:, 10:] = e_l
@@ -538,10 +597,11 @@ class NiOClusterRIXSModel:
             init_b = _generate_combinations(20, 2)
             inter_b = [(1 << v) | (1 << (20 + p)) for v in range(20) for p in range(6)]
             u_eff_mono = float(self.F0_dd_ev)
-            e_l = (
-                float(np.mean(np.real(np.diag(self.crystal_field_ev)))) + u_eff_mono + float(self.delta_ct_ev)
-            ) * np.eye(10)
-            v_hyb = np.kron(np.diag(self._v_pd_5), np.eye(2, dtype=np.complex128))
+            mean_cf = float(np.real(np.trace(self.crystal_field_ev)) / 5.0)
+            e_l = (mean_cf + u_eff_mono + float(self.delta_ct_ev)) * np.eye(10, dtype=np.complex128) + np.kron(
+                self._ligand_onsite_5x5, np.eye(2, dtype=np.complex128)
+            )
+            v_hyb = np.kron(self._v_pd_mat, np.eye(2, dtype=np.complex128))
             h1_val = np.zeros((20, 20), dtype=np.complex128)
             h1_val[:10, :10] = h_d1
             h1_val[10:, 10:] = e_l

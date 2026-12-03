@@ -532,6 +532,14 @@ class UnifiedRIXSPredictor:
         return cfg, sample_res
 
     @staticmethod
+    def _decode_complex_param(value: Any) -> np.ndarray:
+        if isinstance(value, dict) and "real" in value:
+            re_a = np.asarray(value["real"], dtype=np.float64)
+            im_a = np.asarray(value.get("imag", np.zeros_like(re_a)), dtype=np.float64)
+            return re_a + 1j * im_a
+        return np.asarray(value, dtype=np.complex128)
+
+    @staticmethod
     def _build_cluster_model(
         cfg: PredictionConfig,
         prov: dict[str, Any],
@@ -541,13 +549,43 @@ class UnifiedRIXSPredictor:
         if overrides:
             p.update(overrides)
 
-        cf_val = p.get("crystal_field_hole_diag_ev", [0.35, 1.45, 1.45, 0.0, 1.30])
+        if "crystal_field_hole_matrix_ev" in p:
+            cf_mat = UnifiedRIXSPredictor._decode_complex_param(p["crystal_field_hole_matrix_ev"])
+            # Propagate diagonal UQ shifts if crystal_field_hole_diag_ev was overridden
+            if overrides and "crystal_field_hole_diag_ev" in overrides and "crystal_field_hole_diag_ev" in cfg.parameters:
+                delta_d = np.asarray(overrides["crystal_field_hole_diag_ev"], dtype=np.float64) - np.asarray(
+                    cfg.parameters["crystal_field_hole_diag_ev"].value, dtype=np.float64
+                )
+                cf_mat = cf_mat + np.diag(delta_d)
+        else:
+            cf_raw = p.get("crystal_field_hole_diag_ev", [0.35, 1.45, 1.45, 0.0, 1.30])
+            cf_mat = np.asarray(cf_raw, dtype=np.complex128)
+
         edge_shift = float(cfg.literature.edge_shift_ev) if cfg.mode != "ab_initio" else 0.0
-        v_pd = p.get("v_pd_mean_ev", p.get("v_pd_ev", [1.2, 0.7, 0.7, 1.5, 0.7]))
+        if "v_pd_matrix_ev" in p:
+            v_pd: Any = UnifiedRIXSPredictor._decode_complex_param(p["v_pd_matrix_ev"])
+        else:
+            v_pd = p.get("v_pd_mean_ev", p.get("v_pd_ev", [1.2, 0.7, 0.7, 1.5, 0.7]))
+
+        lig_onsite = (
+            UnifiedRIXSPredictor._decode_complex_param(p["ligand_onsite_matrix_ev"])
+            if "ligand_onsite_matrix_ev" in p
+            else None
+        )
+        local_rot = (
+            np.asarray(p["local_frame_rotation"], dtype=np.float64)
+            if "local_frame_rotation" in p
+            else None
+        )
+        orb_unit = (
+            UnifiedRIXSPredictor._decode_complex_param(p["orbital_basis_unitary"])
+            if "orbital_basis_unitary" in p
+            else None
+        )
 
         return NiOClusterRIXSModel(
             model_type=cfg.channels.local_model_type,  # type: ignore[arg-type]
-            crystal_field_ev=np.asarray(cf_val, dtype=np.float64),
+            crystal_field_ev=cf_mat,
             zeta_3d_ev=float(p["zeta_3d_ev"]),
             zeta_2p_ev=float(p["zeta_2p_ev"]),
             edge_energy_ev=float(p["edge_energy_ev"]) + edge_shift,
@@ -561,6 +599,9 @@ class UnifiedRIXSPredictor:
             G3_dp_ev=float(p["G3_dp_ev"]),
             delta_ct_ev=float(p.get("delta_ct_ev", 2.5)),
             v_pd_ev=v_pd,
+            ligand_onsite_ev=lig_onsite,
+            local_frame_rotation=local_rot,
+            orbital_basis_unitary=orb_unit,
             t_perp_ev=float(p.get("t_perp_ev", 0.65)),
             delta_apical_ev=float(p.get("delta_apical_ev", 2.0)),
             data_category=prov["data_category"],

@@ -1,0 +1,1226 @@
+{
+  "data_category": "dft_computed",
+  "stage": "Wave 2 S2 (#11) First-Principles Parameter Closure",
+  "cluster": "phy-gpus (Slurm)",
+  "software": {
+    "qe": "7.6",
+    "wannier90": "3.1.0"
+  },
+  "raw_archive_sha256": "e6e42aa6f71a79d08bf982f3eeb1795c68ce3134c1c490721efcb14ab0cdd659",
+  "pseudopotentials_sha256": {
+    "Cu.pbe-dn-kjpaw_psl.1.0.0.UPF": "d5c3e400eec67b06b8ed9e96952798903d6b1ca4feaad2acaf36bd1d830f4e48",
+    "La.pbe-spfn-kjpaw_psl.1.0.0.UPF": "f5b4631076f234055f8f79af0198fd544cb6cadcd097a848381e9866b9a7ca9d",
+    "Ni.pbe-spn-kjpaw_psl.1.0.0.UPF": "f06a3d4b3c29540dd0455c0e4dc99a7021cd5ba36458bc0e13ab9cd3a27efc5a",
+    "O.pbe-n-kjpaw_psl.1.0.0.UPF": "6d4f573d1f5d8fab1d334ed76fefbac21fdbb2c406af7f85ab8c6aab0e84ccc0",
+    "Sr.pbe-spn-kjpaw_psl.1.0.0.UPF": "4f88aae73996983d9df8f5e61d8935fce7b0e570a26b89723ac4878fdc7b7a02"
+  },
+  "ndnio2_chpc_audit": {
+    "material": "NdNiO2",
+    "source_file": "benchmarks/results/abinitio_ndnio2_chpc_summary.json",
+    "source_sha256": "516d23562a6e9808da81174f1e141eaf5fec479aee0e383a0ed4861fcf28e2f9",
+    "hubbard_u_ni3d_ev": 5.0,
+    "hubbard_u_origin": "explicit_assumption",
+    "hubbard_u_is_assumption": true,
+    "e_fm_minus_e_afm_mev": -52.425456739707855,
+    "afm_ground_state_stable": false,
+    "j1_ns_mev": 44.6656,
+    "w_magmom_ni_bohr": [
+      0.8945,
+      -0.8942
+    ],
+    "required_convergence_checks": [
+      "hp_x_or_crpa_U_JH_calibration",
+      "kgrid_6x6x6_vs_10x10x10_convergence",
+      "ecutwfc_60_vs_80_90_Ry_convergence",
+      "nd_4f_core_vs_valence_sensitivity",
+      "magnetic_ground_state_with_c_axis_and_orbital_order"
+    ],
+    "audit_flags": [
+      "hubbard_u_ni3d_ev=5.000 eV is an external input assumption (not hp.x DFPT or cRPA).",
+      "FM state is 52.43 meV lower than C-AFM (E_FM - E_AFM = -52.43 meV); TB2J J1 = 44.67 meV is evaluated around an energetically metastable AFM reference.",
+      "CHPC Duo 2FA blocks unattended re-runs; k-grid (6x6x6 -> 10x10x10), ecutwfc (60 -> 90 Ry), Nd 4f-in-core vs open-4f pseudopotential sensitivity, U/J scan, and structural relaxation remain unverified."
+    ],
+    "blocked_reason": "CUHK CHPC requires interactive Duo 2FA."
+  },
+  "srcuo2": {
+    "gamma_dfpt_phonons": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/srcuo2_s2_closure/01_ph/dynmat.out",
+      "sha256": "dd71ca6e669325ff7b565971861bc1cb908abd9fefc374f642daf73f2482ea3b",
+      "n_modes": 12,
+      "n_imaginary_optical": 0,
+      "dynamically_stable_gamma": true,
+      "modes": [
+        {
+          "mode_index": 1,
+          "freq_cm1": -0.0,
+          "freq_thz": -0.0,
+          "freq_mev": -0.0
+        },
+        {
+          "mode_index": 2,
+          "freq_cm1": 0.0,
+          "freq_thz": 0.0,
+          "freq_mev": 0.0
+        },
+        {
+          "mode_index": 3,
+          "freq_cm1": 0.0,
+          "freq_thz": 0.0,
+          "freq_mev": 0.0
+        },
+        {
+          "mode_index": 4,
+          "freq_cm1": 145.5,
+          "freq_thz": 4.362,
+          "freq_mev": 18.039782489952
+        },
+        {
+          "mode_index": 5,
+          "freq_cm1": 161.99,
+          "freq_thz": 4.8563,
+          "freq_mev": 20.0840430320848
+        },
+        {
+          "mode_index": 6,
+          "freq_cm1": 173.42,
+          "freq_thz": 5.1989,
+          "freq_mev": 21.5009227847344
+        },
+        {
+          "mode_index": 7,
+          "freq_cm1": 173.42,
+          "freq_thz": 5.1989,
+          "freq_mev": 21.5009227847344
+        },
+        {
+          "mode_index": 8,
+          "freq_cm1": 246.76,
+          "freq_thz": 7.3977,
+          "freq_mev": 30.594428914699197
+        },
+        {
+          "mode_index": 9,
+          "freq_cm1": 306.93,
+          "freq_thz": 9.2016,
+          "freq_mev": 38.054759871513596
+        },
+        {
+          "mode_index": 10,
+          "freq_cm1": 306.93,
+          "freq_thz": 9.2016,
+          "freq_mev": 38.054759871513596
+        },
+        {
+          "mode_index": 11,
+          "freq_cm1": 506.42,
+          "freq_thz": 15.1822,
+          "freq_mev": 62.788534094211194
+        },
+        {
+          "mode_index": 12,
+          "freq_cm1": 506.42,
+          "freq_thz": 15.1822,
+          "freq_mev": 62.788534094211194
+        }
+      ]
+    },
+    "afm_u8": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/srcuo2_s2_closure/02_afm_u8/scf.out",
+      "sha256": "58fa755027b106312c2aa7038b14260a3631e43d4c1fb9c03ae07d1b4a8747b7",
+      "converged": true,
+      "iterations": 26,
+      "total_energy_ry": -1113.54489058,
+      "fermi_energy_ev": 9.3208,
+      "total_magnetization_bohr": -0.0,
+      "absolute_magnetization_bohr": 1.44
+    },
+    "fm_u8_m2": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/srcuo2_s2_closure/03_fm_u8_m2/scf.out",
+      "sha256": "11b06823d7aae82af6f93f5d0ee1aa29e67c88e6a55b503458743fab59dde21e",
+      "converged": true,
+      "iterations": 21,
+      "total_energy_ry": -1113.51599264,
+      "fermi_energy_ev": null,
+      "total_magnetization_bohr": 2.0,
+      "absolute_magnetization_bohr": 2.07
+    },
+    "fm_u8_unconstrained": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/srcuo2_s2_closure/03_fm_u8_retry/scf.out",
+      "sha256": "44497c80b5fcf4a06a1bfa3ae87e5f193854f433b5e4e966dd386f268b11eeea",
+      "converged": false,
+      "iterations": null,
+      "total_energy_ry": null,
+      "fermi_energy_ev": null,
+      "total_magnetization_bohr": 1.15,
+      "absolute_magnetization_bohr": 1.18
+    },
+    "afm_u10p2581": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/srcuo2_s2_closure/04_afm_u10/scf.out",
+      "sha256": "4acbd0a7a8a35730a0f8f065ac1100618164a89a50136f319be4b6a43f8bdb13",
+      "converged": true,
+      "iterations": 27,
+      "total_energy_ry": -1113.49827849,
+      "fermi_energy_ev": 9.5092,
+      "total_magnetization_bohr": 0.0,
+      "absolute_magnetization_bohr": 1.56
+    },
+    "fm_u10p2581": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/srcuo2_s2_closure/05_fm_u10/scf.out",
+      "sha256": "e8211ca5a31a17c1005cdf938c59a929f6d343d0d361dfb72f182cae864f8270",
+      "converged": true,
+      "iterations": 35,
+      "total_energy_ry": -1113.47266097,
+      "fermi_energy_ev": 9.7211,
+      "total_magnetization_bohr": 1.97,
+      "absolute_magnetization_bohr": 2.02
+    },
+    "j1_u8_mev": 196.5882517632032,
+    "j1_u10p2581_mev": 174.2720578458688,
+    "wannier_5wf": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/srcuo2_mode_a/04_w90_5/srcuo2_5_hr.dat",
+      "sha256": "4d96b91d839b7cb50497324329859121fe7255b2ecf7ad500c55c60dcb7fd26f",
+      "num_wann": 5,
+      "nrpts": 343,
+      "hr_hermiticity_error_ev": 0.0,
+      "max_imag_hr_ev": 0.0,
+      "cf_hole_diag_ev": [
+        2.3102199999999993,
+        1.9805469999999996,
+        1.9805469999999996,
+        0.0,
+        1.4319059999999997
+      ],
+      "cf_hole_matrix_real_ev": [
+        [
+          2.3102199999999993,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.9805469999999996,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.9805469999999996,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.4319059999999997
+        ]
+      ],
+      "cf_hole_matrix_imag_ev": [
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ]
+      ],
+      "max_offdiag_cf_ev": 0.0
+    },
+    "wannier_11wf": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/srcuo2_mode_a/04_w90_11/srcuo2_11_hr.dat",
+      "sha256": "58a3d3348f808935d16103e0bc4418b9c8707a2fd63ca443698ccd9840629ea4",
+      "num_wann": 11,
+      "nrpts": 343,
+      "hr_hermiticity_error_ev": 0.0,
+      "max_imag_hr_ev": 0.0,
+      "cf_hole_diag_ev": [
+        0.39204099999999986,
+        0.31267699999999987,
+        0.31267699999999987,
+        0.0,
+        0.4208210000000001
+      ],
+      "cf_hole_matrix_real_ev": [
+        [
+          0.39204099999999986,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.31267699999999987,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.31267699999999987,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.4208210000000001
+        ]
+      ],
+      "cf_hole_matrix_imag_ev": [
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ]
+      ],
+      "max_offdiag_cf_ev": 0.0,
+      "raw_ed_minus_ep_ev": 0.22797446666666588,
+      "max_v_pd_ev": 1.195037
+    }
+  },
+  "slco_x025": {
+    "structure_note": "Frozen ordered 2x2x1 supercell Sr3LaCu4O8 (x_La=0.25) from SLCO.cif; distinct from disordered experimental x~0.10-0.15 samples.",
+    "scf_pbe": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/slco_x025_closure/03_nscf/scf_pbe.out",
+      "sha256": "53f4b2d7da3354eae8805550ddbeddebd1c63261ec143d82f1f2353df9558914",
+      "converged": true,
+      "iterations": 19,
+      "total_energy_ry": -2425.69576268,
+      "fermi_energy_ev": 10.4599,
+      "total_magnetization_bohr": null,
+      "absolute_magnetization_bohr": null
+    },
+    "hp_x": {
+      "u_cu3d_ev": 9.785634,
+      "path": "/home/user/hnhuang/mattercu_work/runs/slco_x025_closure/02_hp_k1/hp.out",
+      "sha256": "feb060b32ef941fe8da675635399bc6af18f1ab7325fa87c009bc2cd5a4a420c",
+      "nq": [
+        1,
+        1,
+        1
+      ],
+      "note": "nq=(1,1,1) on 2x2x1 supercell equals effective (2,2,1) primitive folding; delta vs undoped SrCuO2 (10.2581 eV) = -0.4725 eV.",
+      "u_cu3d_table_ev": 9.7856,
+      "hubbard_dat_path": "/home/user/hnhuang/mattercu_work/runs/slco_x025_closure/02_hp_k1/slco_hp.Hubbard_parameters.dat",
+      "hubbard_dat_sha256": "0824b75a0948a1feb4306c8172e2473dd955917b2c9e4b72e5e80b9f5d69648a",
+      "u_shift_vs_srcuo2_ev": -0.472466
+    },
+    "afm_u8": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/slco_x025_closure/05_afm_u8/scf.out",
+      "sha256": "3c96bbe0b0b0b592bd1a438b0c774ed5ef8fff498e8e3296505d2852ee928e8c",
+      "converged": true,
+      "iterations": 33,
+      "total_energy_ry": -2425.21693587,
+      "fermi_energy_ev": 10.2054,
+      "total_magnetization_bohr": 0.0,
+      "absolute_magnetization_bohr": 1.44
+    },
+    "fm_started_u8": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/slco_x025_closure/06_fm_u8/scf.out",
+      "sha256": "829cd7081d3104e68ab92629d2200b24d9492f87430e39041b8b16f9da28ceef",
+      "converged": true,
+      "iterations": 120,
+      "total_energy_ry": -2425.21197141,
+      "fermi_energy_ev": 9.874,
+      "total_magnetization_bohr": -0.0,
+      "absolute_magnetization_bohr": 0.0
+    },
+    "e_nm_minus_e_afm_mev": 67.54491927978448,
+    "wannier_20wf": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/slco_x025_closure/04_w90_20/slco_20_hr.dat",
+      "sha256": "2f55e97188a8db28a6714f438ecc646c21f56d24ca4ebdf8fa227112040425ea",
+      "num_wann": 20,
+      "nrpts": 125,
+      "hr_hermiticity_error_ev": 0.0,
+      "max_imag_hr_ev": 0.0,
+      "cf_hole_diag_ev": [
+        2.187641000000001,
+        1.648746000000001,
+        1.648746000000001,
+        0.0,
+        1.2612710000000007
+      ],
+      "cf_hole_matrix_real_ev": [
+        [
+          2.187641000000001,
+          0.0,
+          0.0,
+          0.0,
+          -0.015941
+        ],
+        [
+          0.0,
+          1.648746000000001,
+          -0.033464,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -0.033464,
+          1.648746000000001,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          -0.015941,
+          0.0,
+          0.0,
+          0.0,
+          1.2612710000000007
+        ]
+      ],
+      "cf_hole_matrix_imag_ev": [
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ]
+      ],
+      "max_offdiag_cf_ev": 0.033464,
+      "t_dd_nn_diag_ev": [
+        -0.006537,
+        -0.300548,
+        -0.003179,
+        -0.435489,
+        -0.102682
+      ]
+    },
+    "wannier_44wf": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/slco_x025_closure/04_w90_44/slco_44_hr.dat",
+      "sha256": "aa31f2c5fcbde6a7fe85b18e7a1a53ecdf47d0e6c98f48178fd08673001b1d64",
+      "num_wann": 44,
+      "nrpts": 125,
+      "hr_hermiticity_error_ev": 0.0,
+      "max_imag_hr_ev": 0.000286,
+      "cf_hole_diag_ev": [
+        0.5877267851219719,
+        0.4572307851219719,
+        0.4572307851219719,
+        7.851219727683656e-07,
+        0.44588678512197166
+      ],
+      "cf_hole_matrix_real_ev": [
+        [
+          0.5877267851219719,
+          0.0,
+          0.0,
+          0.0,
+          0.007431
+        ],
+        [
+          0.0,
+          0.4572307851219719,
+          0.012551,
+          0.000347,
+          0.0
+        ],
+        [
+          0.0,
+          0.012551,
+          0.4572307851219719,
+          0.000347,
+          0.0
+        ],
+        [
+          0.0,
+          0.000347,
+          0.000347,
+          7.851219727683656e-07,
+          0.0
+        ],
+        [
+          0.007431,
+          0.0,
+          0.0,
+          0.0,
+          0.44588678512197166
+        ]
+      ],
+      "cf_hole_matrix_imag_ev": [
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.000253,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.000253,
+          -0.0
+        ],
+        [
+          -0.0,
+          0.000253,
+          0.000253,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ]
+      ],
+      "max_offdiag_cf_ev": 0.012551,
+      "raw_ed_minus_ep_ev": 0.7197915999999998,
+      "max_v_pd_ev": 1.189649
+    }
+  },
+  "la3ni2o7": {
+    "bilayer_afm_u4": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/la3ni2o7_s2_closure/02_afm_u4/scf.out",
+      "sha256": "0c2ca19fe544f360c0dfcfbf6b126131330ac340e2b32fd1bab6109dd4a34d31",
+      "converged": true,
+      "iterations": 62,
+      "total_energy_ry": -2525.49992578,
+      "fermi_energy_ev": 13.1791,
+      "total_magnetization_bohr": -0.01,
+      "absolute_magnetization_bohr": 4.92
+    },
+    "bilayer_fm_u4": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/la3ni2o7_s2_closure/03_fm_u4/scf.out",
+      "sha256": "0b40d8cb961a5e95f46c65884d5480a77552f400040864b1410f89c5e3071774",
+      "converged": true,
+      "iterations": 135,
+      "total_energy_ry": -2525.51768144,
+      "fermi_energy_ev": 13.4241,
+      "total_magnetization_bohr": 3.0,
+      "absolute_magnetization_bohr": 4.58
+    },
+    "e_fm_minus_e_afm_u4_mev": -241.57806115823402,
+    "u9p4721_negative_convergence_note": "Unconstrained PBE+U=9.4721 eV exhibited charge/spin sloshing (~0.05-0.38 Ry accuracy at 64-94 steps, tot_mag=0.96 uB) in bare Dudarev I4/mmm; negative result preserved.",
+    "wannier_10wf": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/la3ni2o7_mode_a/04_w90_10/la3ni2o7_10_hr.dat",
+      "sha256": "1fc4a3e43df7110c0e60ebfbb7fee135ae3285770a12439ac266d398e0e49e19",
+      "num_wann": 10,
+      "nrpts": 267,
+      "hr_hermiticity_error_ev": 0.0,
+      "max_imag_hr_ev": 0.0,
+      "cf_hole_diag_ev": [
+        0.36784899999999965,
+        1.7300889999999995,
+        1.7300889999999995,
+        0.0,
+        1.721316999999999
+      ],
+      "cf_hole_matrix_real_ev": [
+        [
+          0.36784899999999965,
+          -1e-06,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          -1e-06,
+          1.7300889999999995,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.7300889999999995,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.721316999999999
+        ]
+      ],
+      "cf_hole_matrix_imag_ev": [
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ]
+      ],
+      "max_offdiag_cf_ev": 1e-06,
+      "t_dd_nn_diag_ev": [
+        -8.7e-05,
+        7e-05,
+        7e-05,
+        -3.6e-05,
+        -0.00036
+      ]
+    },
+    "wannier_31wf": {
+      "path": "/home/user/hnhuang/mattercu_work/runs/la3ni2o7_mode_a/04_w90_31/la3ni2o7_31_hr.dat",
+      "sha256": "ab3d027e770aecd915a05090d2fbdb9b80f9b303e064eaeb0bfe15c9f8c01c9a",
+      "num_wann": 31,
+      "nrpts": 267,
+      "hr_hermiticity_error_ev": 0.0,
+      "max_imag_hr_ev": 0.0,
+      "cf_hole_diag_ev": [
+        0.0,
+        0.48439100000000046,
+        0.48439100000000046,
+        0.10414800000000035,
+        0.6575380000000006
+      ],
+      "cf_hole_matrix_real_ev": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.48439100000000046,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.48439100000000046,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.10414800000000035,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.6575380000000006
+        ]
+      ],
+      "cf_hole_matrix_imag_ev": [
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ],
+        [
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0,
+          -0.0
+        ]
+      ],
+      "max_offdiag_cf_ev": 0.0,
+      "raw_ed_minus_ep_ev": 1.8378390190476193,
+      "max_v_pd_ev": 1.540617
+    },
+    "gamma_c_axis_fd_phonons": {
+      "method": "I4/mmm symmetry-projected c-axis Gamma finite differences (4x4x4 k-mesh, 60 Ry, delta_z=0.015 A)",
+      "n_c_axis_modes": 12,
+      "n_imaginary_optical": 0,
+      "max_raw_col_sum_ev_a2": 5.1422086183805504e-05,
+      "max_raw_hermiticity_asym_ev_a2": 3.8867726661248545,
+      "equilibrium_residual_force_note": "Experimental I4/mmm geometry used (unrelaxed, total equilibrium force 0.070512 Ry/au); task_1 converged with continuation from its degauss=0.02 SCF state; diagonal ASR applied to symmetrized K.",
+      "reference_scf": {
+        "path": "/home/user/hnhuang/mattercu_work/runs/la3ni2o7_s2_closure/01_ph_k4/scf.out",
+        "sha256": "85db82f977bb29b3cc4fdae1854eb148304f45c3cecfab5690e4eb6149641b1f",
+        "converged": true,
+        "iterations": 44,
+        "total_energy_ry": -2525.77480879,
+        "total_force_ry_au": 0.070512
+      },
+      "displacements": {
+        "task_1": {
+          "path": "/home/user/hnhuang/mattercu_work/runs/la3ni2o7_s2_closure/01_ph_z_fd/task_1/scf.out",
+          "sha256": "2bbd445e297a6c7f190e10f1cb5f342ae060413650b26043453168521f2c1e67",
+          "converged": true,
+          "iterations": 47,
+          "total_energy_ry": -2525.77410915,
+          "total_force_ry_au": 0.073855,
+          "displaced_atom_index": 0,
+          "displaced_species": "Ni"
+        },
+        "task_2": {
+          "path": "/home/user/hnhuang/mattercu_work/runs/la3ni2o7_s2_closure/01_ph_z_fd/task_2/scf.out",
+          "sha256": "acd9e831d560ac80f884c3b007f302827495870ccbb8723fbd4db1d3688e5373",
+          "converged": true,
+          "iterations": 81,
+          "total_energy_ry": -2525.77472802,
+          "total_force_ry_au": 0.07085,
+          "displaced_atom_index": 2,
+          "displaced_species": "La"
+        },
+        "task_3": {
+          "path": "/home/user/hnhuang/mattercu_work/runs/la3ni2o7_s2_closure/01_ph_z_fd/task_3/scf.out",
+          "sha256": "8cd8bb5658ea67cee1ebaa1c88ad24ee2ed7d3f8137caa7153d7e8211e4d6cf8",
+          "converged": true,
+          "iterations": 114,
+          "total_energy_ry": -2525.77343191,
+          "total_force_ry_au": 0.079483,
+          "displaced_atom_index": 3,
+          "displaced_species": "La"
+        },
+        "task_4": {
+          "path": "/home/user/hnhuang/mattercu_work/runs/la3ni2o7_s2_closure/01_ph_z_fd/task_4/scf.out",
+          "sha256": "40d7787c752fa668b8fbcdc64dcef535ab4448c4e1713c982c52a42c84d6d7b0",
+          "converged": true,
+          "iterations": 93,
+          "total_energy_ry": -2525.77471815,
+          "total_force_ry_au": 0.07086,
+          "displaced_atom_index": 5,
+          "displaced_species": "O"
+        },
+        "task_5": {
+          "path": "/home/user/hnhuang/mattercu_work/runs/la3ni2o7_s2_closure/01_ph_z_fd/task_5/scf.out",
+          "sha256": "c1af634cc0edb7aecc18d26b480b539ef71d547459f76c1edb079f569c62b2a1",
+          "converged": true,
+          "iterations": 60,
+          "total_energy_ry": -2525.77517979,
+          "total_force_ry_au": 0.068751,
+          "displaced_atom_index": 6,
+          "displaced_species": "O"
+        },
+        "task_6": {
+          "path": "/home/user/hnhuang/mattercu_work/runs/la3ni2o7_s2_closure/01_ph_z_fd/task_6/scf.out",
+          "sha256": "7676b7ca312510fb0964225bcf9efbe83ea781c8d8d28bb5e0c5eac4deb0d112",
+          "converged": true,
+          "iterations": 79,
+          "total_energy_ry": -2525.77509422,
+          "total_force_ry_au": 0.068333,
+          "displaced_atom_index": 8,
+          "displaced_species": "O"
+        }
+      },
+      "modes": [
+        {
+          "mode_index": 1,
+          "freq_cm1": 4.912408714067436e-06,
+          "freq_thz": 1.472703083090896e-07,
+          "energy_mev": 6.090610566538622e-07,
+          "projector_asr_energy_mev": -0.3067412935451783,
+          "eigenvalue_ev_a2_amu": 8.874194781793452e-17,
+          "species_weight": {
+            "La": 0.645,
+            "Ni": 0.182,
+            "O": 0.173
+          }
+        },
+        {
+          "mode_index": 2,
+          "freq_cm1": 95.7961878821223,
+          "freq_thz": 2.871897463221126,
+          "energy_mev": 11.877213564867958,
+          "projector_asr_energy_mev": 11.802414374959147,
+          "eigenvalue_ev_a2_amu": 0.03374709739813532,
+          "species_weight": {
+            "La": 0.073,
+            "Ni": 0.838,
+            "O": 0.089
+          }
+        },
+        {
+          "mode_index": 3,
+          "freq_cm1": 137.73049106047034,
+          "freq_thz": 4.129056245656543,
+          "energy_mev": 17.076404530128805,
+          "projector_asr_energy_mev": 17.20289633590091,
+          "eigenvalue_ev_a2_amu": 0.06975898654601388,
+          "species_weight": {
+            "La": 0.463,
+            "Ni": 0.307,
+            "O": 0.23
+          }
+        },
+        {
+          "mode_index": 4,
+          "freq_cm1": 145.00895512099015,
+          "freq_thz": 4.347259108773333,
+          "energy_mev": 17.97881906229562,
+          "projector_asr_energy_mev": 18.026512584060033,
+          "eigenvalue_ev_a2_amu": 0.0773267250257232,
+          "species_weight": {
+            "La": 0.669,
+            "Ni": 0.225,
+            "O": 0.106
+          }
+        },
+        {
+          "mode_index": 5,
+          "freq_cm1": 171.90266449381562,
+          "freq_thz": 5.153512232535031,
+          "energy_mev": 21.313214061035968,
+          "projector_asr_energy_mev": 21.30483483159882,
+          "eigenvalue_ev_a2_amu": 0.1086688790886904,
+          "species_weight": {
+            "La": 0.0,
+            "Ni": 0.0,
+            "O": 1.0
+          }
+        },
+        {
+          "mode_index": 6,
+          "freq_cm1": 187.31210358111892,
+          "freq_thz": 5.615475594573425,
+          "energy_mev": 23.223741014153706,
+          "projector_asr_energy_mev": 23.110118780182713,
+          "eigenvalue_ev_a2_amu": 0.12902434204769775,
+          "species_weight": {
+            "La": 0.853,
+            "Ni": 0.036,
+            "O": 0.111
+          }
+        },
+        {
+          "mode_index": 7,
+          "freq_cm1": 207.62196354994558,
+          "freq_thz": 6.224349878742459,
+          "energy_mev": 25.741842722116704,
+          "projector_asr_energy_mev": 25.727114832659886,
+          "eigenvalue_ev_a2_amu": 0.15852091071880228,
+          "species_weight": {
+            "La": 0.0,
+            "Ni": 0.0,
+            "O": 1.0
+          }
+        },
+        {
+          "mode_index": 8,
+          "freq_cm1": 247.00481521828107,
+          "freq_thz": 7.40501806921243,
+          "energy_mev": 30.624694017138136,
+          "projector_asr_energy_mev": 30.581749313889638,
+          "eigenvalue_ev_a2_amu": 0.22436277871885163,
+          "species_weight": {
+            "La": 0.182,
+            "Ni": 0.186,
+            "O": 0.632
+          }
+        },
+        {
+          "mode_index": 9,
+          "freq_cm1": 375.1094063011339,
+          "freq_thz": 11.245497093393762,
+          "energy_mev": 46.50763905461047,
+          "projector_asr_energy_mev": 46.75692689446788,
+          "eigenvalue_ev_a2_amu": 0.5174350935947205,
+          "species_weight": {
+            "La": 0.035,
+            "Ni": 0.064,
+            "O": 0.901
+          }
+        },
+        {
+          "mode_index": 10,
+          "freq_cm1": 391.4779863639203,
+          "freq_thz": 11.736214778493016,
+          "energy_mev": 48.53708433273136,
+          "projector_asr_energy_mev": 48.50877051512069,
+          "eigenvalue_ev_a2_amu": 0.563578818574402,
+          "species_weight": {
+            "La": 0.057,
+            "Ni": 0.119,
+            "O": 0.824
+          }
+        },
+        {
+          "mode_index": 11,
+          "freq_cm1": 412.79314785477726,
+          "freq_thz": 12.375227244094111,
+          "energy_mev": 51.179827544059115,
+          "projector_asr_energy_mev": 51.0183732131685,
+          "eigenvalue_ev_a2_amu": 0.6266209778659267,
+          "species_weight": {
+            "La": 0.017,
+            "Ni": 0.006,
+            "O": 0.976
+          }
+        },
+        {
+          "mode_index": 12,
+          "freq_cm1": 479.5567711460017,
+          "freq_thz": 14.376750317240335,
+          "energy_mev": 59.4574618604686,
+          "projector_asr_energy_mev": 59.92241864207452,
+          "eigenvalue_ev_a2_amu": 0.8457071953302815,
+          "species_weight": {
+            "La": 0.007,
+            "Ni": 0.036,
+            "O": 0.958
+          }
+        }
+      ]
+    }
+  },
+  "parameter_propagation": {
+    "cuprate_srcuo2_vs_slco_x025": {
+      "srcuo2_5wf_peaks": [
+        {
+          "energy_ev": 1.435,
+          "intensity": 3.414886344216357
+        },
+        {
+          "energy_ev": 2.37,
+          "intensity": 0.5559667707201665
+        },
+        {
+          "energy_ev": 1.955,
+          "intensity": 0.17498973382169314
+        }
+      ],
+      "slco_20wf_diag_peaks": [
+        {
+          "energy_ev": 1.2650000000000001,
+          "intensity": 3.4997641394154857
+        },
+        {
+          "energy_ev": 2.23,
+          "intensity": 0.4923847384618371
+        },
+        {
+          "energy_ev": 1.68,
+          "intensity": 0.22960721127132785
+        }
+      ],
+      "slco_20wf_full_matrix_peaks": [
+        {
+          "energy_ev": 1.2650000000000001,
+          "intensity": 3.488371194590144
+        },
+        {
+          "energy_ev": 2.23,
+          "intensity": 0.4946635715197965
+        },
+        {
+          "energy_ev": 1.695,
+          "intensity": 0.19810744730128987
+        }
+      ],
+      "dominant_peak_shift_slco_minus_srcuo2_mev": -169.99999999999994,
+      "offdiagonal_cf_max_spectrum_diff": 0.1116259794237068,
+      "offdiagonal_cf_evals_diff_mev": [
+        0.0,
+        -4.29251252598295e-09,
+        -0.3185389454658516,
+        -0.31854000375419744,
+        -15.680495817965712,
+        -15.68049928529347,
+        15.682815419323815,
+        15.682817137365745,
+        0.3258556798577672,
+        0.3258549931590693
+      ]
+    },
+    "nickelate_model_assumptions": {
+      "slater_multipole_reduction_vs_cowan_hf": 0.75,
+      "F0_dp_over_U_dd": 1.15,
+      "delta_ct_ev": 2.5,
+      "v_pd_ev": [
+        1.2,
+        0.7,
+        0.7,
+        1.5,
+        0.7
+      ]
+    },
+    "nickelate_la3ni2o7_u_sensitivity": {
+      "U_4p0_pbe_u": {
+        "U_dd_ev": 4.0,
+        "U_dd_origin": "PBE+U magnetic-run input",
+        "slater_multipole_note": "0.75*Cowan_HF fallback (explicit blocker: RESPACK/cRPA unavailable on phy-gpus)",
+        "gs_character": {
+          "n_d_holes": 1.8863215908891453,
+          "n_ligand_holes": 0.11367840911085797,
+          "n_dz2_holes": 0.9470321122634016,
+          "n_dx2y2_holes": 0.9343224532382173,
+          "w_d8": 0.8885730524621572,
+          "w_d9L": 0.10917548596483076,
+          "w_d10L2": 0.0022514615730136137
+        },
+        "top_dd_peaks": [
+          {
+            "energy_ev": 1.6,
+            "intensity": 0.6294585316037938
+          },
+          {
+            "energy_ev": 2.47,
+            "intensity": 0.23663830557876156
+          },
+          {
+            "energy_ev": 1.33,
+            "intensity": 0.08530129518246199
+          }
+        ],
+        "krylov_vs_ed_max_diff": 1.9761969838327786e-13
+      },
+      "U_6p0_ref": {
+        "U_dd_ev": 6.0,
+        "U_dd_origin": "sensitivity reference",
+        "slater_multipole_note": "0.75*Cowan_HF fallback (explicit blocker: RESPACK/cRPA unavailable on phy-gpus)",
+        "gs_character": {
+          "n_d_holes": 1.8885382307623262,
+          "n_ligand_holes": 0.11146176923767423,
+          "n_dz2_holes": 0.948199130383936,
+          "n_dx2y2_holes": 0.9353513888859128,
+          "w_d8": 0.8902177665926974,
+          "w_d9L": 0.1081026975769314,
+          "w_d10L2": 0.0016795358303714081
+        },
+        "top_dd_peaks": [
+          {
+            "energy_ev": 1.6,
+            "intensity": 0.6317513576486345
+          },
+          {
+            "energy_ev": 2.47,
+            "intensity": 0.23850035784729304
+          },
+          {
+            "energy_ev": 1.34,
+            "intensity": 0.08992454809824352
+          }
+        ],
+        "krylov_vs_ed_max_diff": 2.681188604469753e-13
+      },
+      "U_9p47_hp_lr": {
+        "U_dd_ev": 9.4721,
+        "U_dd_origin": "ab_initio_lr",
+        "slater_multipole_note": "0.75*Cowan_HF fallback (explicit blocker: RESPACK/cRPA unavailable on phy-gpus)",
+        "gs_character": {
+          "n_d_holes": 1.8910101999741784,
+          "n_ligand_holes": 0.10898980002582184,
+          "n_dz2_holes": 0.9495044007483638,
+          "n_dx2y2_holes": 0.9364934856028232,
+          "w_d8": 0.892108077570033,
+          "w_d9L": 0.10679404483411242,
+          "w_d10L2": 0.0010978775958547069
+        },
+        "top_dd_peaks": [
+          {
+            "energy_ev": 1.59,
+            "intensity": 0.6334172694779081
+          },
+          {
+            "energy_ev": 2.47,
+            "intensity": 0.24051250083184447
+          },
+          {
+            "energy_ev": 1.35,
+            "intensity": 0.09373815898376844
+          }
+        ],
+        "krylov_vs_ed_max_diff": 4.75175454539567e-13,
+        "source_file": "benchmarks/results/abinitio_la3ni2o7_phy_summary.json",
+        "source_sha256": "3ce97c0c7daf5156ffb86b1384bac153cb317a443b04c42067f7a793cf4679ac"
+      }
+    }
+  },
+  "external_tool_blockers": [
+    {
+      "tool": "RESPACK / qe-crpa",
+      "impact": "Independent screened cRPA Slater multipole integrals (F0, F2, F4, F0_dp, F2_dp, G1_dp, G3_dp) and U(omega) cannot be executed on phy-gpus; Cowan 0.75*HF fallback remains flagged whenever cRPA JSON is absent."
+    },
+    {
+      "tool": "TB2J / phonopy on phy-gpus",
+      "impact": "Not installed in phy-gpus conda environment (available on CUHK CHPC behind interactive Duo 2FA); magnetic exchange in this S2 archive uses direct PBE+U total-energy differences (FM vs AFM) and phonons use QE DFPT ph.x/dynmat.x + finite-displacement pw.x forces."
+    },
+    {
+      "tool": "CUHK CHPC (NdNiO2 re-runs)",
+      "impact": "Interactive Duo 2FA blocks unattended CHPC k-mesh/ecut/U-scan/4f re-runs."
+    }
+  ]
+}

@@ -13,6 +13,8 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "angular_momentum_p": ("mattercu.quantum.atomic", "angular_momentum_p"),
     "dipole_transition_dp": ("mattercu.quantum.atomic", "dipole_transition_dp"),
     "spin_matrices_half": ("mattercu.quantum.atomic", "spin_matrices_half"),
+    "wigner_d_real_d_orbitals": ("mattercu.quantum.atomic", "wigner_d_real_d_orbitals"),
+    "wigner_d_real_p_orbitals": ("mattercu.quantum.atomic", "wigner_d_real_p_orbitals"),
     "VALID_CLUSTER_MODELS": ("mattercu.quantum.cluster_multiplet", "VALID_CLUSTER_MODELS"),
     "NiOClusterRIXSModel": ("mattercu.quantum.cluster_multiplet", "NiOClusterRIXSModel"),
     "gaunt_ck": ("mattercu.quantum.cluster_multiplet", "gaunt_ck"),

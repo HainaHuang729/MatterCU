@@ -106,6 +106,35 @@ def _spin_orbit_matrix(l_mats: np.ndarray) -> np.ndarray:
     return sum(np.kron(l_mats[a], s_mats[a]) for a in range(3))
 
 
+_D_TRACELESS_BASIS: np.ndarray = np.array(
+    [
+        [[-1.0 / np.sqrt(6.0), 0.0, 0.0], [0.0, -1.0 / np.sqrt(6.0), 0.0], [0.0, 0.0, 2.0 / np.sqrt(6.0)]],
+        [[0.0, 0.0, 1.0 / np.sqrt(2.0)], [0.0, 0.0, 0.0], [1.0 / np.sqrt(2.0), 0.0, 0.0]],
+        [[0.0, 0.0, 0.0], [0.0, 0.0, 1.0 / np.sqrt(2.0)], [0.0, 1.0 / np.sqrt(2.0), 0.0]],
+        [[1.0 / np.sqrt(2.0), 0.0, 0.0], [0.0, -1.0 / np.sqrt(2.0), 0.0], [0.0, 0.0, 0.0]],
+        [[0.0, 1.0 / np.sqrt(2.0), 0.0], [1.0 / np.sqrt(2.0), 0.0, 0.0], [0.0, 0.0, 0.0]],
+    ],
+    dtype=np.float64,
+)
+
+
+def wigner_d_real_p_orbitals(rot_3x3: np.ndarray) -> np.ndarray:
+    """Return 3x3 orthogonal representation of `rot_3x3` on `[px, py, pz]`."""
+    r = np.asarray(rot_3x3, dtype=np.float64)
+    if r.shape != (3, 3):
+        raise ValueError(f"Expected (3, 3) rotation matrix, got {r.shape}.")
+    ortho_err = float(np.max(np.abs(r.T @ r - np.eye(3))))
+    if ortho_err > 1e-8:
+        raise ValueError(f"Rotation matrix is not orthogonal (max error {ortho_err:.3e}).")
+    return r.copy()
+
+
+def wigner_d_real_d_orbitals(rot_3x3: np.ndarray) -> np.ndarray:
+    """Return 5x5 orthogonal representation of `rot_3x3` on `(dz2, dxz, dyz, dx2-y2, dxy)`."""
+    r = wigner_d_real_p_orbitals(rot_3x3)
+    return np.asarray(np.einsum("mij,ik,nkl,jl->mn", _D_TRACELESS_BASIS, r, _D_TRACELESS_BASIS, r), dtype=np.float64)
+
+
 def _slater_kanamori_2hole_matrix(
     n_so: int, U_ev: float, JH_ev: float
 ) -> np.ndarray:

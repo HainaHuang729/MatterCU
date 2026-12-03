@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Sequence
@@ -42,6 +43,10 @@ class SlurmConfig:
     ntasks_per_node: int = 32
     walltime: str = "24:00:00"
     modules: tuple[str, ...] = ("qe", "wannier90")
+    array: str | None = None
+    mem_gb: int | None = None
+    conda_env: str | None = None
+    max_retries: int = 0
 
     def render_header(self) -> str:
         lines = [
@@ -52,12 +57,73 @@ class SlurmConfig:
             f"#SBATCH --ntasks-per-node={int(self.ntasks_per_node)}",
             f"#SBATCH --time={self.walltime}",
         ]
+        if self.mem_gb is not None:
+            lines.append(f"#SBATCH --mem={int(self.mem_gb)}G")
+        if self.array:
+            lines.append(f"#SBATCH --array={self.array}")
         if self.account:
             lines.append(f"#SBATCH --account={self.account}")
         lines.append("")
-        for mod in self.modules:
-            lines.append(f"module load {mod}")
+        if self.conda_env:
+            lines.append("source /home/apps/anaconda3/etc/profile.d/conda.sh || true")
+            lines.append(f"conda activate {self.conda_env}")
+        else:
+            for mod in self.modules:
+                lines.append(f"module load {mod}")
         lines.append("")
+        return "\n".join(lines)
+
+    def render_array_script(
+        self,
+        commands_by_task: Sequence[str],
+        *,
+        manifest_file: str = "abinitio_manifest.json",
+    ) -> str:
+        """Render a Slurm array job script with bounded retries and cache-skip checks."""
+        if not commands_by_task:
+            raise ValueError("commands_by_task must be non-empty.")
+        orig_array = self.array
+        try:
+            self.array = f"0-{len(commands_by_task) - 1}" if not orig_array else orig_array
+            hdr = self.render_header()
+        finally:
+            self.array = orig_array
+
+        lines = [
+            hdr.rstrip("\n"),
+            "set -euo pipefail",
+            f'MANIFEST="{manifest_file}"',
+            f"MAX_RETRIES={max(int(self.max_retries), 0)}",
+            "COMMANDS=(",
+        ]
+        for cmd in commands_by_task:
+            lines.append(f"  {shlex.quote(cmd)}")
+        lines.extend(
+            [
+                ")",
+                'TASK_ID="${SLURM_ARRAY_TASK_ID:-0}"',
+                'CMD="${COMMANDS[$TASK_ID]}"',
+                'DONE_MARKER=".task_${TASK_ID}.done"',
+                'if [[ -f "$DONE_MARKER" ]]; then',
+                '  echo "Task $TASK_ID already completed ($DONE_MARKER); skipping."',
+                "  exit 0",
+                "fi",
+                "attempt=0",
+                "while true; do",
+                '  if bash -c "$CMD"; then',
+                '    touch "$DONE_MARKER"',
+                "    exit 0",
+                "  fi",
+                "  attempt=$((attempt + 1))",
+                '  if [[ "$attempt" -gt "$MAX_RETRIES" ]]; then',
+                '    echo "Task $TASK_ID failed after $attempt attempts; manifest=$MANIFEST" >&2',
+                "    exit 1",
+                "  fi",
+                '  echo "Retrying task $TASK_ID (attempt $attempt/$MAX_RETRIES)..." >&2',
+                "done",
+                "",
+            ]
+        )
         return "\n".join(lines)
 
 

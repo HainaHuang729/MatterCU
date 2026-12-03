@@ -59,6 +59,11 @@ class Ni2O11ClusterConfig:
     t_dL_intra_ev: tuple[float, ...] = _DEFAULT_TDL_INTRA_EV
     t_dL_inter_ev: tuple[float, ...] = _DEFAULT_TDL_INTER_EV
     t_LL_inter_ev: tuple[float, ...] = _DEFAULT_TLL_INTER_EV
+    eps_d_matrix_ev: Any | None = None
+    eps_L_matrix_ev: Any | None = None
+    t_dL_intra_matrix_ev: Any | None = None
+    t_dL_inter_matrix_ev: Any | None = None
+    t_LL_inter_matrix_ev: Any | None = None
     U_dd_ev: float = 6.00
     F2_dd_ev: float = 9.79
     F4_dd_ev: float = 6.08
@@ -190,21 +195,36 @@ class Ni2O11ClusterModel:
 
         Block ordering: ``Ni_t (0..9), Ni_b (10..19), L_t (20..29), L_b (30..39)``.
         Each 10-spin-orbital block uses real harmonics ``(dz2, dxz, dyz, dx2-y2, dxy) x (up, dn)``.
+        Supports full complex Hermitian 5x5 orbital blocks via optional `*_matrix_ev` fields.
         """
         c = self.config
+
+        def _mat5(mat_opt: Any | None, diag_vals: tuple[float, ...], *, hermitize: bool = False) -> np.ndarray:
+            if mat_opt is None:
+                return np.diag(np.asarray(diag_vals, dtype=np.complex128))
+            if isinstance(mat_opt, dict) and "real" in mat_opt:
+                m = np.asarray(mat_opt["real"], dtype=np.float64) + 1j * np.asarray(
+                    mat_opt.get("imag", np.zeros_like(mat_opt["real"])), dtype=np.float64
+                )
+            else:
+                m = np.asarray(mat_opt, dtype=np.complex128)
+            if m.shape != (5, 5):
+                raise ValueError(f"Expected (5, 5) orbital matrix in Ni2O11ClusterConfig, got {m.shape}")
+            return 0.5 * (m + m.conj().T) if hermitize else m
+
         h40 = np.zeros((40, 40), dtype=np.complex128)
-        eps_d = np.asarray(c.eps_d_ev, dtype=np.float64)
+        eps_d_5 = _mat5(c.eps_d_matrix_ev, c.eps_d_ev, hermitize=True)
         # Set mean ligand orbital offset from Eq. (S2): eps_d_bar - eps_L_bar = Delta - 7 * U_dd
         eps_L_shift = -c.mean_ed_minus_el_ev
-        eps_L = np.asarray(c.eps_L_ev, dtype=np.float64) + eps_L_shift
+        eps_L_5 = _mat5(c.eps_L_matrix_ev, c.eps_L_ev, hermitize=True) + eps_L_shift * np.eye(5, dtype=np.complex128)
 
         h_soc_d = float(c.zeta_3d_ev) * _spin_orbit_matrix(angular_momentum_d())
-        h_d = np.kron(np.diag(eps_d), np.eye(2, dtype=np.complex128)) + h_soc_d
-        h_l = np.kron(np.diag(eps_L), np.eye(2, dtype=np.complex128))
+        h_d = np.kron(eps_d_5, np.eye(2, dtype=np.complex128)) + h_soc_d
+        h_l = np.kron(eps_L_5, np.eye(2, dtype=np.complex128))
 
-        t_intra = np.kron(np.diag(np.asarray(c.t_dL_intra_ev)), np.eye(2, dtype=np.complex128))
-        t_inter = np.kron(np.diag(np.asarray(c.t_dL_inter_ev)), np.eye(2, dtype=np.complex128))
-        t_ll = np.kron(np.diag(np.asarray(c.t_LL_inter_ev)), np.eye(2, dtype=np.complex128))
+        t_intra = np.kron(_mat5(c.t_dL_intra_matrix_ev, c.t_dL_intra_ev), np.eye(2, dtype=np.complex128))
+        t_inter = np.kron(_mat5(c.t_dL_inter_matrix_ev, c.t_dL_inter_ev), np.eye(2, dtype=np.complex128))
+        t_ll = np.kron(_mat5(c.t_LL_inter_matrix_ev, c.t_LL_inter_ev), np.eye(2, dtype=np.complex128))
 
         # Diagonal blocks: Ni_t, Ni_b, L_t, L_b
         h40[0:10, 0:10] = h_d
@@ -730,13 +750,10 @@ def build_ni2o11_config_from_parameters(
             return None
         return v.value if hasattr(v, "value") else v
 
+    orbital_blocks = ("eps_d", "eps_L", "t_dL_intra", "t_dL_inter", "t_LL_inter")
+    matrices = {f"{block}_matrix_ev": _get_val(f"{block}_matrix_ev") for block in orbital_blocks}
     if strict_physics and mode == "ab_initio":
         req = (
-            "eps_d_ev",
-            "eps_L_ev",
-            "t_dL_intra_ev",
-            "t_dL_inter_ev",
-            "t_LL_inter_ev",
             "delta_ct_ev",
             "U_dd_ev",
             "F2_dd_ev",
@@ -746,6 +763,10 @@ def build_ni2o11_config_from_parameters(
             "G3_dp_ev",
         )
         missing = [k for k in req if _get_val(k) is None]
+        missing.extend(
+            f"{block}_ev" for block in orbital_blocks
+            if _get_val(f"{block}_ev") is None and matrices[f"{block}_matrix_ev"] is None
+        )
         if _get_val("U_pd_ev") is None and _get_val("F0_dp_ev") is None:
             missing.append("U_pd_ev_or_F0_dp_ev")
         if missing:
@@ -816,4 +837,5 @@ def build_ni2o11_config_from_parameters(
         parameter_source=parameter_source,
         evaluation_class=ev_cls,
         reference=reference or "MatterCU Ni2O11 unified predictor integration",
+        **matrices,
     )

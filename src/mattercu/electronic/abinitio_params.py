@@ -183,8 +183,30 @@ def parse_qe_hp_output(path: str | Path) -> dict[str, Any]:
     }
 
 
+def _encode_complex_matrix(mat: np.ndarray) -> dict[str, Any]:
+    """Encode a complex matrix cleanly as JSON-serializable real/imag nested lists."""
+    arr = np.asarray(mat, dtype=np.complex128)
+    return {
+        "real": np.real(arr).tolist(),
+        "imag": np.imag(arr).tolist(),
+    }
+
+
+def decode_complex_matrix(value: Any, *, expected_shape: tuple[int, ...] | None = None) -> np.ndarray:
+    """Decode a complex matrix from `{\"real\": ..., \"imag\": ...}`, list, or ndarray."""
+    if isinstance(value, dict) and "real" in value:
+        re_arr = np.asarray(value["real"], dtype=np.float64)
+        im_arr = np.asarray(value.get("imag", np.zeros_like(re_arr)), dtype=np.float64)
+        arr = re_arr + 1j * im_arr
+    else:
+        arr = np.asarray(value, dtype=np.complex128)
+    if expected_shape is not None and arr.shape != expected_shape:
+        raise ValueError(f"Expected matrix shape {expected_shape}, got {arr.shape}.")
+    return arr
+
+
 def parse_crpa_uj(path: str | Path) -> dict[str, Any]:
-    """Parse screened cRPA Coulomb/Slater parameters with explicit double-counting metadata."""
+    """Parse screened cRPA Coulomb/Slater parameters with explicit double-counting & omega(eV) metadata."""
     p = Path(path)
     raw = json.loads(p.read_text(encoding="utf-8"))
     dc = str(raw.get("double_counting", "FLL"))
@@ -209,6 +231,18 @@ def parse_crpa_uj(path: str | Path) -> dict[str, Any]:
             f"cRPA file {p} must define (F0_dd, F2_dd, F4_dd) or (U_dd_ev, JH_dd_ev)."
         )
 
+    omega_grid = [float(w) for w in raw["omega_grid_ev"]] if "omega_grid_ev" in raw else None
+    u_omega = [float(u) for u in raw["U_omega_ev"]] if "U_omega_ev" in raw else None
+    j_omega = [float(j) for j in raw["J_omega_ev"]] if "J_omega_ev" in raw else None
+    if omega_grid is not None and (not omega_grid or not np.all(np.isfinite(omega_grid))):
+        raise ValueError("cRPA omega_grid_ev must contain finite frequencies.")
+    for name, values in (("U_omega_ev", u_omega), ("J_omega_ev", j_omega)):
+        if values is not None:
+            if omega_grid is None or len(values) != len(omega_grid):
+                raise ValueError(f"cRPA {name} requires an omega_grid_ev of identical length.")
+            if not np.all(np.isfinite(values)):
+                raise ValueError(f"cRPA {name} must contain finite interaction energies.")
+
     return {
         "U_dd_ev": float(u_ev),
         "JH_dd_ev": float(jh),
@@ -219,9 +253,17 @@ def parse_crpa_uj(path: str | Path) -> dict[str, Any]:
         "F2_dp": float(raw["F2_dp"]) if "F2_dp" in raw else None,
         "G1_dp": float(raw["G1_dp"]) if "G1_dp" in raw else None,
         "G3_dp": float(raw["G3_dp"]) if "G3_dp" in raw else None,
+        "omega_grid_ev": omega_grid,
+        "U_omega_ev": u_omega,
+        "J_omega_ev": j_omega,
+        "static_limit_ev": float(raw["static_limit_ev"]) if "static_limit_ev" in raw else float(u_ev),
+        "screening_channels": list(raw.get("screening_channels", [])),
         "screening_model": str(raw.get("screening_model", "cRPA")),
         "target_subspace": str(raw.get("target_subspace", "Ni_3d_O_2p")),
         "double_counting": dc,
+        "code_name": str(raw.get("code_name", "")),
+        "code_version": str(raw.get("code_version", "")),
+        "limitations": str(raw.get("limitations", "")),
         "method": "crpa",
         "origin": "ab_initio_crpa",
         "data_category": "dft_computed",
@@ -236,10 +278,11 @@ def extract_dp_cluster_parameters_from_wannier(
     u_dd_ev: float | None = None,
     n_d_electrons: float | None = None,
 ) -> dict[str, Any]:
-    """Extract 3d crystal field, charge-transfer energy, and p-d hopping from Wannier90 H(R)."""
+    """Extract full complex Hermitian 3d crystal field, charge-transfer energy, and p-d/d-d/p-p hoppings."""
     if double_counting not in VALID_DC_SCHEMES:
         raise ValueError(f"Invalid double_counting '{double_counting}'.")
 
+    hr_herm_err = hr.check_hermiticity()
     h0 = hr.hopping((0, 0, 0))
     if hr.orbital_labels is None:
         d_idx = list(range(5))
@@ -251,13 +294,27 @@ def extract_dp_cluster_parameters_from_wannier(
             )
         d_idx = [hr.orbital_labels.index(o) for o in d_orbitals]
 
-    h_d = 0.5 * (h0[np.ix_(d_idx, d_idx)] + h0[np.ix_(d_idx, d_idx)].conj().T)
+    h_d_raw = h0[np.ix_(d_idx, d_idx)]
+    cf_herm_err = float(np.max(np.abs(h_d_raw - h_d_raw.conj().T)))
+    h_d = 0.5 * (h_d_raw + h_d_raw.conj().T)
     cf_hole = ModelDownfolding.extract_crystal_field_from_wannier(
         hr, orbital_order=d_orbitals, hole_picture=True
     )
 
+    # Nearest-neighbor d-d hopping tensor across |dR| == 1 shell (e.g. R=(1,0,0), (0,1,0), (0,0,1))
+    t_dd_nn_ev: dict[str, np.ndarray] = {}
+    for r_idx, r_vec in enumerate(hr.r_vectors):
+        dR = (int(r_vec[0]), int(r_vec[1]), int(r_vec[2]))
+        if abs(dR[0]) + abs(dR[1]) + abs(dR[2]) == 1:
+            block_dd = hr.h_r[r_idx][np.ix_(d_idx, d_idx)] / float(hr.degeneracies[r_idx])
+            t_dd_nn_ev[f"{dR[0]},{dR[1]},{dR[2]}"] = np.asarray(block_dd, dtype=np.complex128)
+
     delta_ct_ev: float | None = None
     v_pd_ev: np.ndarray | None = None
+    v_pd_matrix_ev: np.ndarray | None = None
+    v_pd_5x5_ev: np.ndarray | None = None
+    onsite_p_matrix_ev: np.ndarray | None = None
+    t_pp_nn_norm_ev: float | None = None
     if p_orbitals is not None and len(p_orbitals) > 0:
         if hr.orbital_labels is None:
             raise MissingMicroscopicParameterError("p_orbitals requires explicit `hr.orbital_labels`.")
@@ -267,8 +324,10 @@ def extract_dp_cluster_parameters_from_wannier(
                 f"Wannier90 Hamiltonian missing ligand orbitals {missing_p}."
             )
         p_idx = [hr.orbital_labels.index(o) for o in p_orbitals]
+        h_p_raw = h0[np.ix_(p_idx, p_idx)]
+        onsite_p_matrix_ev = 0.5 * (h_p_raw + h_p_raw.conj().T)
         e_d_mean = float(np.mean(np.real(np.diag(h_d))))
-        e_p_mean = float(np.mean(np.real(np.diag(h0[np.ix_(p_idx, p_idx)]))))
+        e_p_mean = float(np.mean(np.real(np.diag(onsite_p_matrix_ev))))
         raw_charge_transfer = e_d_mean - e_p_mean
         if double_counting == "FLL" and u_dd_ev is not None and n_d_electrons is not None:
             # Zaanen-Sawatzky-Allen bare charge-transfer energy after removing Hartree double counting
@@ -277,23 +336,97 @@ def extract_dp_cluster_parameters_from_wannier(
         else:
             delta_ct_ev = float(raw_charge_transfer)
 
-        # Symmetrized ligand-d hybridization norm across R vectors within first neighbor shell
+        # Accumulate full complex d-p hybridization across R=(0,0,0) and first neighbor shell
+        # Preserve complex phases in R=(0,0,0) (+ NN sum if phase-coherent), plus Hermitianized norms.
+        v_pd_acc = np.zeros((len(d_idx), len(p_idx)), dtype=np.complex128)
         v_sq = np.zeros(len(d_idx), dtype=np.float64)
+        t_pp_sq = 0.0
         for r_idx, r_vec in enumerate(hr.r_vectors):
-            if np.linalg.norm(r_vec) > 2.5:
+            norm_r = float(np.linalg.norm(r_vec))
+            if norm_r > 2.5:
                 continue
-            block = hr.h_r[r_idx][np.ix_(d_idx, p_idx)] / float(hr.degeneracies[r_idx])
+            deg = float(hr.degeneracies[r_idx])
+            block = hr.h_r[r_idx][np.ix_(d_idx, p_idx)] / deg
             v_sq += np.sum(np.abs(block) ** 2, axis=1)
+            if norm_r <= 1.5:
+                v_pd_acc += block
+            if norm_r > 0.0 and norm_r <= 1.5:
+                block_pp = hr.h_r[r_idx][np.ix_(p_idx, p_idx)] / deg
+                t_pp_sq += float(np.sum(np.abs(block_pp) ** 2))
         v_pd_ev = np.sqrt(v_sq)
+        v_pd_matrix_ev = v_pd_acc
+        t_pp_nn_norm_ev = float(np.sqrt(t_pp_sq))
+        # When len(p_idx) == 5 (symmetry-adapted ligand basis), expose directly as complex (5, 5) V_pd
+        if v_pd_acc.shape == (len(d_idx), len(d_idx)):
+            v_pd_5x5_ev = v_pd_acc.copy()
 
     return {
         "crystal_field_hole_ev": np.real(cf_hole),
+        "crystal_field_hole_matrix_ev": np.asarray(cf_hole, dtype=np.complex128),
         "onsite_d_electron_ev": np.real(h_d),
+        "onsite_d_electron_matrix_ev": np.asarray(h_d, dtype=np.complex128),
+        "cf_hermiticity_error_ev": cf_herm_err,
+        "hr_hermiticity_error_ev": hr_herm_err,
+        "t_dd_nn_ev": t_dd_nn_ev,
         "delta_ct_ev": delta_ct_ev,
         "v_pd_ev": v_pd_ev,
+        "v_pd_matrix_ev": v_pd_matrix_ev,
+        "v_pd_5x5_ev": v_pd_5x5_ev,
+        "onsite_p_electron_matrix_ev": onsite_p_matrix_ev,
+        "t_pp_nn_norm_ev": t_pp_nn_norm_ev,
         "double_counting": double_counting,
         "origin": "ab_initio_dft",
         "data_category": "dft_computed",
+    }
+
+
+def audit_ndnio2_chpc_archive(summary_path: str | Path) -> dict[str, Any]:
+    """Audit archived CHPC NdNiO2 DFT/Wannier/TB2J results honestly without modifying CHPC runs."""
+    p = Path(summary_path)
+    raw = json.loads(p.read_text(encoding="utf-8"))
+    qm = raw["qe_afm_vs_fm"]
+    tb = raw["tb2j_afm_32wf"]
+
+    u_input = float(qm["hubbard_u_ni3d_ev"])
+    e_diff_mev = float(qm["e_fm_minus_e_afm_mev"])
+    j1_mev = float(tb["j1_ns_mev"])
+    afm_stable = bool(e_diff_mev > 0.0)
+
+    flags: list[str] = [
+        f"hubbard_u_ni3d_ev={u_input:.3f} eV is an external input assumption (not hp.x DFPT or cRPA).",
+    ]
+    if e_diff_mev < 0.0:
+        flags.append(
+            f"FM state is {abs(e_diff_mev):.2f} meV lower than C-AFM (E_FM - E_AFM = {e_diff_mev:.2f} meV); "
+            f"TB2J J1 = {j1_mev:.2f} meV is evaluated around an energetically metastable AFM reference."
+        )
+    flags.extend(
+        [
+            "CHPC Duo 2FA blocks unattended re-runs; k-grid (6x6x6 -> 10x10x10), ecutwfc (60 -> 90 Ry), "
+            "Nd 4f-in-core vs open-4f pseudopotential sensitivity, U/J scan, and structural relaxation remain unverified."
+        ]
+    )
+
+    return {
+        "material": str(raw.get("material", "NdNiO2")),
+        "source_file": str(p),
+        "source_sha256": AbInitioCacheManifest.hash_file(p),
+        "hubbard_u_ni3d_ev": u_input,
+        "hubbard_u_origin": "explicit_assumption",
+        "hubbard_u_is_assumption": True,
+        "e_fm_minus_e_afm_mev": e_diff_mev,
+        "afm_ground_state_stable": afm_stable,
+        "j1_ns_mev": j1_mev,
+        "w_magmom_ni_bohr": [tb.get("w_magmom_ni1_bohr"), tb.get("w_magmom_ni2_bohr")],
+        "required_convergence_checks": [
+            "hp_x_or_crpa_U_JH_calibration",
+            "kgrid_6x6x6_vs_10x10x10_convergence",
+            "ecutwfc_60_vs_80_90_Ry_convergence",
+            "nd_4f_core_vs_valence_sensitivity",
+            "magnetic_ground_state_with_c_axis_and_orbital_order",
+        ],
+        "audit_flags": flags,
+        "blocked_reason": "CUHK CHPC requires interactive Duo 2FA.",
     }
 
 
@@ -373,6 +506,9 @@ def assemble_ab_initio_rixs_parameters(
     slater_reduction_factor: float = 0.75,
     dry_run: bool = False,
     strict_physics: bool = False,
+    d_orbitals: Sequence[str] = D_ORBITALS,
+    p_orbitals: Sequence[str] | None = None,
+    double_counting: DoubleCountingScheme = "FLL",
 ) -> dict[str, Any]:
     """Assemble provenance-tracked Mode A RIXS microscopic parameters from ab-initio outputs.
 
@@ -472,7 +608,12 @@ def assemble_ab_initio_rixs_parameters(
             )
         else:
             hr = hr_probe
-        extracted = extract_dp_cluster_parameters_from_wannier(hr, d_orbitals=D_ORBITALS)
+        extracted = extract_dp_cluster_parameters_from_wannier(
+            hr,
+            d_orbitals=d_orbitals,
+            p_orbitals=p_orbitals,
+            double_counting=double_counting,
+        )
         cf_diag = np.diag(extracted["crystal_field_hole_ev"]).tolist()
         params["crystal_field_hole_diag_ev"] = ParameterSpec(
             value=[float(x) for x in cf_diag],
@@ -483,6 +624,53 @@ def assemble_ab_initio_rixs_parameters(
             derivation="wannier90_hr_onsite_hole_diag",
             notes=f"Extracted from {hr_p.name}",
         )
+        params["crystal_field_hole_matrix_ev"] = ParameterSpec(
+            value=_encode_complex_matrix(extracted["crystal_field_hole_matrix_ev"]),
+            unit="eV",
+            origin="ab_initio_dft",
+            uncertainty=0.0,
+            output_sha256=hr_sha,
+            derivation="wannier90_hr_onsite_hole_complex_hermitian",
+            notes=f"Full 5x5 complex Hermitian crystal-field matrix from {hr_p.name}",
+        )
+        if extracted.get("delta_ct_ev") is not None:
+            params["delta_ct_ev"] = ParameterSpec(
+                value=float(extracted["delta_ct_ev"]),
+                unit="eV",
+                origin="ab_initio_dft",
+                uncertainty=0.25,
+                output_sha256=hr_sha,
+                derivation="wannier90_hr_charge_transfer",
+            )
+        if extracted.get("v_pd_ev") is not None:
+            params["v_pd_mean_ev"] = ParameterSpec(
+                value=[float(x) for x in extracted["v_pd_ev"]],
+                unit="eV",
+                origin="ab_initio_dft",
+                uncertainty=0.10,
+                output_sha256=hr_sha,
+                derivation="wannier90_hr_pd_hybridization_norm",
+            )
+        if extracted.get("v_pd_5x5_ev") is not None:
+            params["v_pd_matrix_ev"] = ParameterSpec(
+                value=_encode_complex_matrix(extracted["v_pd_5x5_ev"]),
+                unit="eV",
+                origin="ab_initio_dft",
+                uncertainty=0.0,
+                output_sha256=hr_sha,
+                derivation="wannier90_hr_pd_hybridization_complex_5x5",
+            )
+            # A larger p block needs an explicit projection to the cluster's five ligand orbitals.
+            p_mat = np.asarray(extracted["onsite_p_electron_matrix_ev"], dtype=np.complex128)
+            p_traceless = -(p_mat - float(np.trace(p_mat).real / p_mat.shape[0]) * np.eye(p_mat.shape[0]))
+            params["ligand_onsite_matrix_ev"] = ParameterSpec(
+                value=_encode_complex_matrix(p_traceless),
+                unit="eV",
+                origin="ab_initio_dft",
+                uncertainty=0.0,
+                output_sha256=hr_sha,
+                derivation="wannier90_hr_ligand_onsite_complex_hermitian",
+            )
     else:
         params["crystal_field_hole_diag_ev"] = ParameterSpec(
             value=[0.35, 1.45, 1.45, 0.0, 1.30] if "La3Ni2O7" in str(wd or "") else [1.60, 1.90, 1.90, 0.0, 1.75],

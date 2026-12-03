@@ -61,6 +61,45 @@ class Wannier90Hamiltonian:
         h0 = self.hopping((0, 0, 0))
         return 0.5 * (h0 + h0.conj().T)
 
+    def check_hermiticity(self) -> float:
+        """Return the largest elementwise residual H(R)/g(R) - H(-R)†/g(-R), counting absent hoppings as zero."""
+        r_map = {tuple(int(x) for x in r): i for i, r in enumerate(self.r_vectors)}
+        max_err = 0.0
+        for idx, r_vec in enumerate(self.r_vectors):
+            key = (int(r_vec[0]), int(r_vec[1]), int(r_vec[2]))
+            neg_key = (-key[0], -key[1], -key[2])
+            h_fwd = self.h_r[idx] / float(self.degeneracies[idx])
+            neg_idx = r_map.get(neg_key)
+            if neg_idx is not None:
+                h_fwd = h_fwd - self.h_r[neg_idx].conj().T / float(self.degeneracies[neg_idx])
+            max_err = max(max_err, float(np.max(np.abs(h_fwd))))
+        return float(max_err)
+
+    def transform_basis(
+        self,
+        unitary: np.ndarray,
+        *,
+        new_orbital_labels: Sequence[str] | None = None,
+    ) -> Wannier90Hamiltonian:
+        """Apply a complex orbital-basis unitary gauge transformation H'(R) = U^dag H(R) U."""
+        u = np.asarray(unitary, dtype=np.complex128)
+        if u.shape != (self.num_wann, self.num_wann):
+            raise ValueError(
+                f"Expected unitary of shape ({self.num_wann}, {self.num_wann}), got {u.shape}."
+            )
+        unit_err = float(np.max(np.abs(u.conj().T @ u - np.eye(self.num_wann))))
+        if unit_err > 1e-8:
+            raise ValueError(f"Basis transform matrix is not unitary (max error {unit_err:.3e}).")
+        h_rot = np.einsum("ia,rij,jb->rab", u.conj(), self.h_r, u)
+        return Wannier90Hamiltonian(
+            num_wann=self.num_wann,
+            r_vectors=self.r_vectors.copy(),
+            degeneracies=self.degeneracies.copy(),
+            h_r=h_rot,
+            orbital_labels=tuple(new_orbital_labels) if new_orbital_labels is not None else self.orbital_labels,
+            header=f"{self.header} [basis_rotated]",
+        )
+
     def bloch_hamiltonian(self, k_rlu: np.ndarray) -> np.ndarray:
         """Compute Bloch Hamiltonian H(k) = sum_R (H(R)/g(R)) exp(i * 2*pi * k . R) in eV."""
         k_arr = np.asarray(k_rlu, dtype=np.float64)

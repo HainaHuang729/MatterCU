@@ -15,6 +15,9 @@ from mattercu.structure.crystal import Material, Site
 RY_TO_EV: float = 13.605693122994
 BOHR_TO_ANGSTROM: float = 0.529177210903
 KBAR_TO_GPA: float = 0.1
+THZ_TO_MEV: float = 4.135667696
+CM1_TO_MEV: float = 0.12398419843320026
+CM1_TO_THZ: float = 0.0299792458
 
 # Standard atomic masses [u] for common quantum-material elements
 _ATOMIC_MASSES: dict[str, float] = {
@@ -553,3 +556,151 @@ def run_qe_scf(
     )
     Path(output_path).write_text(proc.stdout, encoding="utf-8")
     return parse_qe_scf_output(output_path)
+
+
+def generate_qe_ph_input(
+    prefix: str,
+    outdir: str = "./tmp",
+    tr2_ph: float = 1e-14,
+    qpoint: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    ldisp: bool = False,
+    nq: tuple[int, int, int] | None = None,
+    fildyn: str | None = None,
+    epsil: bool = False,
+    alpha_mix: float = 0.3,
+) -> str:
+    """Generate a Quantum ESPRESSO DFPT `ph.x` input file."""
+    dyn_name = fildyn or f"{prefix}.dyn"
+    lines = [
+        "&INPUTPH",
+        f"  prefix = '{prefix}',",
+        f"  outdir = '{outdir}',",
+        f"  tr2_ph = {float(tr2_ph):.1e},",
+        f"  epsil = {'.true.' if epsil else '.false.'},",
+        f"  fildyn = '{dyn_name}',",
+        f"  alpha_mix(1) = {float(alpha_mix):.3f},",
+    ]
+    if ldisp:
+        nq_eff = nq or (2, 2, 2)
+        lines.extend(
+            [
+                "  ldisp = .true.,",
+                f"  nq1 = {int(nq_eff[0])},",
+                f"  nq2 = {int(nq_eff[1])},",
+                f"  nq3 = {int(nq_eff[2])},",
+                "/",
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                "/",
+                f"{float(qpoint[0]):.6f} {float(qpoint[1]):.6f} {float(qpoint[2]):.6f}",
+            ]
+        )
+    return "\n".join(lines) + "\n"
+
+
+def generate_qe_dynmat_input(
+    fildyn: str,
+    asr: str = "crystal",
+    filout: str | None = None,
+) -> str:
+    """Generate a Quantum ESPRESSO `dynmat.x` input file with acoustic sum rule."""
+    lines = [
+        "&INPUT",
+        f"  fildyn = '{fildyn}',",
+        f"  asr = '{asr}',",
+    ]
+    if filout:
+        lines.append(f"  filout = '{filout}',")
+    lines.append("/")
+    return "\n".join(lines) + "\n"
+
+
+def _parse_qe_freq_lines(text: str) -> list[dict[str, Any]]:
+    pat = re.compile(
+        r"freq\s*\(\s*(\d+)\s*\)\s*=\s*([-+]?\d+\.\d+)\s*\[THz\]\s*=\s*([-+]?\d+\.\d+)\s*\[cm-1\](?:[^\S\r\n]*(.*))?",
+        re.IGNORECASE,
+    )
+    modes: list[dict[str, Any]] = []
+    for m in pat.finditer(text):
+        thz = float(m.group(2))
+        cm1 = float(m.group(3))
+        extra = (m.group(4) or "").strip()
+        modes.append(
+            {
+                "mode_index": int(m.group(1)),
+                "freq_thz": thz,
+                "freq_cm1": cm1,
+                "freq_mev": float(thz * THZ_TO_MEV),
+                "irrep_or_activity": extra,
+            }
+        )
+    return modes
+
+
+def parse_qe_ph_output(path: str | Path, imaginary_tol_thz: float = 0.05) -> dict[str, Any]:
+    """Parse QE ph.x frequencies and convergence. The Gamma screen assumes translations within tolerance."""
+    text = Path(path).read_text(encoding="utf-8")
+    modes = _parse_qe_freq_lines(text)
+    if not modes:
+        raise ValueError(f"No phonon mode frequencies found in QE ph.x output {path}.")
+    freqs_thz = [m["freq_thz"] for m in modes]
+    # At Gamma, unstable optical modes can sort below the near-zero translations.
+    n_imag_opt = sum(1 for f in freqs_thz if f < -imaginary_tol_thz)
+    return {
+        "n_modes": len(modes),
+        "modes": modes,
+        "frequencies_thz": freqs_thz,
+        "frequencies_mev": [m["freq_mev"] for m in modes],
+        "frequencies_cm1": [m["freq_cm1"] for m in modes],
+        "min_frequency_thz": float(min(freqs_thz)),
+        "max_frequency_mev": float(max(m["freq_mev"] for m in modes)),
+        "n_imaginary_optical": n_imag_opt,
+        "dynamically_stable_gamma": bool(n_imag_opt == 0),
+        "converged": "JOB DONE" in text,
+        "method": "qe_dfpt_ph",
+        "data_category": "dft_computed",
+    }
+
+
+def parse_qe_dynmat_output(path: str | Path, imaginary_tol_thz: float = 0.05) -> dict[str, Any]:
+    """Parse ASR-imposed Gamma phonon modes from QE `dynmat.x` stdout/modes output."""
+    text = Path(path).read_text(encoding="utf-8")
+    # dynmat.x prints `mode   [cm-1]    [THz]      IR` table in stdout AND `freq (...) = ... [THz] = ... [cm-1]` in .modes
+    modes = _parse_qe_freq_lines(text)
+    if not modes:
+        pat_tbl = re.compile(
+            r"^[^\S\r\n]*(\d+)[^\S\r\n]+([-+]?\d+\.\d+)[^\S\r\n]+([-+]?\d+\.\d+)(?:[^\S\r\n]+(.*))?$",
+            re.MULTILINE,
+        )
+        for m in pat_tbl.finditer(text):
+            cm1 = float(m.group(2))
+            thz = float(m.group(3))
+            modes.append(
+                {
+                    "mode_index": int(m.group(1)),
+                    "freq_cm1": cm1,
+                    "freq_thz": thz,
+                    "freq_mev": float(thz * THZ_TO_MEV),
+                    "irrep_or_activity": (m.group(4) or "").strip(),
+                }
+            )
+    if not modes:
+        raise ValueError(f"No phonon modes found in QE dynmat.x output {path}.")
+    freqs_thz = [m["freq_thz"] for m in modes]
+    n_imag_opt = sum(1 for f in freqs_thz if f < -imaginary_tol_thz)
+    return {
+        "n_modes": len(modes),
+        "modes": modes,
+        "frequencies_thz": freqs_thz,
+        "frequencies_mev": [m["freq_mev"] for m in modes],
+        "frequencies_cm1": [m["freq_cm1"] for m in modes],
+        "min_frequency_thz": float(min(freqs_thz)),
+        "max_frequency_mev": float(max(m["freq_mev"] for m in modes)),
+        "n_imaginary_optical": n_imag_opt,
+        "dynamically_stable_gamma": bool(n_imag_opt == 0),
+        "method": "qe_dfpt_dynmat_asr",
+        "data_category": "dft_computed",
+    }
