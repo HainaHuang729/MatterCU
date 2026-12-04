@@ -7,6 +7,20 @@ from typing import Any
 
 _LAZY_MAP: dict[str, tuple[str, str]] = {
     **{
+        name: ("mattercu.contracts.sc", name)
+        for name in (
+            "TcMeasurement",
+            "DatasetSourceManifest",
+            "MaterialConditionRecord",
+            "FrozenSplitProtocol",
+            "DatabaseAuditEntry",
+            "DescriptorSpec",
+            "FeatureRecord",
+            "BenchmarkComparisonRecord",
+            "FingerprintBatchResult",
+        )
+    },
+    **{
         name: ("mattercu.contracts.discovery", name)
         for name in (
             "DefectSpec",
@@ -101,7 +115,7 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
 }
 
 _SUBMODULES = frozenset(
-    {"correlated", "discovery", "geometry", "prediction_config", "quantum_solver", "records", "schemas"}
+    {"correlated", "discovery", "geometry", "prediction_config", "quantum_solver", "records", "sc", "schemas"}
 )
 
 __all__ = list(_LAZY_MAP.keys())

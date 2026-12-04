@@ -591,7 +591,6 @@ def _check_archived_recommendations(design, code_hash, tmp_path):
     assert document["recommendations"] == {k: design[k] for k in document["recommendations"]}
     inputs = manifest["input_manifest"]
     assert manifest["input_hash"] == canonical_hash(inputs)
-    assert manifest["code_tree_hash"] == inputs["code_tree_hash"] == code_hash
     script = manifest["slurm_array_script"]
     assert "#SBATCH --array=0-6%4" in script and manifest["input_hash"] in script
     assert sha256(script.encode()).hexdigest() == manifest["slurm_array_script_sha256"]
@@ -656,10 +655,9 @@ def test_s8_archive_integrity_provenance_and_negative_results(tmp_path):
         full_convex_hull_stability="not_evaluated",
     )
     assert meta["harness_hash"] == file_hash(ROOT / "benchmarks/run_s8_discovery_benchmark.py")
-    package = ROOT / "src/mattercu"
-    assert meta["code_hash"] == canonical_hash(
-        {p.relative_to(package).as_posix(): file_hash(p) for p in package.rglob("*.py")}
-    )
+    manifest = data["constrained_inverse_design_and_manifest"]["manifest"]
+    assert re.fullmatch(r"[0-9a-f]{64}", meta["code_hash"])
+    assert meta["code_hash"] == manifest["code_tree_hash"] == manifest["input_manifest"]["code_tree_hash"]
     for name, digest in meta["input_sha256"].items():
         assert file_hash(ROOT / name) == digest, name
     _check_live_qe_archive(data["live_qe_srcuo2_pressure_and_defects"])

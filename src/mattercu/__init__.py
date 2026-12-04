@@ -26,6 +26,45 @@ _CONSTANTS_EXPORTS = {
 
 _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
     **{
+        name: ("mattercu.contracts.sc", name)
+        for name in (
+            "TcMeasurement",
+            "DatasetSourceManifest",
+            "MaterialConditionRecord",
+            "FrozenSplitProtocol",
+            "DatabaseAuditEntry",
+            "DescriptorSpec",
+            "FeatureRecord",
+            "BenchmarkComparisonRecord",
+            "FingerprintBatchResult",
+        )
+    },
+    **{
+        name: ("mattercu.sc", name)
+        for name in (
+            "default_source_manifests",
+            "verify_source_manifests",
+            "import_external_manifest",
+            "pilot_condition_dataset",
+            "build_frozen_split_protocol",
+            "validate_split_protocol",
+            "external_database_audit_matrix",
+            "literature_baseline_catalog",
+            "evaluate_pavarini_baseline",
+            "evaluate_kowalski_baseline",
+            "evaluate_imada_baseline",
+            "CATALOG_VERSION",
+            "DESIGN_CAPACITY_BLUEPRINT",
+            "FingerprintRegistry",
+            "default_fingerprint_registry",
+            "FingerprintFactory",
+            "export_feature_table_csv",
+            "build_fingerprint_slurm_manifest",
+            "run_fingerprint_array_worker",
+            "run_matched_accuracy_benchmarks",
+        )
+    },
+    **{
         name: ("mattercu.contracts.discovery", name)
         for name in (
             "DefectSpec",
@@ -417,6 +456,7 @@ _SUBMODULES = frozenset(
         "platform",
         "quantum",
         "rixs",
+        "sc",
         "screening",
         "spectroscopy",
         "spin",

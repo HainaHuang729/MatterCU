@@ -884,3 +884,102 @@ The archive preserves the elapsed time of the full run immediately before the ch
 ```text
 387 passed, 27 skipped, 4 warnings in 210.07s (0:03:30)
 ```
+
+<a id="sc0-sc1-fingerprint-atlas"></a>
+
+## 28. MatterCU-SC Phase SC0 & SC1 (FP0/FP1): superconducting condition protocol, external database audit, high-fidelity fingerprint catalog & matched-accuracy pilot (Issues #18, #19)
+
+The pilot resolves **439 of 864** condition–descriptor pairs. Five matched-accuracy gates passed, the NdNiO2 cross-archive Wannier comparison failed, and EPC/pairing remains deferred to SC3. The FP0/FP1 pilot claims no universal $T_c$ formula, macroscopic $T_c$ prediction or experimental discovery. Its coverage does not establish superiority over mature external databases. [SC0/SC1 archive](../benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json) · [benchmark driver](../benchmarks/run_sc0_sc1_atlas_benchmark.py)
+
+### 28.1 Conditions, sources and frozen split
+
+SC0 verifies the SHA-256 of 18 bundled files and records 12 metadata-only sources. The 15 experimental conditions span nine independent parents. Each measured transition retains its criterion and uncertainty. Each censored observation retains its measurement floor. The sixteenth condition is a virtual SrCuO2 cell at −1% biaxial strain. The archive preserves the structure used for each specimen, including parent-cell proxies for doped films and the ordered $x=0.25$ model used for nominal $x=0.10$ SLCO. [Condition register and source manifests](../src/mattercu/sc/dataset.py) · [SC0 protocol tests](../tests/test_sc0_dataset_and_protocol.py)
+
+| Frozen assignment | Conditions | Measured / censored / unknown | Parent compounds |
+| --- | ---: | ---: | --- |
+| Discovery | 8 | 3 / 5 / 0 | La2CuO4, La3Ni2O7, NdNiO2, SmNiO2, α-Fe2O3 |
+| Independent holdout | 7 | 3 / 4 / 0 | SrCuO2, PrNiO2, La4Ni3O10, EuAl4 |
+| Excluded virtual scan | 1 | 0 / 0 / 1 | SrCuO2 |
+
+The frozen protocol SHA-256 is `017d5dd9b45149465d4cdd1e6f8d5bf28cb4834575b0219acfdb734aa98a38b0`. Within-family validation has three leave-one-parent-out nickelate folds. The cross-family holdouts identify the cuprates, nickelates and intermetallic control separately. Moving one NdNiO2 condition across the split and admitting the virtual scan to the experimental holdout each raised `SplitLeakageError`. Attaching a measured transition to the virtual cell and encoding a censored transition as zero each raised `ValueError`. The descriptor contract raised `ProvenanceViolationError` for both `T/Tc` normalization and a `tc_normalized` input. [Split assignments and negative controls](../benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json) · [measurement and descriptor contracts](../src/mattercu/contracts/sc.py)
+
+### 28.2 External audit and literature comparators
+
+The eight audit entries cover SuperCon/Stanev, 3DSC, SuperBand, Materials Project, JARVIS-DFT/EPC, Materials Cloud EPC, MAGNDATA and specialist many-body spectroscopy software. Each entry identifies the release, count definition, methods, licensing and gaps. For example, 3DSC records structural matches and derived band gaps, while SuperBand provides computed bands. The specialist entry distinguishes published example artifacts from software capability for a matched cohort. All three literature comparators carry `non_original_literature_baseline`. [FP0 audit and definitions](../src/mattercu/sc/audit.py) · [full matrix and evaluated conditions](../benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json)
+
+| Comparator | Pilot condition | Evaluated quantity | Scope |
+| --- | --- | --- | --- |
+| Pavarini | NdNiO2 parent and parent-cell film proxy | $r=0.169643$, absolute hopping ratio 0.256757 | With $t=-0.370$ eV and $t'=0.095$ eV, $r=\lvert t'\rvert/(\lvert t\rvert+2\lvert t'\rvert)$. Nickelate analogue of a cuprate trend. |
+| Kowalski | SrCuO2 parent | CT-window onset 3.292330 eV, 0.029063 holes per planar $p_\sigma$ orbital | Local CuO4 projection. The $B_{1g}$ ligand contributes 0.116253 holes shared over four planar orbitals. The bulk three-band charge gap and total oxygen occupation remain unresolved. |
+| Imada | La3Ni2O7 reference cell, SLCO ordered proxy | $U/\lvert t_1\rvert=21.372067$ and 22.470450, respectively | Projector-dependent $hp.x$ interaction and active-orbital hopping. Both bilayer pressure rows reuse the reference-cell values. |
+
+### 28.3 FP1 coverage and selected observables
+
+The design blueprint allocates 595 possible descriptors across ten categories. It sets no required training dimension. The pilot registers **54 descriptors** comprising 49 implemented, one verified and four planned. The 439 applicable slots include 389 live computations and 50 archived values. [Versioned catalog](../src/mattercu/sc/catalog.py) · [per-condition feature hashes, observables and diagnostics](../benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json)
+
+| Tier | Descriptors | Applicable | Live / reused | Missing upstream | Not applicable | Planned |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| L0 | 14 | 199 | 199 / 0 | 6 | 19 | 0 |
+| L1 | 15 | 54 | 22 / 32 | 155 | 31 | 0 |
+| L2 | 21 | 186 | 168 / 18 | 116 | 34 | 0 |
+| L3 | 4 | 0 | 0 / 0 | 0 | 0 | 64 |
+| **Total** | **54** | **439** | **389 / 50** | **277** | **84** | **64** |
+
+Six L0 values are `missing_upstream` because the simplified CIFs omit oxygen sites, including outer apical positions. Apical distance and coordination number are each unresolved for ambient La3Ni2O7 and for La4Ni3O10 at 0 and 69 GPa. Of the **277** missing upstream slots, 155 occur at L1 and 116 at L2. Condition-matched QE/Wannier90/TB2J calculations for PrNiO2, SmNiO2 and La4Ni3O10 are absent from the bundled inputs and deferred to FP2 live HPC. The **84** `not_applicable` slots include apical distances in infinite-layer cells, oxide-network descriptors for EuAl4 and Cu/Ni-edge RIXS/XAS in hematite. [Geometry and oxygen-site checks](../src/mattercu/sc/_geometry.py) · [input inventory](../src/mattercu/sc/_inputs.py)
+
+Each condition has four planned L3 slots. `epc_lambda_ep` and `epc_omega_log_k` require an Eliashberg spectrum. `pair_chi_dwave_300k` and `pair_lambda_leading_300k` require a converged pairing solver at a fixed absolute **300 K**. All 64 values are null. The live run produced ten raw spectrum NPZs, nine for Cu/Ni conditions and one for the hematite spin model. The table gives the highest LSWT mode at X, intrinsic RIXS fractions in the $dd$ and CT windows, and the model XAS satellite fraction. [Spectral definitions](../src/mattercu/sc/_spectra.py) · [raw artifact fingerprints](../benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json)
+
+| Ambient reference | TM–O distance (Å) | $J_1$ (meV) | Minimum Γ optical mode (cm⁻¹) | X magnon (meV) | RIXS $dd$ / CT fractions | XAS satellite fraction |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SrCuO2 | 1.9635 | 174.272 | 145.50 | 348.544 | 0.88135 / 0.11865 | 0.02448 |
+| NdNiO2 | 1.9600 | 30.000 | unavailable | 76.000 | 0.85842 / 0.14158 | 0.02621 |
+| La3Ni2O7 proxy | 1.9165 | 82.949 | 95.80 (projected $c$ axis) | 227.337 | 0.73286 / 0.26714 | 0.06121 |
+| α-Fe2O3 | 1.9441 | 8.000 | unavailable | 37.341 | inapplicable | inapplicable |
+
+### 28.4 Matched-accuracy comparisons
+
+The seven records cover five domains. Each scored gate stores both sets of coordinates and their maximum absolute difference. The error budgets distinguish discretization, parameter conventions, physical-model scope and experimental-sample effects. [Gate implementations](../src/mattercu/sc/benchmarks.py) · [reference values, tolerances and caveats](../benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json)
+
+| System and comparison | Maximum error | Tolerance | Result |
+| --- | ---: | ---: | --- |
+| CIF geometry under rotation, permutation and supercell expansion | $2.84\times10^{-14}$ in native units | $10^{-10}$ | Passed |
+| NdNiO2 compact Wannier Hamiltonian vs CHPC five-WF archive | **0.659167 eV** | $10^{-5}$ eV | **Failed** |
+| NdNiO2 inverse Fourier moments vs rows of the same input | $4.44\times10^{-16}$ eV | $10^{-5}$ eV | Passed |
+| Square and bilayer harmonic LSWT vs analytic branches | $7.78\times10^{-13}$ meV | $10^{-9}$ meV | Passed |
+| SrCuO2 five-WF ionic multiplet and $dd$ peak vs EDRIXS | 0.003074 eV | 0.01 eV | Passed |
+| Ni2O11 archived XAS peak readback | **0 eV** | $10^{-9}$ eV | Passed |
+| EPC and finite-temperature pairing | unavailable | unset | `not_implemented_deferred` to SC3 |
+
+The compact NdNiO2 input gives the $d_{xz},d_{yz}$ crystal-field splitting as 2.200000 eV. The CHPC `nm_5wf_crystal_field_and_edrixs` block gives 1.540833 eV. The two archives use different downfolded coefficients and orbital conventions. Matching the orbital labels and the energy zero still leaves the 0.659167 eV discrepancy. The same-input pass isolates the Fourier and parser arithmetic. [Bundled Wannier Hamiltonian](../data/electronic/ndnio2_wannier90_hr.dat) · [CHPC five-WF reference](../benchmarks/results/abinitio_ndnio2_chpc_summary.json)
+
+For SrCuO2, the matched five-WF ionic $dd$ pole is 1.436926 eV versus the archived 1.44 eV peak. Explicit ligand mixing in the 11-WF model moves the pole to 0.750253 eV, an active-space shift of **-0.686673 eV**. For Ni2O11, both archived parameter sets reproduce their tabulated sigma peaks (852.35 and 853.20 eV) on readback. A fresh full 658,008-state, 32-rank bilayer EDRIXS calculation remains deferred. [SrCuO2 ab-initio reference](../benchmarks/results/abinitio_srcuo2_phy_summary.json) · [Ni2O11 curves and peak table](../benchmarks/results/issue6_m1_ni2o11_edrixs_reproduction.json)
+
+### 28.5 Reproduction and local verification
+
+The run used Python 3.11.7, NumPy 1.26.4 and SciPy 1.11.4 with one BLAS thread. Seed 1901 fixes which NPZ byte is flipped in each tampering control. The structure gate retains its registered permutation seed of 19. Fresh local processes ran the generated Slurm entry point for SrCuO2, NdNiO2 and hematite with `#SBATCH --array=0-2%1`. All three condition hashes and all 162 worker feature hashes matched the serial pilot. The verifier detected three deliberately corrupted NPZ copies, and the worker restored each original digest from its checksummed shard. The archive-run manifest input hash is `65389bc6423ba4a24a489d9e1f3779aa050630fd562a496e92cd145f12505ed3`. [Worker and manifest builder](../src/mattercu/sc/factory.py) · [replay and tampering assertions](../tests/test_sc1_fingerprint_atlas_and_benchmarks.py)
+
+Replay recomputes all 864 records and hashes the ten regenerated NPZ files. The spectral kernel evaluates squared complex amplitudes as the sum of squared real and imaginary parts. This removed a last-bit dependence on the complex-magnitude routine observed in fresh processes. It restores the measured tier timings before checking the batch hash. Each worker validates the current package and task keys. Replay reconstructs the historical manifest hash from its recorded code identity and the current scientific inputs. The archive also preserves the measured pre-pin pytest transcript summary. The optional `--manifest-dir` exports the runnable array and all ten NPZs. [Deterministic driver](../benchmarks/run_sc0_sc1_atlas_benchmark.py) · [archive and verification snapshot](../benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json)
+
+```sh
+replay=$(mktemp)
+.venv/bin/python benchmarks/run_sc0_sc1_atlas_benchmark.py --output "$replay"
+cmp benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json "$replay"
+rm "$replay"
+set -- benchmarks/run_sc0_sc1_atlas_benchmark.py src/mattercu/contracts/sc.py src/mattercu/sc \
+    tests/test_sc0_dataset_and_protocol.py tests/test_sc1_fingerprint_atlas_and_benchmarks.py
+ruff check "$@"
+ruff format --check --line-length 110 "$@"
+VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH="$PWD/src" .venv/bin/python -m pytest -q
+```
+
+The pinned archive SHA-256 is `d2f9e66d7e66a12f2cbc5d5b840d4c4227dd3ef41e5cc17777c2d5b0593374aa`. The archive preserves the full-suite measurement immediately before the checksum was pinned. Its transcript ended with
+
+```text
+461 passed, 27 skipped, 4 warnings in 195.08s (0:03:15)
+```
+
+The default replay matched the sealed bytes in a clean checkout. Adding an unrelated SC module changed the live Slurm manifest hash and reproduced the same archive bytes. Ruff lint exited 0 and the 110-column format check reported `13 files already formatted`. All 27 skips concern optional backends. The four warnings concern the legacy `nickelsim` import or CLI. The full suite after pinning the checksum and adding this section reported
+
+```text
+461 passed, 27 skipped, 4 warnings in 186.07s (0:03:06)
+```
