@@ -1,0 +1,606 @@
+{
+  "data_category": "dft_computed",
+  "parameter_source": "ab_initio",
+  "material": "SmNiO2",
+  "space_group": "P4/mmm",
+  "lattice_ang": {
+    "a": 3.91,
+    "c": 3.25
+  },
+  "cluster": "phy-gpus",
+  "software": {
+    "qe": "7.2",
+    "wannier90": "3.1.0",
+    "tb2j": "0.9.22"
+  },
+  "pseudopotentials_sha256": {
+    "Sm.pbe-spdn-kjpaw_psl.1.0.0.UPF": "c0b8638b80bf13829b412cf2061c563c424190a85732be2983f0b2f9bf61d70a",
+    "Ni.pbe-spn-kjpaw_psl.1.0.0.UPF": "f06a3d4b3c29540dd0455c0e4dc99a7021cd5ba36458bc0e13ab9cd3a27efc5a",
+    "O.pbe-n-kjpaw_psl.1.0.0.UPF": "6d4f573d1f5d8fab1d334ed76fefbac21fdbb2c406af7f85ab8c6aab0e84ccc0"
+  },
+  "uc_scf_pbe": {
+    "etot_ry": -1040.53679321,
+    "fermi_energy_ev": 14.4879,
+    "kgrid": [
+      8,
+      8,
+      6
+    ],
+    "ecutwfc_ry": 60.0
+  },
+  "hp_x": {
+    "u_ni3d_ev": 9.3775,
+    "qgrid": [
+      2,
+      2,
+      2
+    ],
+    "method": "qe_hp_dfpt_linear_response"
+  },
+  "wannier_5wf": {
+    "omega_total_ang2": 6.204864379,
+    "omega_od_ang2": 0.0730026,
+    "orbital_labels": [
+      "dz2",
+      "dxz",
+      "dyz",
+      "dx2-y2",
+      "dxy"
+    ],
+    "onsite_electron_ev": [
+      12.916134,
+      13.202982,
+      13.202982,
+      14.757759,
+      13.266788
+    ],
+    "cf_hole_diag_ev": [
+      1.8416250000000005,
+      1.5547769999999996,
+      1.5547769999999996,
+      0.0,
+      1.490971
+    ],
+    "t_nn_x_dx2y2_ev": -0.369727,
+    "t_nnn_dx2y2_ev": 0.096084,
+    "t_nn_z_dz2_ev": -0.358278
+  },
+  "wannier_11wf": {
+    "omega_total_ang2": 9.554154341,
+    "omega_od_ang2": 0.175134625,
+    "onsite_d_electron_ev": [
+      12.789306,
+      12.830516,
+      12.830516,
+      13.426418,
+      12.675994
+    ],
+    "onsite_p_electron_ev": [
+      9.618566,
+      8.953768,
+      9.520852,
+      9.618566,
+      9.520852,
+      8.953768
+    ],
+    "bare_cf_hole_diag_ev": [
+      0.6371120000000001,
+      0.5959020000000006,
+      0.5959020000000006,
+      0.0,
+      0.7504240000000006
+    ],
+    "t_dz2_ox_px_ev": -0.267839,
+    "t_dxz_ox_pz_ev": -0.819931,
+    "t_dx2y2_ox_px_ev": 1.287555,
+    "t_dxy_ox_py_ev": -0.768345
+  },
+  "wannier_16wf": {
+    "omega_total_ang2": 18.741177285,
+    "omega_od_ang2": 0.534772771,
+    "projections": [
+      "Ni:d",
+      "Sm:d",
+      "O:p"
+    ],
+    "onsite_ni_d_ev": [
+      13.157367,
+      12.905797,
+      12.905797,
+      13.489716,
+      12.744176
+    ],
+    "onsite_sm_d_ev": [
+      16.499402,
+      18.276541,
+      18.276541,
+      17.959729,
+      16.314668
+    ],
+    "t_nidz2_smdz2_000_ev": 0.128152,
+    "max_abs_ni_sm_ev": 0.22177,
+    "t_nn_z_dz2_ev": -0.15633
+  },
+  "supercell_scf": {
+    "supercell": [
+      [
+        1,
+        1,
+        0
+      ],
+      [
+        -1,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ]
+    ],
+    "scf_kgrid": [
+      6,
+      6,
+      6
+    ],
+    "u5": {
+      "hubbard_u_ev": 5.0,
+      "cafm": {
+        "total_energy_ry": -2080.84190592,
+        "fermi_energy_ev": 13.672,
+        "total_mag_bohr": 0.0,
+        "abs_mag_bohr": 2.25
+      },
+      "fm": {
+        "total_energy_ry": -2080.84574829,
+        "fermi_energy_ev": 14.3439,
+        "total_mag_bohr": 1.79,
+        "abs_mag_bohr": 1.98
+      },
+      "e_fm_minus_e_cafm_mev": -52.27810708230495
+    },
+    "udft_hp": {
+      "hubbard_u_ev": 9.3775,
+      "cafm": {
+        "total_energy_ry": -2080.69464665,
+        "fermi_energy_ev": 13.0571,
+        "total_mag_bohr": 0.0,
+        "abs_mag_bohr": 2.14
+      },
+      "fm": {
+        "total_energy_ry": -2080.70231235,
+        "fermi_energy_ev": 14.1136,
+        "total_mag_bohr": 1.81,
+        "abs_mag_bohr": 2.03
+      },
+      "e_fm_minus_e_cafm_mev": -104.29716177240941
+    }
+  },
+  "tb2j_32wf": {
+    "u5_froz_k13": {
+      "note": "Primary converged 32-WF C-AFM PBE+U=5.0 eV with frozen window [3.172, 14.772] eV and TB2J kmesh 13x13x13",
+      "omega_total_ang2": 34.802206757,
+      "omega_od_ang2": 1.053738295,
+      "atoms": {
+        "Ni1": {
+          "w_charge": 8.9499,
+          "w_magmom_bohr": 0.9289
+        },
+        "Ni2": {
+          "w_charge": 8.9497,
+          "w_magmom_bohr": -0.9285
+        },
+        "total_w_charge": 42.0664,
+        "total_w_magmom_bohr": 0.0001
+      },
+      "shells": [
+        {
+          "distance_ang": 3.25,
+          "n_directed_bonds": 4,
+          "j_tb2j_mean_mev": -0.2147,
+          "j_ns_mean_mev": 1.7176,
+          "j_ns_min_mev": 1.6832,
+          "j_ns_max_mev": 1.752
+        },
+        {
+          "distance_ang": 3.91,
+          "n_directed_bonds": 8,
+          "j_tb2j_mean_mev": -7.843925,
+          "j_ns_mean_mev": 62.7514,
+          "j_ns_min_mev": 62.7512,
+          "j_ns_max_mev": 62.752
+        },
+        {
+          "distance_ang": 5.084,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.0007875000000000002,
+          "j_ns_mean_mev": 0.006300000000000002,
+          "j_ns_min_mev": 0.0056,
+          "j_ns_max_mev": 0.0064
+        },
+        {
+          "distance_ang": 5.53,
+          "n_directed_bonds": 8,
+          "j_tb2j_mean_mev": -0.072,
+          "j_ns_mean_mev": 0.576,
+          "j_ns_min_mev": 0.5568,
+          "j_ns_max_mev": 0.5952
+        },
+        {
+          "distance_ang": 6.414,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.0049250000000000006,
+          "j_ns_mean_mev": 0.039400000000000004,
+          "j_ns_min_mev": 0.0392,
+          "j_ns_max_mev": 0.04
+        },
+        {
+          "distance_ang": 6.5,
+          "n_directed_bonds": 4,
+          "j_tb2j_mean_mev": 0.038849999999999996,
+          "j_ns_mean_mev": -0.31079999999999997,
+          "j_ns_min_mev": -0.32,
+          "j_ns_max_mev": -0.3016
+        },
+        {
+          "distance_ang": 7.585,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.009037499999999999,
+          "j_ns_mean_mev": 0.07229999999999999,
+          "j_ns_min_mev": 0.072,
+          "j_ns_max_mev": 0.0728
+        },
+        {
+          "distance_ang": 7.82,
+          "n_directed_bonds": 8,
+          "j_tb2j_mean_mev": 0.05235000000000001,
+          "j_ns_mean_mev": -0.41880000000000006,
+          "j_ns_min_mev": -0.4192,
+          "j_ns_max_mev": -0.4184
+        },
+        {
+          "distance_ang": 8.468,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.0012,
+          "j_ns_mean_mev": 0.0096,
+          "j_ns_min_mev": 0.0096,
+          "j_ns_max_mev": 0.0096
+        },
+        {
+          "distance_ang": 8.534,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.0026499999999999996,
+          "j_ns_mean_mev": 0.021199999999999997,
+          "j_ns_min_mev": 0.0208,
+          "j_ns_max_mev": 0.0216
+        },
+        {
+          "distance_ang": 8.743,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.0035000000000000014,
+          "j_ns_mean_mev": 0.02800000000000001,
+          "j_ns_min_mev": 0.028,
+          "j_ns_max_mev": 0.028
+        }
+      ]
+    },
+    "u5_froz_k9": {
+      "note": "kmesh 9x9x9 convergence check",
+      "atoms": {
+        "Ni1": {
+          "w_charge": 8.9475,
+          "w_magmom_bohr": 0.9307
+        },
+        "Ni2": {
+          "w_charge": 8.9474,
+          "w_magmom_bohr": -0.9302
+        },
+        "total_w_charge": 42.0507,
+        "total_w_magmom_bohr": 0.0003
+      },
+      "shells": [
+        {
+          "distance_ang": 3.25,
+          "n_directed_bonds": 4,
+          "j_tb2j_mean_mev": -0.1317,
+          "j_ns_mean_mev": 1.0536,
+          "j_ns_min_mev": 1.0376,
+          "j_ns_max_mev": 1.0696
+        },
+        {
+          "distance_ang": 3.91,
+          "n_directed_bonds": 8,
+          "j_tb2j_mean_mev": -7.833575,
+          "j_ns_mean_mev": 62.6686,
+          "j_ns_min_mev": 62.668,
+          "j_ns_max_mev": 62.6704
+        },
+        {
+          "distance_ang": 5.084,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": 0.0054125,
+          "j_ns_mean_mev": -0.0433,
+          "j_ns_min_mev": -0.044,
+          "j_ns_max_mev": -0.0424
+        },
+        {
+          "distance_ang": 5.53,
+          "n_directed_bonds": 8,
+          "j_tb2j_mean_mev": -0.0637,
+          "j_ns_mean_mev": 0.5096,
+          "j_ns_min_mev": 0.4904,
+          "j_ns_max_mev": 0.5288
+        },
+        {
+          "distance_ang": 6.414,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.0029999999999999996,
+          "j_ns_mean_mev": 0.023999999999999997,
+          "j_ns_min_mev": 0.0232,
+          "j_ns_max_mev": 0.0248
+        },
+        {
+          "distance_ang": 6.5,
+          "n_directed_bonds": 4,
+          "j_tb2j_mean_mev": 0.07365,
+          "j_ns_mean_mev": -0.5892,
+          "j_ns_min_mev": -0.6048,
+          "j_ns_max_mev": -0.5736
+        },
+        {
+          "distance_ang": 7.585,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.0030000000000000005,
+          "j_ns_mean_mev": 0.024000000000000004,
+          "j_ns_min_mev": 0.0232,
+          "j_ns_max_mev": 0.0248
+        },
+        {
+          "distance_ang": 7.82,
+          "n_directed_bonds": 8,
+          "j_tb2j_mean_mev": 0.05585,
+          "j_ns_mean_mev": -0.4468,
+          "j_ns_min_mev": -0.4488,
+          "j_ns_max_mev": -0.4448
+        },
+        {
+          "distance_ang": 8.468,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": 0.00035000000000000005,
+          "j_ns_mean_mev": -0.0028000000000000004,
+          "j_ns_min_mev": -0.0032,
+          "j_ns_max_mev": -0.0024
+        },
+        {
+          "distance_ang": 8.534,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.0003,
+          "j_ns_mean_mev": 0.0024,
+          "j_ns_min_mev": 0.0024,
+          "j_ns_max_mev": 0.0024
+        },
+        {
+          "distance_ang": 8.743,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.0030749999999999996,
+          "j_ns_mean_mev": 0.024599999999999997,
+          "j_ns_min_mev": 0.024,
+          "j_ns_max_mev": 0.0248
+        }
+      ]
+    },
+    "u5_nofroz_k11": {
+      "note": "Diagnostic without dis_froz_max (disentanglement mixes bands across EF -> fake RKKY J2)",
+      "atoms": {
+        "Ni1": {
+          "w_charge": 8.8718,
+          "w_magmom_bohr": 0.9587
+        },
+        "Ni2": {
+          "w_charge": 8.8748,
+          "w_magmom_bohr": -0.9525
+        },
+        "total_w_charge": 41.6326,
+        "total_w_magmom_bohr": 0.0087
+      },
+      "shells": [
+        {
+          "distance_ang": 3.25,
+          "n_directed_bonds": 4,
+          "j_tb2j_mean_mev": 0.13645000000000002,
+          "j_ns_mean_mev": -1.0916000000000001,
+          "j_ns_min_mev": -1.224,
+          "j_ns_max_mev": -0.9592
+        },
+        {
+          "distance_ang": 3.91,
+          "n_directed_bonds": 8,
+          "j_tb2j_mean_mev": -11.84305,
+          "j_ns_mean_mev": 94.7444,
+          "j_ns_min_mev": 94.736,
+          "j_ns_max_mev": 94.7632
+        },
+        {
+          "distance_ang": 5.084,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.015199999999999998,
+          "j_ns_mean_mev": 0.12159999999999999,
+          "j_ns_min_mev": 0.1208,
+          "j_ns_max_mev": 0.1224
+        },
+        {
+          "distance_ang": 5.53,
+          "n_directed_bonds": 8,
+          "j_tb2j_mean_mev": -6.3155,
+          "j_ns_mean_mev": 50.524,
+          "j_ns_min_mev": 49.9672,
+          "j_ns_max_mev": 51.0808
+        },
+        {
+          "distance_ang": 6.414,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.00485,
+          "j_ns_mean_mev": 0.0388,
+          "j_ns_min_mev": 0.0336,
+          "j_ns_max_mev": 0.044
+        },
+        {
+          "distance_ang": 6.5,
+          "n_directed_bonds": 4,
+          "j_tb2j_mean_mev": 0.0040999999999999995,
+          "j_ns_mean_mev": -0.032799999999999996,
+          "j_ns_min_mev": -0.036,
+          "j_ns_max_mev": -0.0296
+        },
+        {
+          "distance_ang": 7.585,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.0021000000000000003,
+          "j_ns_mean_mev": 0.016800000000000002,
+          "j_ns_min_mev": 0.0168,
+          "j_ns_max_mev": 0.0168
+        },
+        {
+          "distance_ang": 7.82,
+          "n_directed_bonds": 8,
+          "j_tb2j_mean_mev": 2.106675,
+          "j_ns_mean_mev": -16.8534,
+          "j_ns_min_mev": -16.8912,
+          "j_ns_max_mev": -16.8152
+        },
+        {
+          "distance_ang": 8.468,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.014700000000000003,
+          "j_ns_mean_mev": 0.11760000000000002,
+          "j_ns_min_mev": 0.112,
+          "j_ns_max_mev": 0.1232
+        },
+        {
+          "distance_ang": 8.534,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": 0.00019999999999999996,
+          "j_ns_mean_mev": -0.0015999999999999996,
+          "j_ns_min_mev": -0.0024,
+          "j_ns_max_mev": -0.0008
+        },
+        {
+          "distance_ang": 8.743,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": 0.276475,
+          "j_ns_mean_mev": -2.2118,
+          "j_ns_min_mev": -2.2232,
+          "j_ns_max_mev": -2.2008
+        }
+      ]
+    },
+    "udft_froz_k9": {
+      "note": "Negative/diagnostic bare unscreened U_DFPT=9.3775 eV without J_H: FM Stoner instability",
+      "omega_total_ang2": 34.468868779,
+      "omega_od_ang2": 0.967010463,
+      "atoms": {
+        "Ni1": {
+          "w_charge": 8.9338,
+          "w_magmom_bohr": 0.9473
+        },
+        "Ni2": {
+          "w_charge": 8.9342,
+          "w_magmom_bohr": -0.9477
+        },
+        "total_w_charge": 41.9594,
+        "total_w_magmom_bohr": -0.0011
+      },
+      "shells": [
+        {
+          "distance_ang": 3.25,
+          "n_directed_bonds": 4,
+          "j_tb2j_mean_mev": 2.64175,
+          "j_ns_mean_mev": -21.134,
+          "j_ns_min_mev": -21.164,
+          "j_ns_max_mev": -21.104
+        },
+        {
+          "distance_ang": 3.91,
+          "n_directed_bonds": 8,
+          "j_tb2j_mean_mev": 24.366274999999998,
+          "j_ns_mean_mev": -194.93019999999999,
+          "j_ns_min_mev": -194.9624,
+          "j_ns_max_mev": -194.8944
+        },
+        {
+          "distance_ang": 5.084,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": 0.6394125000000002,
+          "j_ns_mean_mev": -5.115300000000001,
+          "j_ns_min_mev": -5.1176,
+          "j_ns_max_mev": -5.1136
+        },
+        {
+          "distance_ang": 5.53,
+          "n_directed_bonds": 8,
+          "j_tb2j_mean_mev": 11.2166,
+          "j_ns_mean_mev": -89.7328,
+          "j_ns_min_mev": -90.14,
+          "j_ns_max_mev": -89.3256
+        },
+        {
+          "distance_ang": 6.414,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": 0.0978,
+          "j_ns_mean_mev": -0.7824,
+          "j_ns_min_mev": -0.7872,
+          "j_ns_max_mev": -0.7768
+        },
+        {
+          "distance_ang": 6.5,
+          "n_directed_bonds": 4,
+          "j_tb2j_mean_mev": 0.16060000000000002,
+          "j_ns_mean_mev": -1.2848000000000002,
+          "j_ns_min_mev": -1.3136,
+          "j_ns_max_mev": -1.256
+        },
+        {
+          "distance_ang": 7.585,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": 0.0174,
+          "j_ns_mean_mev": -0.1392,
+          "j_ns_min_mev": -0.1392,
+          "j_ns_max_mev": -0.1392
+        },
+        {
+          "distance_ang": 7.82,
+          "n_directed_bonds": 8,
+          "j_tb2j_mean_mev": -2.4329,
+          "j_ns_mean_mev": 19.4632,
+          "j_ns_min_mev": 18.7008,
+          "j_ns_max_mev": 20.2328
+        },
+        {
+          "distance_ang": 8.468,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.078725,
+          "j_ns_mean_mev": 0.6298,
+          "j_ns_min_mev": 0.628,
+          "j_ns_max_mev": 0.632
+        },
+        {
+          "distance_ang": 8.534,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": -0.011875000000000002,
+          "j_ns_mean_mev": 0.09500000000000001,
+          "j_ns_min_mev": 0.0864,
+          "j_ns_max_mev": 0.104
+        },
+        {
+          "distance_ang": 8.743,
+          "n_directed_bonds": 16,
+          "j_tb2j_mean_mev": 0.9641750000000001,
+          "j_ns_mean_mev": -7.713400000000001,
+          "j_ns_min_mev": -7.7232,
+          "j_ns_max_mev": -7.7016
+        }
+      ]
+    }
+  }
+}

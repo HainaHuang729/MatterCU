@@ -1,0 +1,26 @@
+{
+  "exp_condition": {
+    "a_ang": 3.86,
+    "c_ang": 3.27,
+    "hole_doping_p": 0.18,
+    "two_theta_deg": 150.0
+  },
+  "abinitio_cluster": "phy-gpus",
+  "mode_a_parent_j1_mev": 62.7514,
+  "mode_a_parent_raw_zc1_mae_h0_mev": 11.830268510677582,
+  "mode_a_parent_raw_zc1_mae_hh_mev": 18.195343305156737,
+  "mode_a_exp_p018_j1_mev": 81.455,
+  "mode_a_exp_p018_jc_mev": -80.5852,
+  "mode_a_exp_p018_raw_zc1_mae_h0_mev": 30.103455452604432,
+  "mode_a_exp_p018_raw_zc1_mae_hh_mev": 45.673037517283355,
+  "paper_fit_j1_mev": 47.1,
+  "paper_fit_j2_mev": -2.4,
+  "mode_c_j1_mev": 42.62000559209966,
+  "mode_c_j2_mev": -3.6088079672223756,
+  "mode_c_holdout_mae_h0_mev": 15.631567431356759,
+  "mode_c_holdout_mae_hh_mev": 13.357152770048877,
+  "holdout_mean_cos_h0": 0.9016303509077629,
+  "holdout_mean_cos_hh": 0.9100882538822161,
+  "dd_window_cos": 0.8079158109390219,
+  "dd_window_cos_zero_fit": 0.5594905746292357
+}
