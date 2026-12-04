@@ -510,7 +510,7 @@ def test_spectral_cli(tmp_path, model):
 
 
 S7_ARCHIVE = "benchmarks/results/s7_correlated_dmft_arpes_summary.json"
-S7_SHA256 = "c30b10e4f7e57503aca95fad94ab28c8f03142d73a28e33bb7d953c349ac6b1a"
+S7_SHA256 = "2d3bc0e38f600cdf3c251263b11c5f5e8471a18f320f0956046c4cb115802877"
 
 
 @pytest.fixture(scope="module")

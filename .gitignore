@@ -48,6 +48,8 @@ examples/output/
 !benchmarks/results/s4_microscopic_rixs_benchmark.json
 !benchmarks/results/s6_hpc_scaling_summary.json
 !benchmarks/results/s7_correlated_dmft_arpes_summary.json
+!benchmarks/results/s8_materials_discovery_summary.json
+!benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json
 
 # OS / Editor
 .DS_Store

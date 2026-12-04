@@ -6,16 +6,61 @@ import importlib
 from typing import Any
 
 _LAZY_MAP: dict[str, tuple[str, str]] = {
-    **{name: ("mattercu.contracts.correlated", name) for name in (
-        "FrequencyGrid", "OrbitalBasisConvention", "HighFrequencyMoments", "GreensFunctionContract",
-        "DoubleCountingSpec", "DynamicalInteractionSpec", "DMFTConfig", "DMFTConvergenceDiagnostics",
-        "AnalyticContinuationReport", "ARPESConfig", "ARPESResult", "TwoParticleRIXSBoundary", "GWBSEBoundarySpec",
-    )},
+    **{
+        name: ("mattercu.contracts.sc", name)
+        for name in (
+            "TcMeasurement",
+            "DatasetSourceManifest",
+            "MaterialConditionRecord",
+            "FrozenSplitProtocol",
+            "DatabaseAuditEntry",
+            "DescriptorSpec",
+            "FeatureRecord",
+            "BenchmarkComparisonRecord",
+            "FingerprintBatchResult",
+        )
+    },
+    **{
+        name: ("mattercu.contracts.discovery", name)
+        for name in (
+            "DefectSpec",
+            "ChemicalPotentialBounds",
+            "EnsembleMemberSpec",
+            "PressurePhasePolicy",
+            "StabilityAssessment",
+            "GroupedSplitSpec",
+            "OODFallbackRecord",
+            "IdentifiabilityDiagnostics",
+            "ParetoRecommendationBundle",
+            "DiscoveryJobManifest",
+        )
+    },
+    **{
+        name: ("mattercu.contracts.correlated", name)
+        for name in (
+            "FrequencyGrid",
+            "OrbitalBasisConvention",
+            "HighFrequencyMoments",
+            "GreensFunctionContract",
+            "DoubleCountingSpec",
+            "DynamicalInteractionSpec",
+            "DMFTConfig",
+            "DMFTConvergenceDiagnostics",
+            "AnalyticContinuationReport",
+            "ARPESConfig",
+            "ARPESResult",
+            "TwoParticleRIXSBoundary",
+            "GWBSEBoundarySpec",
+        )
+    },
     "ScanCondition": ("mattercu.contracts.rixs_channels", "ScanCondition"),
     "SpectralBlock": ("mattercu.contracts.rixs_channels", "SpectralBlock"),
     "PhononCouplingData": ("mattercu.contracts.rixs_channels", "PhononCouplingData"),
     "ChannelSource": ("mattercu.contracts.rixs_channels", "ChannelSource"),
-    "MissingMicroscopicParameterError": ("mattercu.contracts.rixs_channels", "MissingMicroscopicParameterError"),
+    "MissingMicroscopicParameterError": (
+        "mattercu.contracts.rixs_channels",
+        "MissingMicroscopicParameterError",
+    ),
     # Geometry
     "HBAR_C_EV_ANG": ("mattercu.contracts.geometry", "HBAR_C_EV_ANG"),
     "RIXSGeometry": ("mattercu.contracts.geometry", "RIXSGeometry"),
@@ -69,7 +114,9 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "QuantumSolverProtocol": ("mattercu.contracts.quantum_solver", "QuantumSolverProtocol"),
 }
 
-_SUBMODULES = frozenset({"correlated", "geometry", "prediction_config", "quantum_solver", "records", "schemas"})
+_SUBMODULES = frozenset(
+    {"correlated", "discovery", "geometry", "prediction_config", "quantum_solver", "records", "sc", "schemas"}
+)
 
 __all__ = list(_LAZY_MAP.keys())
 

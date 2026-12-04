@@ -26,6 +26,84 @@ _CONSTANTS_EXPORTS = {
 
 _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
     **{
+        name: ("mattercu.contracts.sc", name)
+        for name in (
+            "TcMeasurement",
+            "DatasetSourceManifest",
+            "MaterialConditionRecord",
+            "FrozenSplitProtocol",
+            "DatabaseAuditEntry",
+            "DescriptorSpec",
+            "FeatureRecord",
+            "BenchmarkComparisonRecord",
+            "FingerprintBatchResult",
+        )
+    },
+    **{
+        name: ("mattercu.sc", name)
+        for name in (
+            "default_source_manifests",
+            "verify_source_manifests",
+            "import_external_manifest",
+            "pilot_condition_dataset",
+            "build_frozen_split_protocol",
+            "validate_split_protocol",
+            "external_database_audit_matrix",
+            "literature_baseline_catalog",
+            "evaluate_pavarini_baseline",
+            "evaluate_kowalski_baseline",
+            "evaluate_imada_baseline",
+            "CATALOG_VERSION",
+            "DESIGN_CAPACITY_BLUEPRINT",
+            "FingerprintRegistry",
+            "default_fingerprint_registry",
+            "FingerprintFactory",
+            "export_feature_table_csv",
+            "build_fingerprint_slurm_manifest",
+            "run_fingerprint_array_worker",
+            "run_matched_accuracy_benchmarks",
+        )
+    },
+    **{
+        name: ("mattercu.contracts.discovery", name)
+        for name in (
+            "DefectSpec",
+            "ChemicalPotentialBounds",
+            "EnsembleMemberSpec",
+            "PressurePhasePolicy",
+            "StabilityAssessment",
+            "GroupedSplitSpec",
+            "OODFallbackRecord",
+            "IdentifiabilityDiagnostics",
+            "ParetoRecommendationBundle",
+            "DiscoveryJobManifest",
+        )
+    },
+    **{
+        name: ("mattercu.discovery", name)
+        for name in (
+            "EnsembleMember",
+            "build_defect_supercell_ensemble",
+            "build_pressure_polymorph_ensemble",
+            "build_nonideal_crystal_ensemble",
+            "generate_qe_relax_bundle",
+            "evaluate_defect_formation_energy",
+            "evaluate_pressure_enthalpy_and_magnetic_order",
+            "assess_phonon_stability",
+            "assess_archived_s2_phonons",
+            "MaterialFamilyRecord",
+            "GroupedHoldoutResult",
+            "build_reference_material_batch",
+            "evaluate_native_observables",
+            "evaluate_grouped_holdout",
+            "compute_identifiability_diagnostics",
+            "ConstrainedInverseDesigner",
+            "ActiveDiscoveryLoop",
+            "build_discovery_job_manifest",
+            "run_discovery_fixture",
+        )
+    },
+    **{
         name: ("mattercu.contracts.correlated", name)
         for name in (
             "FrequencyGrid",
@@ -378,6 +456,7 @@ _SUBMODULES = frozenset(
         "platform",
         "quantum",
         "rixs",
+        "sc",
         "screening",
         "spectroscopy",
         "spin",

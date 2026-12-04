@@ -12,6 +12,10 @@ class OutOfDistributionError(ValueError):
     """No validated native model covers the rejected query."""
 
 
+class SplitLeakageError(ValueError):
+    """Design coordinates or material identities violate the held-out split."""
+
+
 @dataclass(frozen=True)
 class ValidatedModelRecord:
     """Immutable evidence for a native model, observable and closed parameter domain.
@@ -79,8 +83,8 @@ class ValidatedModelRecord:
         if sha256(self.evidence_json.encode("utf-8")).hexdigest() != self.evidence_hash:
             raise ValueError("Validation evidence checksum mismatch")
         report = json.loads(self.evidence_json)
-        if (not isinstance(report, dict) or type(report.get("validation_count")) is not int
-                or report["validation_count"] < 1):
+        count = report.get("validation_count") if isinstance(report, dict) else None
+        if isinstance(count, bool) or not isinstance(count, int) or count < 1:
             raise ValueError("Independent validation evidence requires a positive validation count")
         for f in fields(self):
             if f.name in ("evidence_hash", "evidence_json"):
@@ -105,7 +109,7 @@ class ValidatedModelRecord:
 # Keep the long-standing import paths for the NumPy-backed platform contracts.
 _LEGACY = ("EvaluationClass", "TechniqueKind", "ModelFamilyKind", "ProvenanceRecord", "MaterialState",
            "HamiltonianSpec", "ExperimentSpec", "ObservableResult", "ProvenanceViolationError")
-__all__ = ["ValidatedModelRecord", "OutOfDistributionError", *_LEGACY]
+__all__ = ["ValidatedModelRecord", "OutOfDistributionError", "SplitLeakageError", *_LEGACY]
 
 
 def __getattr__(name):

@@ -64,8 +64,15 @@ where = ["src"]
 [tool.setuptools.data-files]
 "share/mattercu/spectral" = [
     "data/electronic/ndnio2_wannier90_hr.dat",
+    "data/electronic/ndnio2_tb2j_exchange.out",
     "benchmarks/results/abinitio_la3ni2o7_phy_summary.json",
+    "benchmarks/results/abinitio_s2_closure_summary.json",
+    "benchmarks/results/abinitio_ndnio2_chpc_summary.json",
+    "benchmarks/results/abinitio_srcuo2_phy_summary.json",
+    "benchmarks/results/issue6_m1_ni2o11_edrixs_reproduction.json",
+    "benchmarks/results/s8_materials_discovery_summary.json",
 ]
+"share/mattercu/structures" = ["data/structures/*.cif"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

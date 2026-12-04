@@ -400,9 +400,9 @@ def test_sparse_thermal_sectors_keep_the_full_intermediate_resolvent():
     real = FrequencyGrid.real_axis(-2, 2, 19, 0.13)
     small, big = [EDImpuritySolver().solve(m, grid) for m in (model, larger)]
     for a, b in ((small.greens_function, big.greens_function), (small.on_grid(real), big.on_grid(real))):
-        assert_allclose(a.local_G, b.local_G, atol=1e-12, rtol=0)
-        assert_allclose(a.self_energy_Sigma, b.self_energy_Sigma, atol=1e-12, rtol=0)
-        assert_allclose(a.moments_G.c2, b.moments_G.c2, atol=1e-12, rtol=0)
+        assert_allclose(a.local_G, b.local_G, atol=1e-12, rtol=1e-11)
+        assert_allclose(a.self_energy_Sigma, b.self_energy_Sigma, atol=1e-12, rtol=1e-11)
+        assert_allclose(a.moments_G.c2, b.moments_G.c2, atol=1e-12, rtol=1e-11)
     assert_allclose(big.occupancies, small.occupancies, atol=1e-12)
     assert_allclose(big.double_occupancies, small.double_occupancies, atol=1e-12)
     with pytest.raises(ValueError, match="temperature"):

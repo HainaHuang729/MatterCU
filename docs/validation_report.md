@@ -619,7 +619,7 @@ On the `v26h8` challenge the matvec time ratio was **0.13513×**, while the full
 
 ## 26. Wave 2 S7 correlated-electron extension: DMFT, spectral functions, ARPES & dynamical screening (Issue #16)
 
-At 290 K, the five-bath-site Bethe calculation gives a Fermi-level spectral weight $A(0)$ of **0.560796 eV$^{-1}$** at $U/D=2$ and **0.005902 eV$^{-1}$** at $U/D=3$. The archive also contains the material DOS, momentum-resolved spectra and both forward-mode ARPES intensity maps on their energy and momentum grids. Seed 1607, the input and implementation SHA-256 digests, the numerical-library versions and 12-significant-digit serialization identify the calculation. Two single-threaded invocations took **30.198 s** and **30.547 s** and produced identical bytes, SHA-256 `c30b10e4f7e57503aca95fad94ab28c8f03142d73a28e33bb7d953c349ac6b1a`. [S7 archive](../benchmarks/results/s7_correlated_dmft_arpes_summary.json) · [benchmark driver](../benchmarks/run_s7_correlated_benchmark.py)
+At 290 K, the five-bath-site Bethe calculation gives a Fermi-level spectral weight $A(0)$ of **0.560796 eV$^{-1}$** at $U/D=2$ and **0.005902 eV$^{-1}$** at $U/D=3$. The archive also contains the material DOS, momentum-resolved spectra and both forward-mode ARPES intensity maps on their energy and momentum grids. Seed 1607, the input and implementation SHA-256 digests, the numerical-library versions and 12-significant-digit serialization identify the calculation. Two original single-threaded invocations took **30.198 s** and **30.547 s** and produced identical bytes, SHA-256 `c30b10e4f7e57503aca95fad94ab28c8f03142d73a28e33bb7d953c349ac6b1a`. A replay with the S8 registry reproduced the scientific payload and updated the registry fingerprint. The current archive has SHA-256 `2d3bc0e38f600cdf3c251263b11c5f5e8471a18f320f0956046c4cb115802877`. [S7 archive](../benchmarks/results/s7_correlated_dmft_arpes_summary.json) · [benchmark driver](../benchmarks/run_s7_correlated_benchmark.py)
 
 ### 26.1 Exact limits, double counting & Bethe DMFT cross-validation (ED vs IPT)
 
@@ -782,4 +782,204 @@ SKIPPED [9] tests/test_s6_resident_fock.py:37: could not import 'torch': No modu
 SKIPPED [5] tests/test_s6_resident_fock.py:43: could not import 'cupy': No module named 'cupy'
 SKIPPED [4] tests/test_s6_resident_fock.py:51: could not import 'jax': No module named 'jax'
 357 passed, 27 skipped, 4 warnings in 160.61s (0:02:40)
+```
+
+---
+
+<a id="s8-materials-discovery"></a>
+
+## 27. Wave 2 S8 computational materials discovery: ensembles, stability, cross-material OOD & constrained inverse design (Issue #17)
+
+Increasing the basal repeat of a neutral oxygen vacancy in SrCuO2 raised its relaxed O-rich formation energy by **0.149246 eV** and changed the relaxed cell's absolute moment from **0.00 to 1.28 μB**. Across 36 oxide model structures, the grouped holdouts exposed large surrogate errors. Three rank-zero designs passed native recomputation. All three carry `theoretical_candidate`. The archive records `experimental_discovery_claim="none (theoretical candidates only)"`, `tc_prediction_claim="none"` and `full_convex_hull_stability="not_evaluated"`. [S8 archive](../benchmarks/results/s8_materials_discovery_summary.json) · [benchmark driver](../benchmarks/run_s8_discovery_benchmark.py)
+
+### 27.1 Live SrCuO2 pressure series
+
+Slurm job **493677** ran QE 7.6 `pw.x` on `phy-gpus` node `a6` for **01:06:32** with 32 CPU MPI ranks. The PBE+$U$ calculations used $U_{\mathrm{Cu}\,3d}=8.0$ eV and wavefunction/charge-density cutoffs of 50/400 Ry. The pressure series used a $\sqrt{2}\times\sqrt{2}\times1$ cell with eight atoms, two formula units and a $4\times4\times6$ k-grid. Pressures below are applied targets. $a$ is the basal supercell-vector length divided by $\sqrt{2}$. The embedded parsed QE summary preserves all 13 output SHA-256 digests and null fields. Its original file SHA-256 is `e849264021683f7ed2d04bf7f742183a600b2e12e9fa99ff63fa28a39ac9c67d`. [Live results and output fingerprints](../benchmarks/results/s8_materials_discovery_summary.json)
+
+| $P$ (GPa), AFM seed | SCF / BFGS | QE $H$ (Ry/cell) | QE $V$ (Å³), change | $a$, $c$ (Å) | $c/a$ | $M_{\rm abs}$ (μB/cell) | BM3 $V$ (Å³) |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: |
+| 0 | yes / yes | −1113.5501707877 | 109.829331, 0% | 3.985854, 3.456571 | 0.867210 | 1.44 | 109.829331 |
+| 10 | yes / yes | −1113.0670561616 | 101.296112, −7.7695% | 3.908648, 3.315200 | 0.848170 | 1.45 | 103.514403 |
+| 20, last ionic step | yes / **no** | unavailable | 95.280178, −13.2471% | 3.852129, 3.210487 | 0.833432 | 1.45 | 98.633858 |
+
+At 10 GPa the basal axis contracted **1.9370%** and the $c$ axis **4.0899%**, a ratio of **2.11146**. The isotropic Birch–Murnaghan trial uses the relaxed zero-pressure volume, $B_0=150$ GPa and $B'_0=4$, and keeps $c/a=0.867210$. Its 10 GPa volume exceeds QE by 2.218291 Å³ (+2.1899% relative to QE). Evaluating $(E+PV)/2$ on the relaxed cells gives −7575.310950 and −7572.024396 eV/f.u. at 0 and 10 GPa. The signed BM-minus-QE enthalpy error at 10 GPa is **+37.6603 meV/f.u.**, including **+69.2274 meV/f.u.** from the $PV$ difference. All three geometries fall inside the policy's 15% volume and 12% relative $c/a$ limits. These limits govern use of a trial geometry. [Pressure policy](../src/mattercu/contracts/discovery.py) · [enthalpy evaluation](../src/mattercu/discovery/stability.py)
+
+The 0 and 10 GPa AFM runs returned **139** in OpenMPI teardown after QE wrote `Begin final coordinates` and `Final enthalpy`. Both met the SCF and BFGS criteria. The 20 GPa AFM run reached the BFGS step cap at $E=-1113.48177432$ Ry and supplied no final enthalpy. All three unconstrained FM seeds exhausted 100 SCF steps, with last absolute moments 1.38, 1.43 and 1.35 μB at 0, 10 and 20 GPa. Only the two converged AFM cells enter the enthalpy evaluator. The FM–AFM splitting and magnetic ground state remain undetermined at every pressure. [Per-seed convergence and exclusions](../benchmarks/results/s8_materials_discovery_summary.json)
+
+### 27.2 Neutral oxygen vacancy and finite-size sensitivity
+
+For one removed oxygen, $E_f=(E_{\rm def}-E_{\rm bulk})\,13.605693122994+\mu_{\rm O}$ in eV when the cell energies are in Ry. The relaxed triplet molecule gave $E_{\rm O_2}=-83.03801483$ Ry and total magnetization $2.00$ μB. The O-rich reservoir is half this energy, −564.894874 eV/O. The illustrative O-poor endpoint subtracts **1.000 eV/O**. The physical oxygen-poor phase boundary remains uncomputed. Each row uses its own matched pristine cell. The signed relaxation energy is relaxed minus unrelaxed. [Formation-energy evaluator](../src/mattercu/discovery/stability.py) · [matched bulk, vacancy and reservoir energies](../benchmarks/results/s8_materials_discovery_summary.json)
+
+| Supercell, bulk → defect atoms | k-grid | $E_f$ unrelaxed, rich / poor (eV) | $E_f$ relaxed, rich / poor (eV) | Relaxation (eV) | Absolute μB/cell, bulk → unrelaxed → relaxed |
+| --- | --- | ---: | ---: | ---: | --- |
+| 2×1×1, 8 → 7 | 3×6×6 | 2.206451 / 1.206451 | 1.761999 / 0.761999 | −0.444452 | 1.65 → **0.00 → 0.00** |
+| 2×2×1, 16 → 15 | 3×3×6 | 2.282096 / 1.282096 | 1.911245 / 0.911245 | −0.370851 | 2.92 → 1.40 → **1.28** |
+
+The larger cell raises $E_f$ by **0.075645 eV before relaxation** and **0.149246 eV after relaxation** at either reservoir endpoint. The broken two-Cu chain in 2×1×1 quenches even before relaxation. The larger cell retains a magnetic solution consistent with intact plaquettes. QE reports a cell-integrated absolute moment here. A two-point fit of the O-rich relaxed energies to $E_0+s/L_{ab}$, using shortest basal repeats of 3.927 and 7.854 Å, gives $s=-1.172176$ eV Å and $E_0=2.060490$ eV. Both cells have the same shortest three-dimensional image distance, $c=3.435$ Å. The magnetic solution also changes with cell size. A three-dimensional dilute limit remains unresolved pending **2×2×2 and 3×3×2** calculations. [Size series and fit scope](../benchmarks/results/s8_materials_discovery_summary.json) · [reference lattice](../data/structures/SrCuO2.cif)
+
+### 27.3 Oxide ensembles, phase crossings and dynamical stability
+
+The native model grid covers 0, 4 and 12 GPa at biaxial strains 0 and −1% for each explicit composition. The table reports means and population standard deviations across the grid. The magnon is the highest LSWT energy at $(1/2,0,0)$ in structural reciprocal coordinates. The $dd$ column is the strongest crossed-polarization local Kramers–Heisenberg transition above 0.15 eV with fewer than 0.5 ligand holes. The charge-transfer column gives the first excitation above that cutoff with at least 0.5 ligand holes. The two ordered SLCO cells contain one and three La atoms per four A sites. The 75%-La calculation transfers the 25%-La microscopic inputs. [Ensemble records and model provenance](../benchmarks/results/s8_materials_discovery_summary.json) · [native exchange and cluster models](../src/mattercu/discovery/_native.py)
+
+| Material | Cells | Mean $J_1$ (meV) | Zone-boundary magnon, mean ± SD (meV) | Mean $dd$ / CT (eV) |
+| --- | ---: | ---: | ---: | ---: |
+| SrCuO2 | 6 | 204.847 | 409.694 ± 44.846 | 0.634 / 3.441 |
+| SLCO, Sr3LaCu4O8 and SrLa3Cu4O8 | 12 | 91.123 | 182.246 ± 19.949 | 0.742 / 3.532 |
+| La3Ni2O7 | 6 | 97.502 | 262.085 ± 26.785 | 1.456 / 5.289 |
+| NdNiO2, metastable AFM reference | 6 | 52.502 | 105.004 ± 11.494 | 1.900 / 4.660 |
+| α-Fe2O3, corundum spin model | 6 | 8.644 | 41.365 ± 3.722 | spin channels only |
+
+In the neutral 2×2×1 SrCuO2 divacancy control, four symmetry orbits account for all 28 site pairs, with multiplicities 4, 16, 4 and 4. At 300 K the geometry-based energy proxy gives a configurational standard deviation of **3.550 meV**. Four seeded shear/displacement realizations per reference give RMS displacement magnitudes from 0.05288 to 0.05531 Å. The La3Ni2O7 20 GPa trial crosses the benchmark's declared 14 GPa structural boundary and the policy sets `requires_vc_relax=true`. This guard uses the reported pressure-induced Amam/Fmmm transition. Determining the competing-phase enthalpies remains a separate calculation. [Ensemble implementations](../src/mattercu/discovery/ensembles.py) · [La3Ni2O7 diffraction study](https://doi.org/10.1093/nsr/nwaf220)
+
+| Archived S2 dynamical check | Optical modes assessed | Minimum optical (cm⁻¹) | Imaginary optical below −5 cm⁻¹ | Evidence level |
+| --- | ---: | ---: | ---: | --- |
+| SrCuO2, Γ DFPT | 9 | 145.50 | 0 | `phonon_verified_dynamic_only` |
+| La3Ni2O7, Γ projected $c$-axis finite differences | 11 | 95.80 | 0 | `phonon_verified_dynamic_only` |
+
+The evidence applies to the evaluated wavevector, displacement subspace and reference cell. Each deformed design still requires its own phonons and competing-phase energies. Both thermodynamic stability fields are null. [S2 signed mode frequencies](../benchmarks/results/abinitio_s2_closure_summary.json) · [mode classification](../src/mattercu/discovery/stability.py)
+
+### 27.4 Grouped transfer, 95% coverage and native fallback
+
+Each split fits independent Gaussian processes to microscopic descriptors of the training groups. Coverage counts the frozen holdout labels inside the pre-fallback mean ± 1.96 standard deviations. An OOD score above 2.5 routes the row to the native solver. The score is the larger of normalized Mahalanobis distance and the GP uncertainty ratio. A pre-fallback magnon error above 15 meV remains a recorded failure after recomputation. Some cells occur in more than one independently fitted split. [Grouped holdout implementation](../src/mattercu/discovery/cross_material.py) · [per-member predictions, intervals and errors](../benchmarks/results/s8_materials_discovery_summary.json)
+
+| Held-out group | Train / held | Magnon MAE before / after (meV) | Empirical 95% coverage | OOD routed | Errors >15 meV | Largest pre-fallback error (meV) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Family, α-Fe2O3 | 30 / 6 | 186.890 / 0 | 6/6 (100%) | 6 | 6 | 190.914 |
+| Pressure regime, 12 GPa | 24 / 12 | 104.370 / 0 | 10/12 (83.3%) | 12 | 10 | 297.856 |
+| Composition, SrLa3Cu4O8 | 30 / 6 | 180.261 / 0 | 2/6 (33.3%) | 6 | 6 | 212.436 |
+| Structure type, I4/mmm | 30 / 6 | 100.830 / 0 | 6/6 (100%) | 6 | 6 | 134.613 |
+
+All 30 routed predictions re-executed `LSWTSolver`. Each applicable Cu/Ni cell also re-executed `NiOClusterRIXSModel`. Zero post-fallback error measures agreement with frozen labels generated by those same native models. In the pressure split, neither of the two held-out chiral splittings fell inside its 95% interval (MAE 2.735 meV). In the I4/mmm split, none of six CT gaps were covered (MAE 0.889 eV). The guard tests raised `SplitLeakageError` for an overlapping group and for a renamed duplicate geometry. A target-contaminated holdout raised `ProvenanceViolationError`. [Negative controls and channel-level coverage](../benchmarks/results/s8_materials_discovery_summary.json)
+
+### 27.5 Constrained inverse design and HPC replay
+
+The active loop began with eight native calibration rows and screened 16 proposals. Two upper-confidence-bound acquisitions ($\kappa=2$) increased the calibration set to ten. Objectives maximize the magnon scale and minimize the $dd$ window miss, GP uncertainty and relative compute cost $(N_{\rm atoms}/4)^3$. The benchmark uses an illustrative 1.4–2.3 eV $dd$ window. A 100 meV discrepancy limit applies to either verified target, with $dd$ converted to meV. The local response Jacobian uses biaxial strain, $P/B_0$ and ligand mixing. Each retained front member had rank 3/3. [Constraints, identifiability and Pareto recomputation](../src/mattercu/discovery/inverse_design.py) · [objectives and acquisition history](../benchmarks/results/s8_materials_discovery_summary.json)
+
+| Rank-zero theoretical candidate at 4 GPa | Biaxial strain | GP magnon, 95% interval (meV) | Native magnon (meV) | Native $dd$ / window miss (eV) | Jacobian condition |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| La3Ni2O7 | 0 | 245.271 [122.042, 368.499] | 247.380 | 1.4073 / 0 | 11.546 |
+| SLCO, Sr3LaCu4O8 | 0 | 219.477 [146.188, 292.767] | 168.714 | 0.7119 / 0.6881 | 13.876 |
+| SrCuO2 | −1% | 367.861 [244.705, 491.017] | 419.374 | 0.6430 / 0.7570 | 13.742 |
+
+The loop also retained three rank-one alternatives. Seven proposals failed constraints. These include the NdNiO2 magnetic reference (archived $E_{\rm FM}-E_{\rm AFM}=-52.43$ meV), the spin-only hematite model with a local $dd$ objective, a 65 GPa SrCuO2 trial, the 20 GPa La3Ni2O7 phase crossing and the rank-2/3 zero-ligand control. Three additional proposals failed native discrepancy checks. The strained 25%- and 75%-La SLCO magnon discrepancies were 189.719 and 112.744 meV. The strained La3Ni2O7 magnon discrepancy was only 9.801 meV, but its $dd$ discrepancy reached **489.125 meV**. All six surviving proposals have plans for variable-cell relaxation, relaxed SCF and phonons, competing enthalpies and downfolded ED/LSWT. [Candidate-level diagnostics and recomputation plans](../benchmarks/results/s8_materials_discovery_summary.json)
+
+The generated Slurm script uses `#SBATCH --array=0-6%4` with one CPU per task. Six entries run native models and one prepares La3Ni2O7 QE templates for the phase crossing. The three front members ran again through the actual array entry point in fresh local processes. All seven numerical outputs per member matched their Pareto recomputation exactly. The manifest binds seven TaskStore keys, the source fingerprint and the input hash `b30f02066b91202ede40743956f2a1ce37b44755fe08ab576d32ad4c84a19e43`. The generated manifest file SHA-256 is `7b3caaf3df1c782530299f0f22d7b3d1c3201591aa462d8d59899a53fbe8d81a`. Actual UPF files and a new QE submission are pending for the proposed calculations. [Job builder and array worker](../src/mattercu/discovery/workflows.py) · [frozen tasks and worker outputs](../benchmarks/results/s8_materials_discovery_summary.json)
+
+### 27.6 Reproduction and local verification
+
+The archive uses seed 1708, Python 3.11.7, NumPy 1.26.4 and SciPy 1.11.4 with one BLAS thread. An independent checkout can regenerate the archive from its embedded parsed QE snapshot and archived verification measurement. The optional `--qe-summary` imports the original parsed job, and `--manifest-dir` writes the runnable manifest, script and QE input templates. Package-source and harness hashes are independent of Git history. [Reproducible driver](../benchmarks/run_s8_discovery_benchmark.py) · [integrity and provenance assertions](../tests/test_s8_discovery_and_inverse_design.py)
+
+```sh
+.venv/bin/python benchmarks/run_s8_discovery_benchmark.py --output /tmp/s8-replay.json
+cmp benchmarks/results/s8_materials_discovery_summary.json /tmp/s8-replay.json
+ruff check benchmarks/run_s8_discovery_benchmark.py src/mattercu/contracts/_eos.py src/mattercu/contracts/discovery.py src/mattercu/discovery tests/test_s8*.py
+ruff format --check --line-length 110 benchmarks/run_s8_discovery_benchmark.py src/mattercu/contracts/_eos.py src/mattercu/contracts/discovery.py src/mattercu/discovery tests/test_s8*.py
+VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=/Users/amadeus/Documents/ChatGPT/工作/NickelSim/src .venv/bin/python -m pytest -q
+```
+
+The S8 archive SHA-256 is `7c2b9ee675970bdf7aa33bab578facb506b38cb2a745321e3a5241094ff781db`. Both the embedded snapshot and the explicit QE input reproduced these bytes in a clean checkout. Ruff passed lint and the 110-column format check on all 13 S8 Python files. The full suite after pinning the checksum reported **387 passed, 27 skipped, 4 warnings, 0 failed**. The skips cover optional backends. All four warnings concern the legacy `nickelsim` import or CLI. [Pinned archive and measured verification record](../benchmarks/results/s8_materials_discovery_summary.json)
+
+The archive preserves the elapsed time of the full run immediately before the checksum was pinned. Its measured pytest summary was
+
+```text
+387 passed, 27 skipped, 4 warnings in 210.07s (0:03:30)
+```
+
+<a id="sc0-sc1-fingerprint-atlas"></a>
+
+## 28. MatterCU-SC Phase SC0 & SC1 (FP0/FP1): superconducting condition protocol, external database audit, high-fidelity fingerprint catalog & matched-accuracy pilot (Issues #18, #19)
+
+The pilot resolves **439 of 864** condition–descriptor pairs. Five matched-accuracy gates passed, the NdNiO2 cross-archive Wannier comparison failed, and EPC/pairing remains deferred to SC3. The FP0/FP1 pilot claims no universal $T_c$ formula, macroscopic $T_c$ prediction or experimental discovery. Its coverage does not establish superiority over mature external databases. [SC0/SC1 archive](../benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json) · [benchmark driver](../benchmarks/run_sc0_sc1_atlas_benchmark.py)
+
+### 28.1 Conditions, sources and frozen split
+
+SC0 verifies the SHA-256 of 18 bundled files and records 12 metadata-only sources. The 15 experimental conditions span nine independent parents. Each measured transition retains its criterion and uncertainty. Each censored observation retains its measurement floor. The sixteenth condition is a virtual SrCuO2 cell at −1% biaxial strain. The archive preserves the structure used for each specimen, including parent-cell proxies for doped films and the ordered $x=0.25$ model used for nominal $x=0.10$ SLCO. [Condition register and source manifests](../src/mattercu/sc/dataset.py) · [SC0 protocol tests](../tests/test_sc0_dataset_and_protocol.py)
+
+| Frozen assignment | Conditions | Measured / censored / unknown | Parent compounds |
+| --- | ---: | ---: | --- |
+| Discovery | 8 | 3 / 5 / 0 | La2CuO4, La3Ni2O7, NdNiO2, SmNiO2, α-Fe2O3 |
+| Independent holdout | 7 | 3 / 4 / 0 | SrCuO2, PrNiO2, La4Ni3O10, EuAl4 |
+| Excluded virtual scan | 1 | 0 / 0 / 1 | SrCuO2 |
+
+The frozen protocol SHA-256 is `017d5dd9b45149465d4cdd1e6f8d5bf28cb4834575b0219acfdb734aa98a38b0`. Within-family validation has three leave-one-parent-out nickelate folds. The cross-family holdouts identify the cuprates, nickelates and intermetallic control separately. Moving one NdNiO2 condition across the split and admitting the virtual scan to the experimental holdout each raised `SplitLeakageError`. Attaching a measured transition to the virtual cell and encoding a censored transition as zero each raised `ValueError`. The descriptor contract raised `ProvenanceViolationError` for both `T/Tc` normalization and a `tc_normalized` input. [Split assignments and negative controls](../benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json) · [measurement and descriptor contracts](../src/mattercu/contracts/sc.py)
+
+### 28.2 External audit and literature comparators
+
+The eight audit entries cover SuperCon/Stanev, 3DSC, SuperBand, Materials Project, JARVIS-DFT/EPC, Materials Cloud EPC, MAGNDATA and specialist many-body spectroscopy software. Each entry identifies the release, count definition, methods, licensing and gaps. For example, 3DSC records structural matches and derived band gaps, while SuperBand provides computed bands. The specialist entry distinguishes published example artifacts from software capability for a matched cohort. All three literature comparators carry `non_original_literature_baseline`. [FP0 audit and definitions](../src/mattercu/sc/audit.py) · [full matrix and evaluated conditions](../benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json)
+
+| Comparator | Pilot condition | Evaluated quantity | Scope |
+| --- | --- | --- | --- |
+| Pavarini | NdNiO2 parent and parent-cell film proxy | $r=0.169643$, absolute hopping ratio 0.256757 | With $t=-0.370$ eV and $t'=0.095$ eV, $r=\lvert t'\rvert/(\lvert t\rvert+2\lvert t'\rvert)$. Nickelate analogue of a cuprate trend. |
+| Kowalski | SrCuO2 parent | CT-window onset 3.292330 eV, 0.029063 holes per planar $p_\sigma$ orbital | Local CuO4 projection. The $B_{1g}$ ligand contributes 0.116253 holes shared over four planar orbitals. The bulk three-band charge gap and total oxygen occupation remain unresolved. |
+| Imada | La3Ni2O7 reference cell, SLCO ordered proxy | $U/\lvert t_1\rvert=21.372067$ and 22.470450, respectively | Projector-dependent $hp.x$ interaction and active-orbital hopping. Both bilayer pressure rows reuse the reference-cell values. |
+
+### 28.3 FP1 coverage and selected observables
+
+The design blueprint allocates 595 possible descriptors across ten categories. It sets no required training dimension. The pilot registers **54 descriptors** comprising 49 implemented, one verified and four planned. The 439 applicable slots include 389 live computations and 50 archived values. [Versioned catalog](../src/mattercu/sc/catalog.py) · [per-condition feature hashes, observables and diagnostics](../benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json)
+
+| Tier | Descriptors | Applicable | Live / reused | Missing upstream | Not applicable | Planned |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| L0 | 14 | 199 | 199 / 0 | 6 | 19 | 0 |
+| L1 | 15 | 54 | 22 / 32 | 155 | 31 | 0 |
+| L2 | 21 | 186 | 168 / 18 | 116 | 34 | 0 |
+| L3 | 4 | 0 | 0 / 0 | 0 | 0 | 64 |
+| **Total** | **54** | **439** | **389 / 50** | **277** | **84** | **64** |
+
+Six L0 values are `missing_upstream` because the simplified CIFs omit oxygen sites, including outer apical positions. Apical distance and coordination number are each unresolved for ambient La3Ni2O7 and for La4Ni3O10 at 0 and 69 GPa. Of the **277** missing upstream slots, 155 occur at L1 and 116 at L2. Condition-matched QE/Wannier90/TB2J calculations for PrNiO2, SmNiO2 and La4Ni3O10 are absent from the bundled inputs and deferred to FP2 live HPC. The **84** `not_applicable` slots include apical distances in infinite-layer cells, oxide-network descriptors for EuAl4 and Cu/Ni-edge RIXS/XAS in hematite. [Geometry and oxygen-site checks](../src/mattercu/sc/_geometry.py) · [input inventory](../src/mattercu/sc/_inputs.py)
+
+Each condition has four planned L3 slots. `epc_lambda_ep` and `epc_omega_log_k` require an Eliashberg spectrum. `pair_chi_dwave_300k` and `pair_lambda_leading_300k` require a converged pairing solver at a fixed absolute **300 K**. All 64 values are null. The live run produced ten raw spectrum NPZs, nine for Cu/Ni conditions and one for the hematite spin model. The table gives the highest LSWT mode at X, intrinsic RIXS fractions in the $dd$ and CT windows, and the model XAS satellite fraction. [Spectral definitions](../src/mattercu/sc/_spectra.py) · [raw artifact fingerprints](../benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json)
+
+| Ambient reference | TM–O distance (Å) | $J_1$ (meV) | Minimum Γ optical mode (cm⁻¹) | X magnon (meV) | RIXS $dd$ / CT fractions | XAS satellite fraction |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SrCuO2 | 1.9635 | 174.272 | 145.50 | 348.544 | 0.88135 / 0.11865 | 0.02448 |
+| NdNiO2 | 1.9600 | 30.000 | unavailable | 76.000 | 0.85842 / 0.14158 | 0.02621 |
+| La3Ni2O7 proxy | 1.9165 | 82.949 | 95.80 (projected $c$ axis) | 227.337 | 0.73286 / 0.26714 | 0.06121 |
+| α-Fe2O3 | 1.9441 | 8.000 | unavailable | 37.341 | inapplicable | inapplicable |
+
+### 28.4 Matched-accuracy comparisons
+
+The seven records cover five domains. Each scored gate stores both sets of coordinates and their maximum absolute difference. The error budgets distinguish discretization, parameter conventions, physical-model scope and experimental-sample effects. [Gate implementations](../src/mattercu/sc/benchmarks.py) · [reference values, tolerances and caveats](../benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json)
+
+| System and comparison | Maximum error | Tolerance | Result |
+| --- | ---: | ---: | --- |
+| CIF geometry under rotation, permutation and supercell expansion | $2.84\times10^{-14}$ in native units | $10^{-10}$ | Passed |
+| NdNiO2 compact Wannier Hamiltonian vs CHPC five-WF archive | **0.659167 eV** | $10^{-5}$ eV | **Failed** |
+| NdNiO2 inverse Fourier moments vs rows of the same input | $4.44\times10^{-16}$ eV | $10^{-5}$ eV | Passed |
+| Square and bilayer harmonic LSWT vs analytic branches | $7.78\times10^{-13}$ meV | $10^{-9}$ meV | Passed |
+| SrCuO2 five-WF ionic multiplet and $dd$ peak vs EDRIXS | 0.003074 eV | 0.01 eV | Passed |
+| Ni2O11 archived XAS peak readback | **0 eV** | $10^{-9}$ eV | Passed |
+| EPC and finite-temperature pairing | unavailable | unset | `not_implemented_deferred` to SC3 |
+
+The compact NdNiO2 input gives the $d_{xz},d_{yz}$ crystal-field splitting as 2.200000 eV. The CHPC `nm_5wf_crystal_field_and_edrixs` block gives 1.540833 eV. The two archives use different downfolded coefficients and orbital conventions. Matching the orbital labels and the energy zero still leaves the 0.659167 eV discrepancy. The same-input pass isolates the Fourier and parser arithmetic. [Bundled Wannier Hamiltonian](../data/electronic/ndnio2_wannier90_hr.dat) · [CHPC five-WF reference](../benchmarks/results/abinitio_ndnio2_chpc_summary.json)
+
+For SrCuO2, the matched five-WF ionic $dd$ pole is 1.436926 eV versus the archived 1.44 eV peak. Explicit ligand mixing in the 11-WF model moves the pole to 0.750253 eV, an active-space shift of **-0.686673 eV**. For Ni2O11, both archived parameter sets reproduce their tabulated sigma peaks (852.35 and 853.20 eV) on readback. A fresh full 658,008-state, 32-rank bilayer EDRIXS calculation remains deferred. [SrCuO2 ab-initio reference](../benchmarks/results/abinitio_srcuo2_phy_summary.json) · [Ni2O11 curves and peak table](../benchmarks/results/issue6_m1_ni2o11_edrixs_reproduction.json)
+
+### 28.5 Reproduction and local verification
+
+The run used Python 3.11.7, NumPy 1.26.4 and SciPy 1.11.4 with one BLAS thread. Seed 1901 fixes which NPZ byte is flipped in each tampering control. The structure gate retains its registered permutation seed of 19. Fresh local processes ran the generated Slurm entry point for SrCuO2, NdNiO2 and hematite with `#SBATCH --array=0-2%1`. All three condition hashes and all 162 worker feature hashes matched the serial pilot. The verifier detected three deliberately corrupted NPZ copies, and the worker restored each original digest from its checksummed shard. The archive-run manifest input hash is `65389bc6423ba4a24a489d9e1f3779aa050630fd562a496e92cd145f12505ed3`. [Worker and manifest builder](../src/mattercu/sc/factory.py) · [replay and tampering assertions](../tests/test_sc1_fingerprint_atlas_and_benchmarks.py)
+
+Replay recomputes all 864 records and hashes the ten regenerated NPZ files. The spectral kernel evaluates squared complex amplitudes as the sum of squared real and imaginary parts. This removed a last-bit dependence on the complex-magnitude routine observed in fresh processes. It restores the measured tier timings before checking the batch hash. Each worker validates the current package and task keys. Replay reconstructs the historical manifest hash from its recorded code identity and the current scientific inputs. The archive also preserves the measured pre-pin pytest transcript summary. The optional `--manifest-dir` exports the runnable array and all ten NPZs. [Deterministic driver](../benchmarks/run_sc0_sc1_atlas_benchmark.py) · [archive and verification snapshot](../benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json)
+
+```sh
+replay=$(mktemp)
+.venv/bin/python benchmarks/run_sc0_sc1_atlas_benchmark.py --output "$replay"
+cmp benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json "$replay"
+rm "$replay"
+set -- benchmarks/run_sc0_sc1_atlas_benchmark.py src/mattercu/contracts/sc.py src/mattercu/sc \
+    tests/test_sc0_dataset_and_protocol.py tests/test_sc1_fingerprint_atlas_and_benchmarks.py
+ruff check "$@"
+ruff format --check --line-length 110 "$@"
+VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH="$PWD/src" .venv/bin/python -m pytest -q
+```
+
+The pinned archive SHA-256 is `9dc23ebde111c01c59a46a12f2cbc5d5b840d4c4227dd3ef41e5cc17777c2d5b0593374aa`. The archive preserves the full-suite measurement immediately before the checksum was pinned. Its transcript ended with
+
+```text
+461 passed, 27 skipped, 4 warnings in 195.08s (0:03:15)
+```
+
+The default replay matched the sealed bytes in a clean checkout. Adding an unrelated SC module changed the live Slurm manifest hash and reproduced the same archive bytes. Ruff lint exited 0 and the 110-column format check reported `13 files already formatted`. All 27 skips concern optional backends. The four warnings concern the legacy `nickelsim` import or CLI. The full suite after pinning the checksum and adding this section reported
+
+```text
+461 passed, 27 skipped, 4 warnings in 186.07s (0:03:06)
 ```

@@ -119,6 +119,84 @@ def _spectral_summary(model, u_ev, temperature_k):
     )
 
 
+def _sc_parser(sub):
+    sc = sub.add_parser("sc", help="Audit and execute condition-resolved superconductivity fingerprints.")
+    actions = sc.add_subparsers(dest="sc_action", required=True)
+    audit = actions.add_parser("audit", help="Show the external database audit and verify bundled sources.")
+    audit.add_argument("--json", action="store_true")
+    catalog = actions.add_parser("catalog", help="List FP1 descriptor definitions.")
+    catalog.add_argument("--json", action="store_true")
+    costs = ("L0", "L1", "L2", "L3")
+    catalog.add_argument("--cost", choices=costs)
+    pilot = actions.add_parser(
+        "run-pilot", help="Execute the pilot and write the feature table and replay manifest."
+    )
+    pilot.add_argument("--max-cost", choices=costs, default="L3")
+    pilot.add_argument("--out-dir", type=Path, default=Path("sc1_pilot"))
+    worker = actions.add_parser("worker", help="Execute or recover one manifest task.")
+    worker.add_argument("manifest_json", type=Path)
+    worker.add_argument("array_index", type=int)
+
+
+def _run_sc(args):
+    from mattercu import sc
+
+    if args.sc_action == "audit":
+        databases = sc.external_database_audit_matrix()
+        verification = sc.verify_source_manifests(sc.default_source_manifests())
+        if args.json:
+            print(
+                json.dumps(
+                    dict(databases=[d.to_dict() for d in databases], source_verification=verification),
+                    indent=2,
+                )
+            )
+        else:
+            for entry in databases:
+                print(f"{entry.name} | {entry.version}")
+            print(
+                f"{len(verification['verified_files'])} verified local files, {len(verification['errors'])} errors"
+            )
+            for uid, reason in verification["errors"].items():
+                print(f"{uid} | {reason}")
+        return 0 if verification["all_verified"] else 1
+    if args.sc_action == "catalog":
+        specs = [s for s in sc.default_fingerprint_registry().values() if args.cost in (None, s.cost_level)]
+        if args.json:
+            print(
+                json.dumps(
+                    dict(catalog_version=sc.CATALOG_VERSION, descriptors=[s.to_dict() for s in specs]),
+                    indent=2,
+                )
+            )
+        else:
+            for s in specs:
+                print(f"{s.cost_level}  {s.feature_id} [{s.unit}]  {s.definition}")
+        return 0
+    if args.sc_action == "worker":
+        print(
+            json.dumps(sc.run_fingerprint_array_worker(args.manifest_json, args.array_index), allow_nan=False)
+        )
+        return 0
+
+    directory = args.out_dir
+    directory.mkdir(parents=True, exist_ok=True)
+    rows = sc.pilot_condition_dataset()
+    batch = sc.FingerprintFactory().run_batch(
+        rows, max_cost_level=args.max_cost, raw_artifact_dir=directory / "raw"
+    )
+    sc.export_feature_table_csv(batch, directory / "feature_table.csv")
+    (directory / "fingerprint_batch.json").write_text(
+        json.dumps(batch.to_dict(), indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
+    sc.build_fingerprint_slurm_manifest(rows, directory, args.max_cost)
+    print(
+        f"{batch.batch_id} | {len(rows)} conditions | {batch.coverage_summary['by_status']['applicable']} "
+        f"of {len(batch.records)} features resolved through {args.max_cost} | {directory}"
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     parser = argparse.ArgumentParser(
         prog=prog,
@@ -181,7 +259,31 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     spectral_p.add_argument("--temperature-k", type=float, default=290.0)
     spectral_p.add_argument("--out-json", type=Path, help="Write the spectral summary as JSON.")
 
+    discovery_p = sub.add_parser(
+        "discovery", help="Run grouped oxide validation and constrained inverse design."
+    )
+    discovery_p.add_argument("--fixture", choices=("compact_oxide_s8",), default="compact_oxide_s8")
+    discovery_p.add_argument("--out-dir", type=Path, help="Write discovery_summary.json in this directory.")
+    discovery_p.add_argument(
+        "--manifest", action="store_true", help="Also write the HPC manifest and Slurm array."
+    )
+
+    _sc_parser(sub)
     args = parser.parse_args(argv)
+
+    if args.command == "sc":
+        return _run_sc(args)
+
+    if args.command == "discovery":
+        from mattercu.discovery import run_discovery_fixture
+
+        summary = run_discovery_fixture(args.fixture, args.out_dir, args.manifest)
+        recs = summary["recommendations"]
+        print(
+            f"{args.fixture} | theoretical_candidate | {len(recs['top_candidates'])} native-recomputed Pareto proposals, "
+            f"{len(recs['alternative_candidates'])} alternatives, {len(recs['rejected_or_failed_cases'])} rejected or failed."
+        )
+        return 0
 
     if args.command == "info":
         print(f"MatterCU v{mc.__version__} (formerly NickelSim)")

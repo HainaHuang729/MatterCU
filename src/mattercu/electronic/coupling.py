@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Sequence
+from typing import Any
 
 import numpy as np
 from scipy.optimize import brentq
 
 from mattercu.constants import validate_data_category
+from mattercu.contracts._eos import bm3_pressure_gpa
 from mattercu.hamiltonian.spin import ExchangeBond, SpinHamiltonian
 from mattercu.structure.crystal import Material
 
@@ -33,14 +35,11 @@ class BirchMurnaghanEOS:
         v = float(volume_ang3)
         if v <= 0.0:
             raise ValueError(f"Volume must be positive, got {v}")
-        eta = float(self.v0_ang3) / v
-        x = eta ** (1.0 / 3.0)
-        x7 = x ** 7
-        x5 = x ** 5
-        x2 = x ** 2
-        return 1.5 * float(self.b0_gpa) * (x7 - x5) * (1.0 + 0.75 * (float(self.b0_prime) - 4.0) * (x2 - 1.0))
+        return bm3_pressure_gpa(v / float(self.v0_ang3), float(self.b0_gpa), float(self.b0_prime))
 
-    def volume_at_pressure(self, pressure_gpa: float, v_min_frac: float = 0.4, v_max_frac: float = 1.4) -> float:
+    def volume_at_pressure(
+        self, pressure_gpa: float, v_min_frac: float = 0.4, v_max_frac: float = 1.4
+    ) -> float:
         """Invert P(V) = pressure_gpa via Brent root finding."""
         p_target = float(pressure_gpa)
         v_lo = v_min_frac * float(self.v0_ang3)
@@ -115,7 +114,9 @@ def bond_geometry_with_bridging_oxygen(
     best_o: dict[str, Any] | None = None
     best_sum_dist = np.inf
     o_sites = [s for s in material.sites if s.species == bridging_species]
-    shifts = np.array([(i, j, k) for i in (-1, 0, 1) for j in (-1, 0, 1) for k in (-1, 0, 1)], dtype=np.float64)
+    shifts = np.array(
+        [(i, j, k) for i in (-1, 0, 1) for j in (-1, 0, 1) for k in (-1, 0, 1)], dtype=np.float64
+    )
     shift_cart = shifts @ material.lattice
 
     for o_site in o_sites:
@@ -178,7 +179,9 @@ class AbInitioCouplingTable:
         ref_keys = self._bond_keys(self.hamiltonians[0])
         for h in self.hamiltonians[1:]:
             if self._bond_keys(h) != ref_keys:
-                raise ValueError("All Hamiltonians in AbInitioCouplingTable must share identical bond topology.")
+                raise ValueError(
+                    "All Hamiltonians in AbInitioCouplingTable must share identical bond topology."
+                )
 
     @staticmethod
     def _bond_keys(ham: SpinHamiltonian) -> list[tuple[int, int, tuple[int, int, int]]]:
@@ -339,8 +342,7 @@ class HarrisonSuperexchangeModel:
             data_category=self.data_category,
             reference=self.reference,
             model_notes=(
-                f"Harrison bond scaling (exponent_n={self.exponent_n}, "
-                f"use_angle_cos2={self.use_angle_cos2})."
+                f"Harrison bond scaling (exponent_n={self.exponent_n}, use_angle_cos2={self.use_angle_cos2})."
             ),
         )
 
@@ -409,9 +411,7 @@ class HarrisonSuperexchangeModel:
         else:
             fitted["default"] = 10.0
 
-        exp_out: float | dict[str, float] = (
-            fitted["default"] if len(fitted) <= 2 else fitted
-        )
+        exp_out: float | dict[str, float] = fitted["default"] if len(fitted) <= 2 else fitted
         return cls(
             material_ref=mat_ref,
             base_hamiltonian=ham_ref,
@@ -472,4 +472,6 @@ class PressureStrainWorkflow:
 
             return _build_eps
 
-        raise ValueError(f"Unknown PressureStrainWorkflow mode '{self.mode}'. Expected 'pressure' or 'strain'.")
+        raise ValueError(
+            f"Unknown PressureStrainWorkflow mode '{self.mode}'. Expected 'pressure' or 'strain'."
+        )

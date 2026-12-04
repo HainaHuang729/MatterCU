@@ -257,6 +257,12 @@ def default_registry() -> PluginRegistry:
             "Area-conserving PSF/LSF, efficiency, and Philox Poisson CCD counts",
         ),
         # Inference & Emulators
+        PluginEntry("discovery_ensembles", "solver", "BSD-3-Clause", ("defects", "pressure", "phonons"),
+                    "implemented", ("numpy", "scipy"), "Explicit occupational and pressure ensembles with stability audits"),
+        PluginEntry("cross_material_validator", "inference", "BSD-3-Clause", ("cross_material",),
+                    "implemented", ("numpy", "scipy"), "Grouped oxide holdouts with native OOD verification"),
+        PluginEntry("constrained_inverse_design", "inference", "BSD-3-Clause", ("inverse_design",),
+                    "implemented", ("numpy", "scipy"), "Constrained Pareto design with active native recomputation"),
         PluginEntry(
             "importance_sampling",
             "inference",
@@ -369,6 +375,9 @@ def run_platform_doctor() -> dict[str, Any]:
         "full_dmft_solver_internal": "implemented_ed_ipt_and_external_bundle",
         "band_structure_arpes_model": "implemented_spectral_and_dipole_gated_arpes",
         "dynamical_screening_rixs_vertex": "research_exploratory_single_particle_only",
+        "s8_defect_pressure_ensembles": "implemented",
+        "s8_cross_material_grouped_ood": "implemented",
+        "s8_constrained_inverse_design": "implemented",
     }
 
     return {
