@@ -378,7 +378,7 @@ def evaluate_scan(config: PredictionConfig, inputs: ForwardInputs | dict, scan_c
         raise ValueError("Invalid intrinsic final FWHM")
     dim = data.manifold_dim if data.manifold_dim is not None else channels.exclude_local_gs_manifold_dim
     if dim is None:
-        dim = {"atomic_3d9": 2, "nio6_3d9_ct": 2, "atomic_3d8": 3, "nio6_3d8_ct": 3,
+        dim = {"atomic_3d9": 2, "nio6_3d9_ct": 2, "cuo4_bath": 2, "atomic_3d8": 3, "nio6_3d8_ct": 3,
                "bilayer_ni2o_ct": 9}.get(channels.local_model_type, 0)
     if dim < 0:
         raise ValueError("Negative manifold dimension")
