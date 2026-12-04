@@ -3803,7 +3803,7 @@
   ],
   "metadata": {
     "blas_threads": 1,
-    "harness_hash": "cca46f9b1353e3200cec4129402020172c576203d5de49cf4fa994fa219e8eba",
+    "harness_hash": "1150566c79219db0dcbb409c20f6f22e8eb694af00780f71d28252181f9b56c9",
     "input_sha256": {
       "benchmarks/results/abinitio_la3ni2o7_phy_summary.json": "3ce97c0c7daf5156ffb86b1384bac153cb317a443b04c42067f7a793cf4679ac",
       "benchmarks/results/abinitio_ndnio2_chpc_summary.json": "516d23562a6e9808da81174f1e141eaf5fec479aee0e383a0ed4861fcf28e2f9",

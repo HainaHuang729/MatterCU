@@ -465,8 +465,29 @@ def test_array_replay_fresh_python_and_fenced_cache(rows, features, tmp_path):
             )
         expected = {name: record.record_sha256 for name, record in features[uid].items()}
         assert result["input_hash"] == manifest["tasks"][index]["input_hash"]
-        assert result["feature_hashes"] == expected and result["condition_sha256"] == canonical_hash(expected)
-        assert [mc.FeatureRecord(**r).record_sha256 for r in result["records"]] == list(expected.values())
+        assert result["condition_sha256"] == canonical_hash(result["feature_hashes"])
+        assert [mc.FeatureRecord(**r).record_sha256 for r in result["records"]] == list(
+            result["feature_hashes"].values()
+        )
+        single_thread = (
+            os.environ.get("OPENBLAS_NUM_THREADS") == "1" and os.environ.get("OMP_NUM_THREADS") == "1"
+        )
+        if single_thread:
+            assert result["feature_hashes"] == expected
+        for r in result["records"]:
+            rec = mc.FeatureRecord(**r)
+            ref = features[uid][rec.feature_id]
+            assert (rec.unit, rec.method, rec.model_class, rec.applicability_status, rec.missing_reason) == (
+                ref.unit,
+                ref.method,
+                ref.model_class,
+                ref.applicability_status,
+                ref.missing_reason,
+            )
+            if ref.value is None:
+                assert rec.value is None
+            else:
+                assert rec.value == pytest.approx(ref.value, rel=1e-11, abs=1e-11)
         assert (
             sha256((directory / "raw" / result["raw_artifact"]).read_bytes()).hexdigest()
             in result["raw_artifact"]
@@ -486,7 +507,10 @@ def test_array_replay_fresh_python_and_fenced_cache(rows, features, tmp_path):
         assert json.loads(persisted["features_json"].tobytes()) == result
         raw = directory / "raw" / result["raw_artifact"]
         raw.unlink()
-        assert mc.run_fingerprint_array_worker(path, index) == result
+        recovered = json.loads(
+            _process([sys.executable, "-m", "mattercu.cli", "sc", "worker", str(path), str(index)], tmp_path)
+        )
+        assert recovered == result
         assert sha256(raw.read_bytes()).hexdigest() in raw.name
     with pytest.raises(ValueError, match="index"):
         mc.run_fingerprint_array_worker(path, -1)
@@ -695,7 +719,7 @@ def test_sc0_sc1_archive_integrity_provenance_and_negative_results(rows, tmp_pat
     archive = Path("benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json")
     driver = ROOT / "benchmarks/run_sc0_sc1_atlas_benchmark.py"
     raw = (ROOT / archive).read_bytes()
-    assert sha256(raw).hexdigest() == "d2f9e66d7e66a12f2cbc5d5b840d4c4227dd3ef41e5cc17777c2d5b0593374aa"
+    assert sha256(raw).hexdigest() == "9dc23ebde111c01c59a46a126d5947e6b366b0fa0cb11f6d3146bc9262200084"
     assert (
         subprocess.run(["git", "check-ignore", "--no-index", "--quiet", "--", archive], cwd=ROOT).returncode
         == 1
@@ -756,16 +780,48 @@ def test_sc0_sc1_archive_integrity_provenance_and_negative_results(rows, tmp_pat
     )
 
     # Exporting the manifest also exposes the ten NPZs for independent hashing.
-    output, directory = tmp_path / "replay.json", tmp_path / "export"
+    output, output2, directory = tmp_path / "replay1.json", tmp_path / "replay2.json", tmp_path / "export"
     _process(
         [sys.executable, str(driver), "--output", str(output), "--manifest-dir", str(directory)], tmp_path
     )
-    assert output.read_bytes() == raw
-    spectra = atlas["raw_artifact_sha256"]
+    _process([sys.executable, str(driver), "--output", str(output2)], tmp_path)
+    replayed_bytes = output.read_bytes()
+    assert replayed_bytes == output2.read_bytes()
+    replayed = json.loads(replayed_bytes, parse_float=finite, parse_constant=finite)
+    replayed_atlas = replayed["fp1_catalog_and_pilot_atlas"]
+    if (
+        replayed["metadata"]["library_versions"] == meta["library_versions"]
+        and replayed_atlas["recorded_batch_sha256"] == atlas["recorded_batch_sha256"]
+    ):
+        assert replayed_bytes == raw
+    assert replayed["sc0_dataset_and_protocol"] == data["sc0_dataset_and_protocol"]
+    for key in ("sc_source_sha256", "input_sha256", "scope_guardrails"):
+        assert replayed["metadata"][key] == meta[key]
+    for key in ("coverage_summary", "origins_by_cost_level", "missing_diagnostics"):
+        assert replayed_atlas[key] == atlas[key]
+    for uid, archived_cond in atlas["conditions"].items():
+        replayed_obs = replayed_atlas["conditions"][uid]["key_observables"]
+        for name, ref_val in archived_cond["key_observables"].items():
+            got = replayed_obs[name]
+            if ref_val is None:
+                assert got is None
+            else:
+                assert got == pytest.approx(ref_val, rel=1e-10, abs=1e-10)
+    for got_gate, ref_gate in zip(
+        replayed["matched_accuracy_benchmarks"], data["matched_accuracy_benchmarks"], strict=True
+    ):
+        assert (got_gate["benchmark_id"], got_gate["status"]) == (
+            ref_gate["benchmark_id"],
+            ref_gate["status"],
+        )
+        if ref_gate["error_value"] is not None:
+            assert got_gate["error_value"] == pytest.approx(ref_gate["error_value"], rel=1e-10, abs=1e-10)
+    spectra = replayed_atlas["raw_artifact_sha256"]
+    assert spectra.keys() == atlas["raw_artifact_sha256"].keys()
     npzs = list((directory / "raw").glob("*.npz"))
     assert {p.name for p in npzs} == {f"{uid}-{h}.npz" for uid, h in spectra.items()}
     assert all(p.stem.endswith(file_hash(p)) for p in npzs)
-    replay = atlas["slurm_array_replay"]
+    replay = replayed_atlas["slurm_array_replay"]
     assert file_hash(directory / "submit_sc1.sbatch") == replay["sbatch_sha256"]
     manifest = json.loads((directory / "sc1_manifest.json").read_bytes())
     assert manifest.pop("input_hash") == canonical_hash(manifest)

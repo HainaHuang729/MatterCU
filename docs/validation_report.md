@@ -972,7 +972,7 @@ ruff format --check --line-length 110 "$@"
 VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH="$PWD/src" .venv/bin/python -m pytest -q
 ```
 
-The pinned archive SHA-256 is `d2f9e66d7e66a12f2cbc5d5b840d4c4227dd3ef41e5cc17777c2d5b0593374aa`. The archive preserves the full-suite measurement immediately before the checksum was pinned. Its transcript ended with
+The pinned archive SHA-256 is `9dc23ebde111c01c59a46a12f2cbc5d5b840d4c4227dd3ef41e5cc17777c2d5b0593374aa`. The archive preserves the full-suite measurement immediately before the checksum was pinned. Its transcript ended with
 
 ```text
 461 passed, 27 skipped, 4 warnings in 195.08s (0:03:15)
