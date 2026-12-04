@@ -26,6 +26,45 @@ _CONSTANTS_EXPORTS = {
 
 _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
     **{
+        name: ("mattercu.contracts.discovery", name)
+        for name in (
+            "DefectSpec",
+            "ChemicalPotentialBounds",
+            "EnsembleMemberSpec",
+            "PressurePhasePolicy",
+            "StabilityAssessment",
+            "GroupedSplitSpec",
+            "OODFallbackRecord",
+            "IdentifiabilityDiagnostics",
+            "ParetoRecommendationBundle",
+            "DiscoveryJobManifest",
+        )
+    },
+    **{
+        name: ("mattercu.discovery", name)
+        for name in (
+            "EnsembleMember",
+            "build_defect_supercell_ensemble",
+            "build_pressure_polymorph_ensemble",
+            "build_nonideal_crystal_ensemble",
+            "generate_qe_relax_bundle",
+            "evaluate_defect_formation_energy",
+            "evaluate_pressure_enthalpy_and_magnetic_order",
+            "assess_phonon_stability",
+            "assess_archived_s2_phonons",
+            "MaterialFamilyRecord",
+            "GroupedHoldoutResult",
+            "build_reference_material_batch",
+            "evaluate_native_observables",
+            "evaluate_grouped_holdout",
+            "compute_identifiability_diagnostics",
+            "ConstrainedInverseDesigner",
+            "ActiveDiscoveryLoop",
+            "build_discovery_job_manifest",
+            "run_discovery_fixture",
+        )
+    },
+    **{
         name: ("mattercu.contracts.correlated", name)
         for name in (
             "FrequencyGrid",

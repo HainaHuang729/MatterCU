@@ -5,8 +5,9 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 import numpy as np
 
@@ -19,23 +20,93 @@ THZ_TO_MEV: float = 4.135667696
 CM1_TO_MEV: float = 0.12398419843320026
 CM1_TO_THZ: float = 0.0299792458
 
-# Standard atomic masses [u] for common quantum-material elements
+# Standard atomic masses [u] for natural isotope compositions.
+# Additional dopants use https://ciaaw.org/abridged-atomic-weights.htm (2024).
 _ATOMIC_MASSES: dict[str, float] = {
     "H": 1.008,
+    "He": 4.0026,
+    "Li": 6.94,
+    "Be": 9.0122,
+    "B": 10.81,
+    "C": 12.011,
+    "N": 14.007,
     "O": 15.999,
     "F": 18.998,
+    "Ne": 20.180,
+    "Na": 22.990,
+    "Mg": 24.305,
     "Al": 26.982,
+    "Si": 28.085,
+    "P": 30.974,
+    "S": 32.06,
+    "Cl": 35.45,
+    "Ar": 39.95,
+    "K": 39.098,
+    "Ca": 40.078,
+    "Sc": 44.956,
+    "Ti": 47.867,
+    "V": 50.942,
+    "Cr": 51.996,
+    "Mn": 54.938,
     "Fe": 55.845,
     "Co": 58.933,
     "Ni": 58.693,
     "Cu": 63.546,
+    "Zn": 65.38,
+    "Ga": 69.723,
+    "Ge": 72.630,
+    "As": 74.922,
+    "Se": 78.971,
+    "Br": 79.904,
+    "Kr": 83.798,
+    "Rb": 85.468,
     "Sr": 87.62,
+    "Y": 88.906,
+    "Zr": 91.222,
+    "Nb": 92.906,
+    "Mo": 95.95,
+    "Ru": 101.07,
+    "Rh": 102.91,
+    "Pd": 106.42,
+    "Ag": 107.87,
+    "Cd": 112.41,
+    "In": 114.82,
+    "Sn": 118.71,
+    "Sb": 121.76,
+    "Te": 127.60,
+    "I": 126.90,
+    "Xe": 131.29,
+    "Cs": 132.91,
     "Ba": 137.327,
     "La": 138.905,
+    "Ce": 140.12,
     "Pr": 140.908,
     "Nd": 144.242,
     "Sm": 150.36,
     "Eu": 151.964,
+    "Gd": 157.25,
+    "Tb": 158.93,
+    "Dy": 162.50,
+    "Ho": 164.93,
+    "Er": 167.26,
+    "Tm": 168.93,
+    "Yb": 173.05,
+    "Lu": 174.97,
+    "Hf": 178.49,
+    "Ta": 180.95,
+    "W": 183.84,
+    "Re": 186.21,
+    "Os": 190.23,
+    "Ir": 192.22,
+    "Pt": 195.08,
+    "Au": 196.97,
+    "Hg": 200.59,
+    "Tl": 204.38,
+    "Pb": 207.2,
+    "Bi": 208.98,
+    "Th": 232.04,
+    "Pa": 231.04,
+    "U": 238.03,
 }
 
 
@@ -62,19 +133,49 @@ def _resolve_qe_species(
     return unique_tags, site_tags, tag_to_element
 
 
+def _qe_card_labels(unique_tags: Sequence[str], tag_to_element: dict[str, str]) -> dict[str, str]:
+    """Keep short QE labels and assign distinct three-character aliases to longer site labels."""
+    labels = {tag: tag for tag in unique_tags if len(tag) <= 3}
+    reserved = {tag.casefold() for tag in (*labels, *tag_to_element.values())}
+    for tag in unique_tags:
+        if tag in labels:
+            continue
+        elem = tag_to_element[tag]
+        if len(elem) not in (1, 2):
+            raise ValueError(f"Invalid QE element symbol {elem!r}")
+        suffixes = [str(i) for i in range(1, 10 ** (3 - len(elem)))]
+        suffixes.extend("0ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        for suffix in suffixes:
+            label = elem + suffix
+            if label.casefold() not in reserved:
+                labels[tag] = label
+                reserved.add(label.casefold())
+                break
+        else:
+            raise ValueError(f"Too many distinct {elem} species for QE's three-character labels")
+    return labels
+
+
 def _format_pw_cards(
     material: Material,
     unique_tags: Sequence[str],
     site_tags: Sequence[str],
     tag_to_element: dict[str, str],
     pseudopotentials: dict[str, str],
+    atomic_masses: dict[str, float] | None = None,
 ) -> list[str]:
+    labels = _qe_card_labels(unique_tags, tag_to_element)
     lines = ["ATOMIC_SPECIES"]
     for tag in unique_tags:
         elem = tag_to_element[tag]
-        mass = _ATOMIC_MASSES.get(elem, 50.0)
+        if atomic_masses is None:
+            mass = _ATOMIC_MASSES.get(elem, 50.0)
+        else:
+            mass = atomic_masses.get(elem, _ATOMIC_MASSES.get(elem))
+            if mass is None or not np.isfinite(mass) or mass <= 0:
+                raise ValueError(f"Supply a positive atomic mass in u for {elem}")
         upf = pseudopotentials.get(tag) or pseudopotentials[elem]
-        lines.append(f"  {tag:<4s} {mass:8.4f} {upf}")
+        lines.append(f"  {labels[tag]:<4s} {mass:8.4f} {upf}")
 
     lines.append("CELL_PARAMETERS angstrom")
     for row in material.lattice:
@@ -83,7 +184,7 @@ def _format_pw_cards(
     lines.append("ATOMIC_POSITIONS crystal")
     for tag, s in zip(site_tags, material.sites):
         fx, fy, fz = s.frac_coords
-        lines.append(f"  {tag:<4s} {fx:14.10f} {fy:14.10f} {fz:14.10f}")
+        lines.append(f"  {labels[tag]:<4s} {fx:14.10f} {fy:14.10f} {fz:14.10f}")
     return lines
 
 
@@ -94,34 +195,46 @@ def _format_hubbard_card(
 ) -> list[str]:
     if not hubbard_u:
         return []
+    labels = _qe_card_labels(unique_tags, tag_to_element)
     lines = ["HUBBARD (ortho-atomic)"]
     for orbital_key, u_val in hubbard_u.items():
+        if not np.isfinite(float(u_val)):
+            raise ValueError(f"Hubbard U for {orbital_key} must be finite")
         if "-" in orbital_key:
-            sp_part, orb_part = orbital_key.split("-", 1)
-            matching_tags = (
-                [sp_part]
-                if sp_part in unique_tags
-                else [t for t in unique_tags if tag_to_element[t] == sp_part]
-            )
+            sp_part, orb_part = orbital_key.rsplit("-", 1)
+            matching_tags = [t for t in unique_tags if t == sp_part or tag_to_element[t] == sp_part]
             if matching_tags:
                 for tag in matching_tags:
-                    lines.append(f"  U {tag}-{orb_part} {float(u_val):.4f}")
+                    if sp_part == tag or f"{tag}-{orb_part}" not in hubbard_u:
+                        lines.append(f"  U {labels[tag]}-{orb_part} {float(u_val):.4f}")
                 continue
         lines.append(f"  U {orbital_key} {float(u_val):.4f}")
     return lines
 
 
-def _format_system_magnetization(
+def _format_spin_and_charge(
     material: Material,
     unique_tags: Sequence[str],
     site_tags: Sequence[str],
     tag_to_element: dict[str, str],
     spin_polarized: bool,
     starting_magnetization: dict[str, float] | None,
+    tot_charge: float | None = None,
+    tot_magnetization: float | None = None,
 ) -> list[str]:
+    lines = []
+    if tot_charge is not None:
+        if not np.isfinite(tot_charge):
+            raise ValueError("tot_charge must be finite")
+        lines.append(f"  tot_charge = {tot_charge:g},")
+    if tot_magnetization is not None:
+        if not spin_polarized or starting_magnetization or not np.isfinite(tot_magnetization):
+            raise ValueError(
+                "Fixed total magnetization requires collinear spin and no starting_magnetization"
+            )
+        return [*lines, f"  tot_magnetization = {tot_magnetization:g},"]
     if not spin_polarized:
-        return []
-    lines: list[str] = []
+        return lines
     for idx, tag in enumerate(unique_tags, start=1):
         elem = tag_to_element[tag]
         if starting_magnetization and tag in starting_magnetization:
@@ -131,6 +244,8 @@ def _format_system_magnetization(
         else:
             has_mag = any(st == tag and s.magnetic for st, s in zip(site_tags, material.sites))
             mag = 0.5 if has_mag else 0.0
+        if not np.isfinite(mag):
+            raise ValueError(f"Starting magnetization for {tag} must be finite")
         lines.append(f"  starting_magnetization({idx}) = {mag:.4f},")
     return lines
 
@@ -147,6 +262,10 @@ def generate_qe_scf_input(
     starting_magnetization: dict[str, float] | None = None,
     outdir: str = "./tmp",
     pseudo_dir: str = "./pseudo",
+    *,
+    tot_charge: float | None = None,
+    tot_magnetization: float | None = None,
+    atomic_masses: dict[str, float] | None = None,
 ) -> str:
     """Generate a Quantum ESPRESSO `pw.x` SCF input script from `Material`.
 
@@ -176,15 +295,22 @@ def generate_qe_scf_input(
         "  smearing = 'mv',",
         "  degauss = 0.01,",
         f"  nspin = {nspin},",
-        *_format_system_magnetization(
-            material, unique_tags, site_tags, tag_to_element, spin_polarized, starting_magnetization
+        *_format_spin_and_charge(
+            material,
+            unique_tags,
+            site_tags,
+            tag_to_element,
+            spin_polarized,
+            starting_magnetization,
+            tot_charge,
+            tot_magnetization,
         ),
         "/",
         "&ELECTRONS",
         "  conv_thr = 1.0d-9,",
         "  mixing_beta = 0.3,",
         "/",
-        *_format_pw_cards(material, unique_tags, site_tags, tag_to_element, pseudopotentials),
+        *_format_pw_cards(material, unique_tags, site_tags, tag_to_element, pseudopotentials, atomic_masses),
         "K_POINTS automatic",
         f"  {int(kgrid[0])} {int(kgrid[1])} {int(kgrid[2])} 0 0 0",
         *_format_hubbard_card(hubbard_u, unique_tags, tag_to_element),
@@ -209,16 +335,33 @@ def generate_qe_vc_relax_input(
     press_conv_thr_kbar: float = 0.5,
     outdir: str = "./tmp",
     pseudo_dir: str = "./pseudo",
+    *,
+    variable_cell: bool = True,
+    tot_charge: float | None = None,
+    tot_magnetization: float | None = None,
+    atomic_masses: dict[str, float] | None = None,
 ) -> str:
-    """Generate a Quantum ESPRESSO `pw.x` variable-cell relaxation (`vc-relax`) input."""
+    """Generate a QE BFGS relaxation, optionally fixing the cell at its input geometry."""
     unique_tags, site_tags, tag_to_element = _resolve_qe_species(
         material, pseudopotentials, starting_magnetization if spin_polarized else None
     )
     nspin = 2 if spin_polarized else 1
     press_kbar = float(press_gpa) * 10.0
+    cell = (
+        [
+            "&CELL",
+            "  cell_dynamics = 'bfgs',",
+            f"  press = {press_kbar:.4f},",
+            f"  press_conv_thr = {float(press_conv_thr_kbar):.4f},",
+            f"  cell_dofree = '{cell_dofree}',",
+            "/",
+        ]
+        if variable_cell
+        else []
+    )
     lines = [
         "&CONTROL",
-        "  calculation = 'vc-relax',",
+        f"  calculation = '{'vc-relax' if variable_cell else 'relax'}',",
         f"  prefix = '{prefix}',",
         f"  outdir = '{outdir}',",
         f"  pseudo_dir = '{pseudo_dir}',",
@@ -237,8 +380,15 @@ def generate_qe_vc_relax_input(
         "  smearing = 'mv',",
         "  degauss = 0.01,",
         f"  nspin = {nspin},",
-        *_format_system_magnetization(
-            material, unique_tags, site_tags, tag_to_element, spin_polarized, starting_magnetization
+        *_format_spin_and_charge(
+            material,
+            unique_tags,
+            site_tags,
+            tag_to_element,
+            spin_polarized,
+            starting_magnetization,
+            tot_charge,
+            tot_magnetization,
         ),
         "/",
         "&ELECTRONS",
@@ -248,13 +398,8 @@ def generate_qe_vc_relax_input(
         "&IONS",
         "  ion_dynamics = 'bfgs',",
         "/",
-        "&CELL",
-        "  cell_dynamics = 'bfgs',",
-        f"  press = {press_kbar:.4f},",
-        f"  press_conv_thr = {float(press_conv_thr_kbar):.4f},",
-        f"  cell_dofree = '{cell_dofree}',",
-        "/",
-        *_format_pw_cards(material, unique_tags, site_tags, tag_to_element, pseudopotentials),
+        *cell,
+        *_format_pw_cards(material, unique_tags, site_tags, tag_to_element, pseudopotentials, atomic_masses),
         "K_POINTS automatic",
         f"  {int(kgrid[0])} {int(kgrid[1])} {int(kgrid[2])} 0 0 0",
         *_format_hubbard_card(hubbard_u, unique_tags, tag_to_element),
@@ -308,7 +453,7 @@ def generate_qe_nscf_input(
     if nbnd is not None:
         lines.append(f"  nbnd = {int(nbnd)},")
     lines.extend(
-        _format_system_magnetization(
+        _format_spin_and_charge(
             material, unique_tags, site_tags, tag_to_element, spin_polarized, starting_magnetization
         )
     )
@@ -327,9 +472,7 @@ def generate_qe_nscf_input(
     for ix in range(nx):
         for iy in range(ny):
             for iz in range(nz):
-                lines.append(
-                    f"  {ix / nx:12.8f} {iy / ny:12.8f} {iz / nz:12.8f} {weight:14.10f}"
-                )
+                lines.append(f"  {ix / nx:12.8f} {iy / ny:12.8f} {iz / nz:12.8f} {weight:14.10f}")
     lines.extend(_format_hubbard_card(hubbard_u, unique_tags, tag_to_element))
     return "\n".join(lines) + "\n"
 
@@ -408,7 +551,8 @@ def parse_qe_vc_relax_output(
     text = Path(path).read_text(encoding="utf-8")
     lines = text.splitlines()
     base = parse_qe_scf_output(path)
-    converged = ("bfgs converged" in text.lower()) or ("final enthalpy" in text.lower()) or base["converged"]
+    ionic_converged = "bfgs converged" in text.lower()
+    converged = ionic_converged or "final enthalpy" in text.lower() or base["converged"]
 
     enth_matches = re.findall(r"Final enthalpy\s*=\s*([-+]?\d+\.\d+)\s*Ry", text)
     enthalpy_ry = float(enth_matches[-1]) if enth_matches else None
@@ -524,6 +668,7 @@ def parse_qe_vc_relax_output(
     return {
         **base,
         "converged": converged,
+        "ionic_converged": ionic_converged,
         "final_enthalpy_ry": enthalpy_ry,
         "final_enthalpy_ev": enthalpy_ry * RY_TO_EV if enthalpy_ry is not None else None,
         "pressure_kbar": pressure_kbar,
@@ -572,6 +717,7 @@ def generate_qe_ph_input(
     """Generate a Quantum ESPRESSO DFPT `ph.x` input file."""
     dyn_name = fildyn or f"{prefix}.dyn"
     lines = [
+        f"DFPT phonons for {prefix}",
         "&INPUTPH",
         f"  prefix = '{prefix}',",
         f"  outdir = '{outdir}',",

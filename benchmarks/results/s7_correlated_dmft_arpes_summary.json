@@ -30265,7 +30265,7 @@
       "src/mattercu/correlated/screening.py": "8a96c668402c39044d65f132a48096b8d4c31c7836410c46497ca9a8dc62b814",
       "src/mattercu/electronic/wannier90.py": "bac39cedac733ca1405f416ae10915a4a2cf8bb5b4998c6e3870cd2981a5c320",
       "src/mattercu/hamiltonian/hubbard.py": "1ac5f701f6e4e28cbc35ccec5470e9d01785e9fc173c06060ad5e6afb2e82da3",
-      "src/mattercu/platform/registry.py": "a80ac2df3ec963e6cfbb74220b503b0ea6cd7b9c558eae92759ee530215afec1",
+      "src/mattercu/platform/registry.py": "ad7f09aa21ae21a5968a0a6ea161789dfad2a02de9f0ccef8d4d2893080c62be",
       "src/mattercu/spectroscopy/kpath.py": "1ddac05d8e3d4d097815a815f37cf89135bf8401fb471a79a9fea71374738bb6"
     },
     "versions": {

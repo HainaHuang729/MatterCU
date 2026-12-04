@@ -181,7 +181,21 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     spectral_p.add_argument("--temperature-k", type=float, default=290.0)
     spectral_p.add_argument("--out-json", type=Path, help="Write the spectral summary as JSON.")
 
+    discovery_p = sub.add_parser("discovery", help="Run grouped oxide validation and constrained inverse design.")
+    discovery_p.add_argument("--fixture", choices=("compact_oxide_s8",), default="compact_oxide_s8")
+    discovery_p.add_argument("--out-dir", type=Path, help="Write discovery_summary.json in this directory.")
+    discovery_p.add_argument("--manifest", action="store_true", help="Also write the HPC manifest and Slurm array.")
+
     args = parser.parse_args(argv)
+
+    if args.command == "discovery":
+        from mattercu.discovery import run_discovery_fixture
+
+        summary = run_discovery_fixture(args.fixture, args.out_dir, args.manifest)
+        recs = summary["recommendations"]
+        print(f"{args.fixture} | theoretical_candidate | {len(recs['top_candidates'])} native-recomputed Pareto proposals, "
+              f"{len(recs['alternative_candidates'])} alternatives, {len(recs['rejected_or_failed_cases'])} rejected or failed.")
+        return 0
 
     if args.command == "info":
         print(f"MatterCU v{mc.__version__} (formerly NickelSim)")

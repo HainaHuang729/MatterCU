@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+import sysconfig
+
 import numpy as np
 
 from mattercu.structure.crystal import Material, Site
@@ -143,11 +145,16 @@ def simple_cubic_3d(a: float = 4.0, spin: float = 1.0) -> Material:
     )
 
 
-def _load_bundled_cif(filename: str) -> Material:
+def _load_bundled_cif(filename: str, *, structure_type: str | None = None) -> Material:
     path = _DATA_STRUCTURES_DIR / filename
     if not path.exists():
+        path = Path(sysconfig.get_path("data")) / "share/mattercu/structures" / filename
+    if not path.exists():
         raise FileNotFoundError(f"Bundled CIF file not found: {path}")
-    return Material.from_cif(path)
+    material = Material.from_cif(path)
+    if structure_type is not None:
+        material.metadata["structure_type"] = structure_type
+    return material
 
 
 def la2cuo4() -> Material:
@@ -157,17 +164,17 @@ def la2cuo4() -> Material:
 
 def la3ni2o7() -> Material:
     """Load bundled La3Ni2O7 bilayer nickelate structural cell (`published_experiment`)."""
-    return _load_bundled_cif("La3Ni2O7.cif")
+    return _load_bundled_cif("La3Ni2O7.cif", structure_type="pseudo-tetragonal bilayer")
 
 
 def la3ni2o7_i4mmm_primitive() -> Material:
     """Load stoichiometric Z=1 primitive I4/mmm 12-atom La3Ni2O7 cell (`published_experiment`)."""
-    return _load_bundled_cif("La3Ni2O7_I4mmm_prim.cif")
+    return _load_bundled_cif("La3Ni2O7_I4mmm_prim.cif", structure_type="I4/mmm")
 
 
 def ndnio2() -> Material:
     """Load bundled NdNiO2 infinite-layer nickelate structural cell (`published_experiment`)."""
-    return _load_bundled_cif("NdNiO2.cif")
+    return _load_bundled_cif("NdNiO2.cif", structure_type="P4/mmm")
 
 
 def prnio2() -> Material:
@@ -197,12 +204,15 @@ def eual4() -> Material:
 
 def srcuo2() -> Material:
     """Load bundled infinite-layer SrCuO2 P4/mmm parent cuprate cell (`published_experiment`)."""
-    return _load_bundled_cif("SrCuO2.cif")
+    return _load_bundled_cif("SrCuO2.cif", structure_type="P4/mmm")
 
 
 def slco() -> Material:
     """Load bundled electron-doped Sr_{0.9}La_{0.1}CuO2 (SLCO) P4/mmm cell (`published_experiment`)."""
     mat = _load_bundled_cif("SLCO.cif")
-    mat.metadata.update(nominal_composition="Sr0.9La0.1CuO2", explicit_la_sites=False,
-                        composition_model="average structural cell with Sr on the A site")
+    mat.metadata.update(
+        nominal_composition="Sr0.9La0.1CuO2",
+        explicit_la_sites=False,
+        composition_model="average structural cell with Sr on the A site",
+    )
     return mat

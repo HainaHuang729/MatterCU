@@ -23,7 +23,7 @@ from scipy.stats import qmc
 
 from mattercu.rixs.evaluation import FrozenExperimentalBenchmark
 from mattercu.contracts.hashing import canonical_hash
-from mattercu.contracts.records import OutOfDistributionError, ValidatedModelRecord
+from mattercu.contracts.records import OutOfDistributionError, SplitLeakageError, ValidatedModelRecord
 from mattercu.contracts.prediction_config import ProvenanceViolationError
 from mattercu.uncertainty.gp import GaussianProcessSurrogate
 
@@ -34,10 +34,6 @@ ExcitationChannel = Literal["local_dd_ct", "bilayer_dd_ct", "low_energy_magnon"]
 
 class IncompatibleFidelityError(ValueError):
     """The two native solvers cannot represent the same spectral observable."""
-
-
-class SplitLeakageError(ValueError):
-    """Design coordinates or material identities violate the held-out split."""
 
 
 def _grid(values: np.ndarray, name: str) -> np.ndarray:
