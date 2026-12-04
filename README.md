@@ -55,6 +55,11 @@ mattercu doctor --json
 mattercu run examples/configs/la3ni2o7_lswt.yaml
 mattercu validate
 mattercu predict-rixs examples/configs/la3ni2o7_abinitio.yaml --mode ab_initio --dry-run
+mattercu spectral --model bethe --u-ev 2.0 --temperature-k 290.0
+mattercu discovery --fixture compact_oxide_s8
+mattercu sc audit --json
+mattercu sc catalog --json
+mattercu sc run-pilot --max-cost L1
 ```
 
 ## Implemented Capabilities (`v0.6.0`) vs Remaining Work
@@ -136,7 +141,21 @@ Across six isolated native holdouts, the final emulator had **6.67 meV peak MAE*
 - **Strict P0 provenance, Zenodo manifest & $\le 1\text{ meV}$ convergence (`#9`, `#11`)**: `mattercu predict-rixs` defaults to `strict_physics=True` (blocking `hp.x`-only `0.75*HF`, partial cRPA, empirical `4*t^2/U` / `0.08*J_perp` fallbacks, and unhashed claims), archives all `26` Chen et al. (2024) Zenodo SHA-256 checksums without committing third-party spectra ([manifest](data/benchmarks/chen2024_la3ni2o7_zenodo_manifest.json)), enforces condition/hash checks and GLS reduced-$\chi^2$ in [`evaluation.py`](src/mattercu/rixs/evaluation.py), and verifies **`0.0042 meV`** (`2 -> 1 meV`) numerical grid convergence ([S0 audit](benchmarks/results/s0_scientific_baseline_audit.json)).
 - **Unified quantum solver protocol & $10^5$-dim matrix-free Fock Krylov (`#10`, `#12`, `#14`)**: `QuantumSolverProtocol` ([contracts](src/mattercu/contracts/quantum_solver.py)) and `MatrixFreeKrylovRIXSSolver` ([solver](src/mattercu/quantum/matrix_free_fock.py)) switch cleanly across `dense`, `schur` (`5.77e-14`), `lanczos` (`5.47e-14`), `matrix_free_fock` (`1.13e-12`; `5.05e-14` bitstring `atomic_3d9` parity; `N = 134,596` solved in **`97.59 MB`** peak vs `270.0 GB` dense, `eigsh` residual `8.79e-7`), and `edrixs_ni2o11`, backed by a single unified ForwardModel recomputing local, magnon, phonon, and self-absorption channels for correlated vector UQ (`0.0` zero-variance parity, [Validation §21–§22](docs/validation_report.md), [S1/S3/S5 benchmark](benchmarks/results/s1_s3_s5_solver_uq_benchmark.json)).
 
-**Explicitly Remaining / Unverified**: Independent cRPA (`#11`), microscopic two-magnon & $e$-ph RIXS continua (`#13`), HPC distributed Krylov (`#15`), native DMFT/ARPES (`#16`), and constrained materials discovery (`#17`).
+## Wave 2 (`S2`, `S4`, `S6`, `S7`, `S8` · Issues `#11, #13, #15–#17`)
+
+- **S2 (`#11` · first-principles parameter closure)**: Live `phy-gpus` QE `7.6` + `hp.x` + Wannier90 + $\Gamma$-point phonons for $\mathrm{SrCuO_2}$, ordered SLCO ($\mathrm{Sr_3LaCu_4O_8}$, $x_{\mathrm{La}}=0.25$), $\mathrm{La_3Ni_2O_7}$, and audited CHPC $\mathrm{NdNiO_2}$ parameter propagation ([Validation §23](docs/validation_report.md#s2-first-principles-closure) · [S2 archive](benchmarks/results/abinitio_s2_closure_summary.json)).
+- **S4 (`#13` · microscopic RIXS channels)**: Matrix-free multi-magnon continua, explicit vibronic $e$-ph satellites, sum-rule conservation, and frozen blind evaluation ([Validation §24](docs/validation_report.md#s4-microscopic-rixs) · [S4 archive](benchmarks/results/s4_microscopic_rixs_benchmark.json)).
+- **S6 (`#15` · HPC scaling & surrogate release)**: Resident GPU Krylov kernels, distributed multi-GPU/MPI scaling, calibrated surrogate benchmarks, and live NVIDIA A800 validation ([Validation §25](docs/validation_report.md#s6-hpc-scaling) · [S6 archive](benchmarks/results/s6_hpc_scaling_summary.json)).
+- **S7 (`#16` · correlated electrons & ARPES)**: Native `mattercu.correlated` ED/IPT DMFT, single-particle spectral functions, Padé & Tikhonov-MEM analytic continuation (explicitly marked `ill_posed_inference`), dipole-gated ARPES, causal dynamical-screening checks, and offline TRIQS/GW-BSE bundle interfaces ([Validation §26](docs/validation_report.md#s7-correlated-dmft-arpes) · [S7 archive](benchmarks/results/s7_correlated_dmft_arpes_summary.json)).
+- **S8 (`#17` · computational materials discovery)**: `mattercu.discovery` supercell/defect/pressure ensembles, live `phy-gpus` QE `7.6` $\mathrm{SrCuO_2}$ pressure (`0/10/20 GPa`) & neutral $V_{\mathrm{O}}^0$ (`2×1×1` vs `2×2×1`, `+0.149246 eV` finite-size shift & magnetic-quench control; `20 GPa` BFGS step-cap & FM SCF non-convergence preserved), grouped cross-material OOD native fallback (`30/30` routed), constrained Pareto inverse design (`3` rank-0 `theoretical_candidate` designs), and Slurm array replay ([Validation §27](docs/validation_report.md#s8-materials-discovery) · [S8 archive](benchmarks/results/s8_materials_discovery_summary.json)).
+
+## MatterCU-SC (`SC0` & `SC1 FP0/FP1` · Issues `#18, #19`)
+
+- **Dataset, split protocol & fingerprint factory (`mattercu.contracts.sc`, `mattercu.sc`)**:
+  - **`SC0`**: `30` source manifests (`18` bundled SHA-256 verified + `12` public metadata-only), `16` curated conditions across `9` independent parent compounds (`8` discovery + `7` holdout + `1` excluded virtual scan control; frozen split SHA-256 `017d5dd9...`), enforcing strict censored/unknown/$T_c$-leakage guards (`T/Tc` & virtual-$T_c$ rejected).
+  - **`FP0` & `FP1`**: `8`-database audit matrix + `3` non-original literature comparators (Pavarini PRL 2001, Kowalski PNAS 2021, Imada PRX 2023), `54` versioned descriptors (`439/864` applicable across the 16-condition pilot, `277 missing_upstream`, `84 not_applicable`, `64 planned` L3), `10` checksummed raw NPZ spectra, Slurm worker replay, and 5-domain matched-accuracy gates (explicitly preserving the `0.659167 eV` $\mathrm{NdNiO_2}$ cross-archive Wannier mismatch failure and `not_implemented_deferred` EPC/pairing gate) ([Validation §28](docs/validation_report.md#sc0-sc1-fingerprint-atlas) · [SC0/SC1 archive](benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json)).
+
+**Explicitly Remaining / Unverified**: Independent cRPA (`#11`); full 3D vacancy supercells (`2×2×2`/`3×3×2`), full convex-hull stability & multi-material phonon/phase-diagram sweeps (`#17`); live TRIQS CT-HYB / GW-BSE / two-particle RIXS vertex (`#16`); and MatterCU-SC `FP2`/`FP3` (wider 20–40 -> 100–300 condition live HPC atlas), `SC2` (grouped statistical correlations/ablations), `SC3` (finite-temperature pairing & EPC/Eliashberg), and `SC4` (independent out-of-sample screening) (`#18`, `#19`). Zero experimental discovery claim, no universal $T_c$ formula, and no macroscopic $T_c$ prediction claim.
 
 ## License
 
