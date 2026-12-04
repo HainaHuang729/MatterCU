@@ -51,6 +51,10 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "Ni2O11ClusterConfig": ("mattercu.quantum.ni2o11_cluster", "Ni2O11ClusterConfig"),
     "Ni2O11ClusterModel": ("mattercu.quantum.ni2o11_cluster", "Ni2O11ClusterModel"),
     "build_ni2o11_config_from_parameters": ("mattercu.quantum.ni2o11_cluster", "build_ni2o11_config_from_parameters"),
+    # Cuprate O-2p multi-bath microscopic RIXS solver (S4 / #13)
+    "CuO4BathConfig": ("mattercu.quantum.cuprate_bath", "CuO4BathConfig"),
+    "CuO4BathRIXSModel": ("mattercu.quantum.cuprate_bath", "CuO4BathRIXSModel"),
+    "discretize_ligand_bath": ("mattercu.quantum.cuprate_bath", "discretize_ligand_bath"),
     # Native matrix-free Fock bitstring & 2-step Krylov RIXS solver (S1 / #10)
     "FockProblem": ("mattercu.quantum.fock_problem", "FockProblem"),
     "build_fock_problem": ("mattercu.quantum.fock_problem", "build_fock_problem"),
@@ -69,7 +73,7 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "SpinHamiltonian": ("mattercu.hamiltonian", "SpinHamiltonian"),
 }
 
-_SUBMODULES = frozenset({"magnetic_rixs", "spin_response", "vibronic", "atomic", "cluster_multiplet", "fock_problem", "matrix_free_fock", "schur_embedding", "bilayer_embedding", "ni2o11_cluster"})
+_SUBMODULES = frozenset({"magnetic_rixs", "spin_response", "vibronic", "atomic", "cluster_multiplet", "cuprate_bath", "fock_problem", "matrix_free_fock", "schur_embedding", "bilayer_embedding", "ni2o11_cluster"})
 
 __all__ = list(_LAZY_MAP.keys())
 

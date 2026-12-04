@@ -1,0 +1,166 @@
+{
+  "material": "SECNO_OP_model (SmNiO2 strained to NGO a=3.86, c=3.27, hole-doped p=0.18)",
+  "lattice_ang": {
+    "a": 3.86,
+    "c": 3.27
+  },
+  "hole_doping_per_ni": 0.18,
+  "uc_scf_pbe": {
+    "etot_ry": -1040.73251624,
+    "fermi_energy_ev": 14.636
+  },
+  "wannier_5wf": {
+    "omega_total_ang2": 6.550643771,
+    "omega_od_ang2": 0.090027058,
+    "cf_hole_diag_ev": [
+      1.9245779999999986,
+      1.6474209999999996,
+      1.6474209999999996,
+      0.0,
+      1.6102150000000002
+    ],
+    "t_nn_x_dx2y2_ev": -0.3994,
+    "t_nn_z_dz2_ev": -0.342638
+  },
+  "wannier_11wf": {
+    "omega_total_ang2": 9.588429383,
+    "omega_od_ang2": 0.185648544,
+    "onsite_d_electron_ev": [
+      12.951057,
+      12.950397,
+      12.950397,
+      13.544191,
+      12.739533
+    ],
+    "onsite_p_electron_ev": [
+      9.888441,
+      9.164688,
+      9.85108,
+      9.888441,
+      9.85108,
+      9.164688
+    ],
+    "bare_cf_hole_diag_ev": [
+      0.5931339999999992,
+      0.593793999999999,
+      0.593793999999999,
+      0.0,
+      0.8046579999999999
+    ],
+    "t_dz2_ox_px_ev": -0.281935,
+    "t_dxz_ox_pz_ev": -0.85198,
+    "t_dx2y2_ox_px_ev": 1.350749,
+    "t_dxy_ox_py_ev": -0.797985
+  },
+  "wannier_16wf": {
+    "omega_total_ang2": 19.242165408,
+    "omega_od_ang2": 0.610080992,
+    "onsite_ni_d_ev": [
+      13.322678,
+      13.044262,
+      13.044262,
+      13.613585,
+      12.830197
+    ],
+    "onsite_sm_d_ev": [
+      16.917163,
+      18.774713,
+      18.774713,
+      18.354248,
+      16.615926
+    ],
+    "t_nidz2_smdz2_000_ev": 0.139538,
+    "max_abs_ni_sm_ev": 0.231264
+  },
+  "supercell_cafm_u5": {
+    "tot_charge": 0.36,
+    "total_energy_ry": -2081.19867676,
+    "fermi_energy_ev": 13.6609,
+    "total_mag_bohr": -0.01,
+    "abs_mag_bohr": 2.66
+  },
+  "tb2j_32wf_u5_froz_k13": {
+    "omega_total_ang2": 35.045620271,
+    "omega_od_ang2": 1.109787654,
+    "atoms": {
+      "Ni1": {
+        "w_charge": 8.7506,
+        "w_magmom_bohr": 1.1368
+      },
+      "Ni2": {
+        "w_charge": 8.7471,
+        "w_magmom_bohr": -1.1409
+      },
+      "total_w_charge": 41.6025,
+      "total_w_magmom_bohr": -0.0038
+    },
+    "shells": [
+      {
+        "distance_ang": 3.27,
+        "n_directed_bonds": 4,
+        "j_tb2j_mean_mev": 10.07315,
+        "j_ns_mean_mev": -80.5852
+      },
+      {
+        "distance_ang": 3.86,
+        "n_directed_bonds": 8,
+        "j_tb2j_mean_mev": -10.181875,
+        "j_ns_mean_mev": 81.455
+      },
+      {
+        "distance_ang": 5.059,
+        "n_directed_bonds": 16,
+        "j_tb2j_mean_mev": -0.31397499999999995,
+        "j_ns_mean_mev": 2.5117999999999996
+      },
+      {
+        "distance_ang": 5.459,
+        "n_directed_bonds": 8,
+        "j_tb2j_mean_mev": -0.5842499999999999,
+        "j_ns_mean_mev": 4.6739999999999995
+      },
+      {
+        "distance_ang": 6.363,
+        "n_directed_bonds": 16,
+        "j_tb2j_mean_mev": -0.076,
+        "j_ns_mean_mev": 0.608
+      },
+      {
+        "distance_ang": 6.54,
+        "n_directed_bonds": 4,
+        "j_tb2j_mean_mev": 1.0002,
+        "j_ns_mean_mev": -8.0016
+      },
+      {
+        "distance_ang": 7.594,
+        "n_directed_bonds": 16,
+        "j_tb2j_mean_mev": -0.052324999999999997,
+        "j_ns_mean_mev": 0.41859999999999997
+      },
+      {
+        "distance_ang": 7.72,
+        "n_directed_bonds": 8,
+        "j_tb2j_mean_mev": 0.15974999999999998,
+        "j_ns_mean_mev": -1.2779999999999998
+      },
+      {
+        "distance_ang": 8.384,
+        "n_directed_bonds": 16,
+        "j_tb2j_mean_mev": 0.064875,
+        "j_ns_mean_mev": -0.519
+      },
+      {
+        "distance_ang": 8.519,
+        "n_directed_bonds": 16,
+        "j_tb2j_mean_mev": -0.0018750000000000001,
+        "j_ns_mean_mev": 0.015000000000000001
+      },
+      {
+        "distance_ang": 8.631,
+        "n_directed_bonds": 16,
+        "j_tb2j_mean_mev": 0.012275,
+        "j_ns_mean_mev": -0.0982
+      }
+    ]
+  }
+}

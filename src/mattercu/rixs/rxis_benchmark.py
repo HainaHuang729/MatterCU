@@ -16,8 +16,10 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from mattercu.constants import KB_MEV_PER_K
-from mattercu.hamiltonian.spin import SpinHamiltonian
+from mattercu.hamiltonian.spin import ExchangeBond, RingExchange, SpinHamiltonian
 from mattercu.quantum.cluster_multiplet import NiOClusterRIXSModel
+from mattercu.quantum.cuprate_bath import CuO4BathConfig, CuO4BathRIXSModel
+from mattercu.quantum.magnetic_rixs import endpoint_exchange_operator
 from mattercu.contracts.rixs_channels import ScanCondition, bin_edges_from_centers
 from mattercu.rixs.evaluation import FrozenExperimentalBenchmark, score_energy_windows
 from mattercu.rixs.forward import ForwardInputs, evaluate_scan
@@ -26,6 +28,7 @@ from mattercu.rixs.spectrometer import geometry_for_inplane_q
 from mattercu.spectroscopy.kpath import KPath
 from mattercu.spectroscopy.lswt import LSWTSolver
 from mattercu.spectroscopy.scattering import convolve_resolution
+from mattercu.spectroscopy.two_magnon import pair_response
 from mattercu.structure.presets import slco, srcuo2
 
 _XLSX_NS = {"main": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
@@ -552,10 +555,12 @@ class CuL3QScanPrediction:
     provenance: str
     wall_time_s: float
     dd_condition: ScanCondition | None = None
+    two_magnon_q_map: np.ndarray | None = None
+    dd_q_map: np.ndarray | None = None
 
 
 class CuL3QScanModel:
-    """Legacy magnetic-only q map and local dd/CT slice through the condition-resolved forward model."""
+    """Cu L3-edge microscopic q-map and local dd/CT + optional 1/S two-magnon engine."""
 
     def __init__(
         self,
@@ -569,6 +574,12 @@ class CuL3QScanModel:
         temperature_k: float = 32.0,
         two_theta_deg: float = 130.0,
         evaluation_class: str = "blind_prediction",
+        *,
+        ring_exchange_mev: float = 0.0,
+        include_two_magnon: bool = False,
+        pair_mesh: tuple[int, int] = (16, 16),
+        dd_model: Literal["nio6_3d9_ct", "cuo4_bath"] = "nio6_3d9_ct",
+        bath_config: CuO4BathConfig | None = None,
     ) -> None:
         self.material_preset = material_preset
         self.material = slco() if material_preset == "slco" else srcuo2()
@@ -581,22 +592,52 @@ class CuL3QScanModel:
         self.temperature_k = float(temperature_k)
         self.two_theta_deg = float(two_theta_deg)
         self.evaluation_class = evaluation_class
+        self.ring_exchange_mev = float(ring_exchange_mev)
+        self.include_two_magnon = bool(include_two_magnon)
+        self.pair_mesh = tuple(int(m) for m in pair_mesh)
+        if dd_model not in ("nio6_3d9_ct", "cuo4_bath"):
+            raise ValueError(f"Unsupported dd_model '{dd_model}'; expected 'nio6_3d9_ct' or 'cuo4_bath'.")
+        self.dd_model = dd_model
+        self.bath_config = bath_config
 
-    def predict(
-        self,
-        h_values: Sequence[float] = (0.035, 0.07, 0.105, 0.14, 0.175, 0.21, 0.245, 0.28, 0.315),
-        pol_in: str = "sigma",
-        w_loss_mev: np.ndarray | None = None,
-        dd_eloss_ev: np.ndarray | None = None,
-    ) -> CuL3QScanPrediction:
-        from mattercu.electronic.abinitio_params import get_atomic_edge_reference
+    def _build_spin_hamiltonian(self) -> SpinHamiltonian:
+        if self.ring_exchange_mev == 0.0:
+            return SpinHamiltonian.from_square_planes(self.material, self.j1_mev, self.j2_mev)
+        bonds = []
+        for label, strength, offsets in (
+            ("J1", self.j1_mev, ((1, 0, 0), (0, 1, 0))),
+            ("J2", self.j2_mev, ((1, 1, 0), (1, -1, 0))),
+        ):
+            if strength:
+                bonds.extend(
+                    ExchangeBond(i, i, dr, strength * np.eye(3), label)
+                    for i in range(self.material.n_magnetic)
+                    for dr in offsets
+                )
+        rings = [
+            RingExchange(
+                ((i, (0, 0, 0)), (i, (1, 0, 0)), (i, (1, 1, 0)), (i, (0, 1, 0))),
+                self.ring_exchange_mev,
+            )
+            for i in range(self.material.n_magnetic)
+        ]
+        return SpinHamiltonian(self.material, bonds, ring_exchanges=rings).to_magnetic_supercell(
+            [[1, 1, 0], [-1, 1, 0], [0, 0, 1]]
+        )
 
-        t0 = time.perf_counter()
-        ref = get_atomic_edge_reference("Cu_L3")
-        w_mag = np.linspace(0.0, 420.0, 106) if w_loss_mev is None else np.asarray(w_loss_mev, dtype=np.float64)
-        e_dd = np.linspace(0.80, 3.10, 116) if dd_eloss_ev is None else np.asarray(dd_eloss_ev, dtype=np.float64)
-
-        cluster = NiOClusterRIXSModel(
+    def _build_dd_solver(self, ref: Any) -> NiOClusterRIXSModel | CuO4BathRIXSModel:
+        if self.dd_model == "cuo4_bath":
+            cfg_b = self.bath_config or CuO4BathConfig(
+                bare_cf_hole_ev=self.crystal_field_ev,
+                v_pd_ev=self.v_pd_ev,
+                delta_ct_ev=self.delta_ct_ev,
+                edge_energy_ev=930.8,
+                zeta_3d_ev=ref.zeta_3d_ev,
+                zeta_2p_ev=ref.zeta_2p_ev,
+                gamma_ev=ref.core_hole_gamma_ev,
+            )
+            return CuO4BathRIXSModel(config=cfg_b)
+        return NiOClusterRIXSModel(
             model_type="nio6_3d9_ct",
             crystal_field_ev=self.crystal_field_ev,
             zeta_3d_ev=ref.zeta_3d_ev,
@@ -613,6 +654,22 @@ class CuL3QScanModel:
             delta_ct_ev=self.delta_ct_ev,
             v_pd_ev=self.v_pd_ev,
         )
+
+    def predict(
+        self,
+        h_values: Sequence[float] = (0.035, 0.07, 0.105, 0.14, 0.175, 0.21, 0.245, 0.28, 0.315),
+        pol_in: str = "sigma",
+        w_loss_mev: np.ndarray | None = None,
+        dd_eloss_ev: np.ndarray | None = None,
+    ) -> CuL3QScanPrediction:
+        from mattercu.electronic.abinitio_params import get_atomic_edge_reference
+
+        t0 = time.perf_counter()
+        ref = get_atomic_edge_reference("Cu_L3")
+        w_mag = np.linspace(0.0, 420.0, 106) if w_loss_mev is None else np.asarray(w_loss_mev, dtype=np.float64)
+        e_dd = np.linspace(0.80, 3.10, 116) if dd_eloss_ev is None else np.asarray(dd_eloss_ev, dtype=np.float64)
+
+        local_solver = self._build_dd_solver(ref)
         from scipy.signal import find_peaks
 
         h_arr = np.asarray(h_values, dtype=float)
@@ -621,31 +678,59 @@ class CuL3QScanModel:
         q_struct = np.column_stack([h_arr, h_arr, np.zeros_like(h_arr)])
         scans = []
         for q in q_struct:
-            geom, l_actual = geometry_for_inplane_q(q, self.material, cluster.edge_energy_ev, self.two_theta_deg)
-            scans.append(ScanCondition(cluster.edge_energy_ev, [q[0], q[1], l_actual], geom,
+            geom, l_actual = geometry_for_inplane_q(q, self.material, local_solver.edge_energy_ev, self.two_theta_deg)
+            scans.append(ScanCondition(local_solver.edge_energy_ev, [q[0], q[1], l_actual], geom,
                                        pol_in=pol_in, pol_out="unpolarized", temperature_k=self.temperature_k))
-        ham = SpinHamiltonian.from_square_planes(self.material, self.j1_mev, self.j2_mev)
+        ham = self._build_spin_hamiltonian()
         cfg = PredictionConfig(material=self.material.name, edge="Cu_L3")
         cfg.instrument.normalization = "none"
         cfg.instrument.resolution_fwhm_mev = self.resolution_fwhm_mev
-        cfg.channels.local_model_type = cluster.model_type
+        cfg.channels.local_model_type = self.dd_model
         cfg.channels.include_local_multiplet = False
         cfg.channels.intrinsic_final_fwhm_ev = 0.
-        magnetic = evaluate_scan(cfg, ForwardInputs(cluster=cluster, spin_hamiltonian=ham,
+        magnetic = evaluate_scan(cfg, ForwardInputs(cluster=local_solver, spin_hamiltonian=ham,
                                                      loss_centers_ev=w_mag/1000),
                                  scans, bin_edges_from_centers(w_mag/1000))
         q_mag = np.array([s.q_rlu for s in scans]) @ np.asarray(ham.material.metadata["supercell_matrix"]).T
         disp_mev = LSWTSolver(ham).solve(q_mag, temperature_K=self.temperature_k).energies_mev.mean(axis=1)
 
-        # The legacy dd view contains one scan on its own output grid.
-        dd_scan = scans[len(scans)//2]
+        two_magnon_map: np.ndarray | None = None
+        if self.include_two_magnon:
+            edges_mag_ev = bin_edges_from_centers(w_mag / 1000.0)
+            widths_mev = np.diff(edges_mag_ev) * 1000.0
+            two_magnon_rows = []
+            for q_m in q_mag:
+                op_o2 = endpoint_exchange_operator(ham, q_m)
+                blk = pair_response(
+                    ham,
+                    {"O2": op_o2},
+                    q_m,
+                    edges_mag_ev,
+                    mesh=self.pair_mesh,
+                    temperature_k=self.temperature_k,
+                    interaction=True,
+                )
+                raw_density = np.real(blk.contract([1.0])) / widths_mev
+                conv_row = _convolve_gaussian_mev(w_mag / 1000.0, raw_density, self.resolution_fwhm_mev)
+                two_magnon_rows.append(np.maximum(conv_row, 0.0))
+            two_magnon_map = np.asarray(two_magnon_rows, dtype=np.float64)
+
         cfg.channels.include_local_multiplet = True
         cfg.channels.include_collective_magnon = False
         cfg.channels.intrinsic_final_fwhm_ev = .05
         cfg.channels.exclude_local_gs_manifold_dim = 2
-        local = evaluate_scan(cfg, ForwardInputs(local_solver=cluster, loss_centers_ev=e_dd),
-                              dd_scan, bin_edges_from_centers(e_dd))
-        dd_conv = local.instrument_spectrum[0]
+        dd_q_map: np.ndarray | None = None
+        if self.dd_model == "cuo4_bath":
+            local_all = evaluate_scan(cfg, ForwardInputs(local_solver=local_solver, loss_centers_ev=e_dd),
+                                      scans, bin_edges_from_centers(e_dd))
+            dd_q_map = np.asarray(local_all.instrument_spectrum, dtype=np.float64)
+            dd_scan = scans[len(scans) // 2]
+            dd_conv = dd_q_map[len(scans) // 2]
+        else:
+            dd_scan = scans[len(scans) // 2]
+            local = evaluate_scan(cfg, ForwardInputs(local_solver=local_solver, loss_centers_ev=e_dd),
+                                  dd_scan, bin_edges_from_centers(e_dd))
+            dd_conv = local.instrument_spectrum[0]
         pk_idx, _ = find_peaks(dd_conv, prominence=.05*dd_conv.max())
         dd_peaks = [float(e_dd[i]) for i in pk_idx] or [float(e_dd[int(np.argmax(dd_conv))])]
         return CuL3QScanPrediction(
@@ -658,8 +743,10 @@ class CuL3QScanModel:
             dd_spectrum=dd_conv, dd_condition=dd_scan,
             dd_peaks_ev=dd_peaks,
             evaluation_class=self.evaluation_class,
-            provenance="mode_a_cu_l3_multiplet_plus_lswt" if self.evaluation_class == "blind_prediction" else "reproduction_or_calibration",
+            provenance=f"mode_a_{self.dd_model}_plus_lswt" if self.evaluation_class == "blind_prediction" else "reproduction_or_calibration",
             wall_time_s=round(time.perf_counter() - t0, 4),
+            two_magnon_q_map=two_magnon_map,
+            dd_q_map=dd_q_map,
         )
 
 
@@ -719,9 +806,18 @@ class CuL3VirtualSpectrometerInverter:
     model = "phenomenological_continuum_approximation"
     evaluation_class = "reproduction_or_calibration"
 
-    def __init__(self, resolution_fwhm_mev: float = 104.0, temperature_k: float = 32.0) -> None:
+    def __init__(
+        self,
+        resolution_fwhm_mev: float = 104.0,
+        temperature_k: float = 32.0,
+        *,
+        include_phonon: bool = False,
+        wide_zero_loss_bounds_ev: tuple[float, float] = (-0.14, 0.04),
+    ) -> None:
         self.resolution_fwhm_mev = float(resolution_fwhm_mev)
         self.temperature_k = float(temperature_k)
+        self.include_phonon = bool(include_phonon)
+        self.wide_zero_loss_bounds_ev = (float(wide_zero_loss_bounds_ev[0]), float(wide_zero_loss_bounds_ev[1]))
 
     def _forward_components(self, e_ev: np.ndarray, p: np.ndarray, include_continuum: bool = True) -> dict[str, np.ndarray]:
         """Params: [a_el, x0_el, a_ph, e_ph, a_mag, w0_mag, gam_mag, a_cont, w0_cont, gam_cont, bg0]."""
@@ -780,6 +876,9 @@ class CuL3VirtualSpectrometerInverter:
 
     def fit_dataset(self, dataset: RXISQScanDataset, e_fit_window: tuple[float, float] = (-0.20, 0.80)) -> QScanInversionSummary:
         t0 = time.perf_counter()
+        if self.include_phonon:
+            return self._fit_dataset_joint_phonon(dataset, e_fit_window=e_fit_window, t0=t0)
+
         grid_ev = np.linspace(float(e_fit_window[0]), float(e_fit_window[1]), 201)
 
         h_list: list[float] = []
@@ -880,6 +979,151 @@ class CuL3VirtualSpectrometerInverter:
             provenance_components={
                 "single_magnon": "physical_dho_and_lswt_spin_hamiltonian",
                 "elastic_phonon_background": "nuisance_instrument_and_lattice_calibration",
+                "high_energy_continuum": "phenomenological_continuum_approximation",
+            },
+            h_values=h_list,
+            fitted_magnon_w0_mev=w0_list,
+            fitted_magnon_gamma_mev=gam_list,
+            fitted_continuum_center_mev=cont_list,
+            lswt_fit_j1_mev=j1_fit,
+            lswt_fit_j2_mev=j2_fit,
+            lswt_dispersion_mev=[float(x) for x in disp_fit],
+            full_model_rmse=float(np.mean(rmses)),
+            single_magnon_only_high_window_rmse=float(np.mean(high_only_rmses)),
+            continuum_full_model_high_window_rmse=float(np.mean(high_full_rmses)),
+            per_q_details=[] if any(b.private for b in dataset.benchmarks) else details,
+            private=any(b.private for b in dataset.benchmarks),
+            wall_time_s=round(time.perf_counter() - t0, 4),
+        )
+
+    def _fit_dataset_joint_phonon(
+        self,
+        dataset: RXISQScanDataset,
+        *,
+        e_fit_window: tuple[float, float],
+        t0: float,
+    ) -> QScanInversionSummary:
+        """Joint global optical-phonon + wide elastic zero-loss calibration across all q."""
+        lo_ev, hi_ev = float(e_fit_window[0]), float(e_fit_window[1])
+        grid_ev = np.linspace(lo_ev, hi_ev, 201)
+        sig_inst = (self.resolution_fwhm_mev / 1000.0) / (2.0 * np.sqrt(2.0 * np.log(2.0)))
+
+        obs_norm: list[np.ndarray] = []
+        for bench in dataset.benchmarks:
+            assert bench.eloss_ev is not None and bench.intensity is not None
+            y_obs = np.interp(grid_ev, bench.eloss_ev, bench.intensity)
+            y_norm = y_obs / max(float(np.max(y_obs)), 1e-12)
+            obs_norm.append(y_norm)
+
+        # Shared globals: [w_ph_ev, w_cont_ev, gam_cont_ev]
+        # Per-scan (8 params): [x0_el, a_el, a_ph, a_mag, w0_mag, gam_mag, a_cont, bg0]
+        x0_lo, x0_hi = self.wide_zero_loss_bounds_ev
+        p0_list = [0.075, 0.48, 0.35]
+        lb_list = [0.045, 0.32, 0.15]
+        ub_list = [0.115, 0.68, 0.58]
+        for s_meta, yn in zip(dataset.scans, obs_norm):
+            p0_list += [0.0, 0.30, 0.15, 0.15, min(0.10 + 0.7 * s_meta.H, 0.34), 0.12, 0.08, float(np.min(yn))]
+            lb_list += [x0_lo, 0.0, 0.0, 0.0, 0.05, 0.02, 0.0, 0.0]
+            ub_list += [x0_hi, 1.2, 1.2, 1.2, 0.42, 0.28, 1.2, 0.25]
+
+        p0 = np.clip(np.asarray(p0_list, dtype=float), np.asarray(lb_list) + 1e-6, np.asarray(ub_list) - 1e-6)
+        lb = np.asarray(lb_list, dtype=float)
+        ub = np.asarray(ub_list, dtype=float)
+
+        def _scan_comps(pars: np.ndarray, idx: int, *, include_cont: bool) -> dict[str, np.ndarray]:
+            w_ph, w_c, g_c = float(pars[0]), float(pars[1]), float(pars[2])
+            x0, a_el, a_ph, a_m, w0, gam, a_c, bg0 = [float(v) for v in pars[3 + 8 * idx : 3 + 8 * (idx + 1)]]
+            e_cal = grid_ev - x0
+            elastic = a_el * np.exp(-0.5 * (e_cal / sig_inst) ** 2)
+            phonon = a_ph * np.exp(-0.5 * ((e_cal - w_ph) / sig_inst) ** 2)
+            magnon = _convolve_gaussian_mev(grid_ev, a_m * _dho_susceptibility_ev(e_cal, w0, gam, self.temperature_k), self.resolution_fwhm_mev)
+            if include_cont:
+                continuum = _convolve_gaussian_mev(grid_ev, a_c * _dho_susceptibility_ev(e_cal, w_c, g_c, self.temperature_k), self.resolution_fwhm_mev)
+            else:
+                continuum = np.zeros_like(grid_ev)
+            bg = np.full_like(grid_ev, bg0)
+            return {
+                "total": elastic + phonon + magnon + continuum + bg,
+                "elastic": elastic,
+                "phonon": phonon,
+                "magnon": magnon,
+                "continuum": continuum,
+                "background": bg,
+            }
+
+        def _resid(pars: np.ndarray) -> np.ndarray:
+            return np.concatenate([_scan_comps(pars, i, include_cont=True)["total"] - obs_norm[i] for i in range(len(obs_norm))])
+
+        sol = least_squares(_resid, p0, bounds=(lb, ub), max_nfev=450)
+        w_ph_fit = float(sol.x[0])
+        w_cont_fit = float(sol.x[1])
+
+        h_list, w0_list, gam_list, cont_list = [], [], [], []
+        details: list[dict[str, Any]] = []
+        rmses, high_only_rmses, high_full_rmses = [], [], []
+        for i, (scan_meta, bench, yn) in enumerate(zip(dataset.scans, dataset.benchmarks, obs_norm)):
+            assert bench.eloss_ev is not None
+            comps = _scan_comps(sol.x, i, include_cont=True)
+            comps_noc = _scan_comps(sol.x, i, include_cont=False)
+            overlap = (grid_ev >= bench.eloss_ev[0]) & (grid_ev <= bench.eloss_ev[-1])
+            scores = score_energy_windows(grid_ev, comps["total"], yn, mask=overlap, private=bench.private)
+            ablated = score_energy_windows(grid_ev, comps_noc["total"], yn, mask=overlap, private=bench.private)
+
+            x0_i = float(sol.x[3 + 8 * i])
+            w0_mev = float(sol.x[3 + 8 * i + 4] * 1000.0)
+            gam_mev = float(sol.x[3 + 8 * i + 5] * 1000.0)
+            h_list.append(float(scan_meta.H))
+            w0_list.append(w0_mev)
+            gam_list.append(gam_mev)
+            cont_list.append(float(w_cont_fit * 1000.0))
+            rmses.append(scores["full"]["rmse"])
+            high_full_rmses.append(scores["continuum"]["rmse"])
+            high_only_rmses.append(ablated["continuum"]["rmse"])
+            details.append(
+                {
+                    "scan_id": scan_meta.scan_id,
+                    "H": float(scan_meta.H),
+                    "magnon_w0_mev": w0_mev,
+                    "magnon_gamma_mev": gam_mev,
+                    "continuum_center_mev": float(w_cont_fit * 1000.0),
+                    "elastic_x0_mev": x0_i * 1000.0,
+                    "fitted_phonon_center_mev": w_ph_fit * 1000.0,
+                    "rmse": scores["full"]["rmse"],
+                    "high_window_rmse_full": scores["continuum"]["rmse"],
+                    "high_window_rmse_single_magnon_only": ablated["continuum"]["rmse"],
+                    "grid_ev": grid_ev.tolist(),
+                    "observed_norm": yn.tolist(),
+                    "fitted_total_norm": comps["total"].tolist(),
+                    "fitted_magnon_norm": comps["magnon"].tolist(),
+                    "fitted_continuum_norm": comps["continuum"].tolist(),
+                }
+            )
+
+        h_arr = np.asarray(h_list, dtype=np.float64)
+        w_arr = np.asarray(w0_list, dtype=np.float64)
+
+        def _lswt_disp(j1_val: float, j2_val: float) -> np.ndarray:
+            ham = SpinHamiltonian.heisenberg_square(J1=float(j1_val), J2=float(j2_val), spin=0.5, magnetic_cell="sqrt2")
+            sc_m = np.asarray(ham.material.metadata["supercell_matrix"], dtype=np.float64)
+            qm = np.column_stack([h_arr, h_arr, np.zeros_like(h_arr)]) @ sc_m.T
+            kp = KPath(q_rlu=qm, distance=h_arr, tick_positions=[float(h_arr[0])], tick_labels=["HH"], points_rlu=qm[:1])
+            return np.mean(LSWTSolver(ham).solve(kp, temperature_K=self.temperature_k).energies_mev, axis=1)
+
+        fit_j = least_squares(
+            lambda jj: _lswt_disp(jj[0], jj[1]) - w_arr,
+            np.array([145.0, -5.0], dtype=float),
+            bounds=(np.array([60.0, -40.0]), np.array([260.0, 20.0])),
+            max_nfev=60,
+        )
+        j1_fit, j2_fit = float(fit_j.x[0]), float(fit_j.x[1])
+        disp_fit = _lswt_disp(j1_fit, j2_fit)
+
+        return QScanInversionSummary(
+            dataset_name=dataset.dataset_name,
+            evaluation_class="reproduction_or_calibration",
+            provenance_components={
+                "single_magnon": "physical_dho_and_lswt_spin_hamiltonian",
+                "elastic_phonon_background": "joint_global_phonon_and_wide_zero_loss_calibration",
                 "high_energy_continuum": "phenomenological_continuum_approximation",
             },
             h_values=h_list,
