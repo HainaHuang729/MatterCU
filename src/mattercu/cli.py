@@ -3,13 +3,120 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
 import numpy as np
 
 import mattercu as mc
-from mattercu.workflows.simulation import run_from_yaml
+
+
+def _spectral_input(relative_path):
+    """Find the checked-in material input or its installed wheel data file."""
+    from importlib.metadata import distribution
+
+    path = Path(__file__).resolve().parents[2] / relative_path
+    if path.is_file():
+        return path
+    dist = distribution("mattercu")
+    suffix = f"share/mattercu/spectral/{path.name}"
+    for entry in dist.files or ():
+        if entry.as_posix().endswith(suffix):
+            return dist.locate_file(entry)
+    raise FileNotFoundError(f"Missing spectral material input {relative_path}")
+
+
+def _spectral_summary(model, u_ev, temperature_k):
+    from mattercu.contracts import ProvenanceRecord
+    from mattercu.spectroscopy.kpath import square_2d_path
+
+    if model == "bethe":
+        lattice = mc.DMFTLatticeProblem.bethe()
+        k = np.zeros((65, 3))
+        k[:, 0] = np.linspace(0, 1, len(k))
+        source = "Semicircular Bethe band, D = 1 eV"
+    else:
+        k = square_2d_path(n_per_segment=16).q_rlu
+        if model == "ndnio2":
+            source = "data/electronic/ndnio2_wannier90_hr.dat"
+            hr = mc.parse_wannier90_hr(_spectral_input(source))
+            lattice = mc.DMFTLatticeProblem.from_wannier(hr, (6, 6, 2), correlated_orbitals=(0, 3))
+        else:
+            filename = "benchmarks/results/abinitio_la3ni2o7_phy_summary.json"
+            bands = json.loads(_spectral_input(filename).read_text(encoding="utf-8"))["wannier_10wf"]
+            lattice = mc.DMFTLatticeProblem.bilayer(
+                -bands["t_perp_diag_ev"][0], -bands["t_parallel_dx2y2_ev"], (8, 8, 1)
+            )
+            source = (
+                f"{filename}, effective two-layer band using dz2 interlayer and "
+                "dx2-y2 in-plane hopping amplitudes"
+            )
+    provenance = ProvenanceRecord("unverified_prediction", source, notes="User-selected static Hubbard U")
+    config = mc.DMFTConfig(
+        u_ev=u_ev,
+        temperature_k=temperature_k,
+        n_matsubara=64,
+        n_bath=3 if model == "bethe" else 2,
+        tol=1e-5,
+        provenance=provenance,
+    )
+    dmft = mc.DMFTSolver(lattice, config).solve()
+    window = max(4.0, 2 * abs(u_ev) + 2.0)
+    grid = mc.FrequencyGrid.real_axis(-window, window, 401, max(0.04, window / 100))
+    gf = dmft.on_grid(grid)
+    spectral = mc.compute_lattice_spectral_function(lattice, k, grid, gf, dmft.mu_ev, dmft.v_dc_ev)
+    dos = mc.compute_local_dos(gf)
+    photo = mc.ARPESForwardModel().simulate(
+        spectral,
+        temperature_k=temperature_k,
+        energy_fwhm_ev=0.08,
+        momentum_fwhm_rlu=0.0 if model == "bethe" else 0.02,
+        provenance=provenance,
+    )
+    return dict(
+        model=model,
+        epistemic_status=photo.epistemic_status,
+        provenance=provenance.to_dict(),
+        u_ev=u_ev,
+        temperature_k=temperature_k,
+        solver="dmft_ed",
+        real_axis_method="finite_bath_ed_lehmann",
+        dmft=dict(
+            converged=dmft.diagnostics.converged,
+            iterations=dmft.diagnostics.iterations,
+            residual_ev=dmft.diagnostics.residual,
+            bath_sites=config.n_bath,
+            bath_fit_residual_ev=dmft.diagnostics.bath_fit_residual_ev,
+            mu_ev=dmft.mu_ev,
+            v_dc_ev=dmft.v_dc_ev,
+            quasiparticle_weights=dmft.quasiparticle_weights.tolist(),
+        ),
+        spectral=dict(
+            shape=list(spectral.spectral_function.shape),
+            coordinate_kind=spectral.coordinate_kind,
+            fermi_level_intensity=spectral.fermi_surface.tolist(),
+            energy_window_ev=[-window, window],
+            broadening_eta_ev=grid.broadening_eta_ev,
+        ),
+        dos=dict(
+            orbital_labels=list(lattice.basis.orbital_labels),
+            integrated_weight=dos.integrated_weight.tolist(),
+            low_energy_window_ev=dos.low_energy_window_ev,
+            low_energy_weight=dos.low_energy_weight.tolist(),
+            lower_hubbard_weight=dos.lower_hubbard_weight.tolist(),
+            upper_hubbard_weight=dos.upper_hubbard_weight.tolist(),
+        ),
+        arpes=dict(
+            mode=photo.mode,
+            approximate_spectral_function_only=photo.approximate_spectral_function_only,
+            warning=photo.warning,
+            energy_fwhm_ev=photo.energy_fwhm_ev,
+            momentum_fwhm_rlu=photo.momentum_fwhm_rlu,
+            occupied_weight_before_resolution=photo.occupied_weight_before_resolution,
+            occupied_weight_after_resolution=photo.occupied_weight_after_resolution,
+        ),
+    )
 
 
 def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
@@ -68,6 +175,12 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     )
     doc_p.add_argument("--json", action="store_true", help="Output doctor report as JSON.")
 
+    spectral_p = sub.add_parser("spectral", help="Compute single-particle ED-DMFT, DOS and occupied spectra.")
+    spectral_p.add_argument("--model", choices=("bethe", "ndnio2", "la3ni2o7_bilayer"), default="bethe")
+    spectral_p.add_argument("--u-ev", type=float, default=2.0)
+    spectral_p.add_argument("--temperature-k", type=float, default=290.0)
+    spectral_p.add_argument("--out-json", type=Path, help="Write the spectral summary as JSON.")
+
     args = parser.parse_args(argv)
 
     if args.command == "info":
@@ -77,12 +190,18 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
             "spin (LLG/JAX), montecarlo (Numba/PT), spectroscopy (LSWT/FFT/INS/Altermagnet), rixs (EDRIXS/Schur/AD/Emulator), "
             "platform (Contracts/Observables/Discovery), phase, screening, uncertainty"
         )
-        print(f"Constants: k_B={mc.KB_MEV_PER_K} meV/K, hbar={mc.HBAR_MEV_PS} meV*ps, mu_B={mc.MU_B_MEV_PER_T} meV/T")
+        print(
+            f"Constants: k_B={mc.KB_MEV_PER_K} meV/K, hbar={mc.HBAR_MEV_PS} meV*ps, mu_B={mc.MU_B_MEV_PER_T} meV/T"
+        )
         return 0
 
     if args.command == "run":
+        from mattercu.workflows.simulation import run_from_yaml
+
         res = run_from_yaml(Path(args.config))
-        print(f"Completed {res.mode.upper()} simulation for {res.model.material.name} [{res.model.metadata['data_category']}]")
+        print(
+            f"Completed {res.mode.upper()} simulation for {res.model.material.name} [{res.model.metadata['data_category']}]"
+        )
         return 0
 
     if args.command == "validate":
@@ -94,11 +213,12 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
         ham = mc.SpinHamiltonian.heisenberg_square(J1=j_val, spin=spin_s)
         kp = square_2d_path(n_per_segment=20, supercell_matrix=ham.material.metadata["supercell_matrix"])
         lswt = LSWTSolver(ham).solve(kp)
-        q_struct = kp.q_rlu @ np.linalg.inv(ham.material.metadata["supercell_matrix"]).T if False else None
         # Compute analytical omega(q) directly on the structural path
         kp_struct = square_2d_path(n_per_segment=20)
-        gamma_q = 0.5 * (np.cos(2 * np.pi * kp_struct.q_rlu[:, 0]) + np.cos(2 * np.pi * kp_struct.q_rlu[:, 1]))
-        exact = 4.0 * j_val * spin_s * np.sqrt(np.maximum(1.0 - gamma_q ** 2, 0.0))
+        gamma_q = 0.5 * (
+            np.cos(2 * np.pi * kp_struct.q_rlu[:, 0]) + np.cos(2 * np.pi * kp_struct.q_rlu[:, 1])
+        )
+        exact = 4.0 * j_val * spin_s * np.sqrt(np.maximum(1.0 - gamma_q**2, 0.0))
         max_err = float(np.max(np.abs(lswt.energies_mev[:, 0] - exact)))
         print(f"2D Square AFM LSWT max residual vs analytical: {max_err:.3e} meV")
         assert max_err < 1e-8
@@ -142,7 +262,6 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
         return 0
 
     if args.command == "doctor":
-        import json
         from mattercu.platform.registry import format_doctor_report, run_platform_doctor
 
         rep = run_platform_doctor()
@@ -152,9 +271,17 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
             print(format_doctor_report(rep))
         return 0
 
+    if args.command == "spectral":
+        summary = _spectral_summary(args.model, args.u_ev, args.temperature_k)
+        output = json.dumps(summary, indent=2, allow_nan=False)
+        if args.out_json is not None:
+            args.out_json.parent.mkdir(parents=True, exist_ok=True)
+            args.out_json.write_text(output + "\n", encoding="utf-8")
+        print(output)
+        return 0
+
     return 1
 
 
 if __name__ == "__main__":
-    import numpy as np
     sys.exit(main())

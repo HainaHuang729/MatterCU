@@ -612,3 +612,174 @@ On the `v26h8` challenge the matvec time ratio was **0.13513×**, while the full
 **Test verification.** On two A800s, Slurm job `493583` ran the resident, distributed/precision, dispatch and Issue #7 architecture tests with **56 passed, 11 skipped, 0 failed in 134.34 s**. The skips reflect missing `numba`, `jax`, `mpi4py` and `pyyaml` in `astroai_env`. [Live GPU test record](../benchmarks/results/s6_hpc_scaling_summary.json) · [architecture boundaries](../tests/test_issue7_architecture_boundaries.py)
 
 **Local verification.** The full single-threaded macOS run recorded in the archive finished with **308 passed, 27 skipped, 0 failed** and **4 warnings** in **152.52 s**. The skips required Torch (12), JAX (7), CuPy (5), external `edrixs` (2) or `mpi4py` (1). The warnings concern the deprecated `nickelsim` package and CLI. [Local pytest record](../benchmarks/results/s6_hpc_scaling_summary.json) · [Archive integrity tests](../tests/test_s6_recovery.py)
+
+---
+
+<a id="s7-correlated-dmft-arpes"></a>
+
+## 26. Wave 2 S7 correlated-electron extension: DMFT, spectral functions, ARPES & dynamical screening (Issue #16)
+
+At 290 K, the five-bath-site Bethe calculation gives a Fermi-level spectral weight $A(0)$ of **0.560796 eV$^{-1}$** at $U/D=2$ and **0.005902 eV$^{-1}$** at $U/D=3$. The archive also contains the material DOS, momentum-resolved spectra and both forward-mode ARPES intensity maps on their energy and momentum grids. Seed 1607, the input and implementation SHA-256 digests, the numerical-library versions and 12-significant-digit serialization identify the calculation. Two single-threaded invocations took **30.198 s** and **30.547 s** and produced identical bytes, SHA-256 `c30b10e4f7e57503aca95fad94ab28c8f03142d73a28e33bb7d953c349ac6b1a`. [S7 archive](../benchmarks/results/s7_correlated_dmft_arpes_summary.json) · [benchmark driver](../benchmarks/run_s7_correlated_benchmark.py)
+
+### 26.1 Exact limits, double counting & Bethe DMFT cross-validation (ED vs IPT)
+
+The $U=0$ Anderson reference is the analytic star resolvent with three bath poles. The Hubbard-I atomic reference uses the thermal probabilities of the four charge and spin states. Each error below is the maximum absolute deviation on the indicated grid. $G$ is in eV$^{-1}$ and $\Sigma$ is in eV. [Exact-limit inputs and diagnostics](../benchmarks/results/s7_correlated_dmft_arpes_summary.json)
+
+| Control | $G$ error, Matsubara / real | $\Sigma$ error, Matsubara / real | Independent observable |
+| --- | ---: | ---: | --- |
+| Free Anderson, $\beta=14$ eV$^{-1}$ | 1.30e−15 / 9.21e−15 | 0 / 0 | Zeroth moment 1.000000. Direct Dyson subtraction gives at most 2.14e−14 eV. |
+| Hubbard atom, $U=2.4$, $\mu=1.2$ eV | 5.55e−17 / 1.74e−14 | 2.22e−16 / 9.57e−15 | $n=1$, $(c_0,c_1,c_2)=(1,0,1.44)$ |
+| Hubbard atom, $U=2.4$, $\mu=0.32$ eV | 2.78e−17 / 2.95e−14 | 4.44e−16 / 5.69e−14 | $n=0.84838890$, moments $(1,0.69806668,1.89419736)$ |
+| Kanamori atom, $U=4$, $J=0.6$, $U'=2.8$ eV | — | — | Two-electron levels 2.2 (×3), 3.4 (×2), 4.6 (×1) eV, maximum error 4.44e−16 eV. Weights $(1,1)$, $n=1.17384652$, partition-function count error 0. |
+
+Both interacting atomic checks use $\beta=3.2$ eV$^{-1}$. The two-orbital Hamiltonian includes the density terms, spin exchange and pair hopping. The minimum causality eigenvalue was zero in both the free and Kanamori retarded checks. Their minimum spectral eigenvalues were $6.50\times10^{-4}$ and $1.21\times10^{-4}$ eV$^{-1}$. The free finite-window integral was 0.991409. The Kanamori integral was 0.996277 per orbital over $[-14,14]$ eV, or 0.9999999964 with the estimated wings. The exact unit weights in the table come from the zeroth moment. [Green-function sum rules](../src/mattercu/contracts/correlated.py) · [ED oracles](../tests/test_s7_contracts_and_dmft.py)
+
+The double-counting check uses $U=4$, $J=0.6$ eV and spin-summed nominal charge **per Ni**. The $e_g$ projection assigns six electrons to $t_{2g}$. All five potentials agree with independent paramagnetic formulas within $3.56\times10^{-15}$ eV. [Double-counting records](../benchmarks/results/s7_correlated_dmft_arpes_summary.json)
+
+| Material and shell | $n$ | FLL (eV) | AMF (eV) | Held (eV) | nominal (eV) | exact_zero (eV) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| NdNiO2, five $d$ orbitals | 9 | 31.6 | 30.24 | 22.666667 | 31.6 | 0 |
+| NdNiO2, $e_g$ | 3 | 9.4 | 8.55 | 7.5 | 9.4 | 0 |
+| La3Ni2O7, five $d$ orbitals | 7.5 | 26.05 | 25.2 | 18.666667 | 26.05 | 0 |
+| La3Ni2O7, $e_g$ | 1.5 | 3.85 | 4.275 | 3 | 3.85 | 0 |
+
+**Half-filled Bethe band.** Each row uses $D=1$ eV, 128 positive Matsubara frequencies and a $10^{-6}$ eV self-consistency tolerance. ED uses three or five discrete bath sites. The independent second-order IPT solver uses the continuous Weiss field. The Weiss column gives the final unmixed hybridization change. The bath column gives the frequency-weighted ED projection residual. $Z=[1-\mathrm{Im}\,\Sigma(i\omega_0)/\omega_0]^{-1}$, and $d=\langle n_\uparrow n_\downarrow\rangle$. The real-axis columns use the per-spin ED lattice DOS, $\eta=0.025$ eV and 0.02 eV spacing. $W$ is the integral from −0.1 to +0.1 eV. The gap is the connected interval around zero below 2% of the maximum DOS, using linear interpolation at each crossing. [Bethe and IPT implementations](../src/mattercu/correlated/dmft.py) · [archived scan](../benchmarks/results/s7_correlated_dmft_arpes_summary.json)
+
+| $U/D$ | Solver, bath sites | Iter. | Weiss (eV) | Bath (eV) | $Z$ | $d$ | $A(0)$ (eV$^{-1}$) | $W$ | Gap (eV) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | ED, 3 | 1 | 0 | 5.50e-3 | 1.000000 | 0.250000 | 0.620903 | 0.123964 | 0.000 |
+| 0 | ED, 5 | 1 | 0 | 9.25e-5 | 1.000000 | 0.250000 | 0.620903 | 0.123964 | 0.000 |
+| 0 | IPT | 1 | 0 | — | 1.000000 | 0.250000 | — | — | — |
+| 1 | ED, 3 | 5 | 7.65e-7 | 6.20e-3 | 0.725696 | 0.164649 | 0.614342 | 0.121999 | 0.000 |
+| 1 | ED, 5 | 5 | 8.08e-7 | 2.59e-4 | 0.725684 | 0.165655 | 0.614154 | 0.121927 | 0.000 |
+| 1 | IPT | 5 | 6.56e-7 | — | 0.739671 | 0.166671 | — | — | — |
+| 2 | ED, 3 | 14 | 7.92e-7 | 8.17e-3 | 0.253035 | 0.076764 | 0.561840 | 0.108346 | 0.000 |
+| 2 | ED, 5 | 14 | 9.09e-7 | 2.87e-4 | 0.252943 | 0.078934 | 0.560796 | 0.105845 | 0.000 |
+| 2 | IPT | 11 | 5.50e-7 | — | 0.340905 | 0.089415 | — | — | — |
+| 3 | ED, 3 | 17 | 9.78e-7 | 1.28e-3 | 0.004431 | 0.015357 | 0.008095 | 0.001283 | 0.881 |
+| 3 | ED, 5 | 18 | 4.14e-7 | 5.15e-5 | 0.004405 | 0.015426 | 0.005902 | 0.001171 | 0.730 |
+| 3 | IPT | 32 | 4.88e-7 | — | 0.004513 | 0.016036 | — | — | — |
+| 4 | ED, 3 | 11 | 2.13e-7 | 4.01e-4 | 0.001924 | 0.008225 | 0.002679 | 0.000510 | 1.957 |
+| 4 | ED, 5 | 11 | 2.15e-7 | 7.54e-6 | 0.001921 | 0.008234 | 0.002491 | 0.000500 | 1.811 |
+| 4 | IPT | 13 | 3.21e-7 | — | 0.001928 | 0.008357 | — | — | — |
+
+All 15 half-filled runs converged. At $U/D=2$, increasing the bath from three to five sites changes $Z$ by 0.000091, while the difference between five-site ED and IPT is 0.087961. Both ED bath sizes first resolve a gap at $U/D=3$ on this scan. Their 0.151 eV difference in gap width there measures sensitivity to the finite bath at the stated broadening and threshold. IPT supplies Matsubara observables only. [Bethe scan and gap definition](../benchmarks/results/s7_correlated_dmft_arpes_summary.json)
+
+**Hole doping.** At $U=2$ eV with five bath sites, chemical-potential bisection gave $\mu=0.517239338$ eV and lattice $n=0.850000089644$, an error of $8.96\times10^{-8}$. After 46 iterations the Weiss and bath residuals were $9.55\times10^{-8}$ and $3.33\times10^{-4}$ eV. The impurity gave $n=0.849991066$, $d=0.0427750$ and $Z=0.375956$. Re-evaluating the same thermal state, bath and $\mu$ on 1,024 frequencies instead of 256 gave $n=0.850005641556$ using the analytic first-moment tail. Truncating this run at one iteration gave **`converged=false`**, a 0.103049 eV Weiss residual and occupancy error 0.095862. [Density refinement and truncated control](../benchmarks/results/s7_correlated_dmft_arpes_summary.json)
+
+### 26.2 Analytic continuation (Padé vs regularized Tikhonov/MEM) under noise
+
+The reference is the directly evaluated thermal ED spectrum of a $U=2$ eV Anderson impurity with three bath poles, $\mu=0.94$ eV and $\beta=24$ eV$^{-1}$. Its largest peak is at **−1.325 eV** and its integral over $[-3,3]$ eV is **0.987492** at $\eta=0.05$ eV. Both methods receive the same 40 complex Matsubara data points. One fixed Gaussian realization is scaled by $\sigma$, the standard deviation of each real and imaginary component. Every inference carries `epistemic_status="ill_posed_inference"`. [Exact, inferred and uncertainty spectra](../benchmarks/results/s7_correlated_dmft_arpes_summary.json)
+
+| $\sigma$ | Method | Finite-window weight | Dominant peak error (eV) | $L_2$ | Pointwise RMSE | Pointwise MAE | Matsubara RMS | Mean $\sigma_A$ |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | Padé | 0.994560 | 1.300 | 0.329060 | 0.134059 | 0.082080 | 0.021033 | 0 |
+| 0 | Tikhonov/MEM | 0.987521 | 0.000 | 0.223596 | 0.091093 | 0.052936 | 0.021175 | 1.138e-17 |
+| 1e-4 | Padé | 0.989318 | 1.300 | 0.364833 | 0.148633 | 0.092126 | 0.022248 | 2.352e-2 |
+| 1e-4 | Tikhonov/MEM | 0.987650 | 1.300 | 0.336207 | 0.136971 | 0.083698 | 0.021522 | 5.128e-3 |
+| 1e-3 | Padé | 0.887828 | 1.250 | 0.442455 | 0.180270 | 0.109275 | 0.053490 | 0 |
+| 1e-3 | Tikhonov/MEM | 0.988223 | 1.325 | 0.384332 | 0.156577 | 0.095369 | 0.020483 | 3.710e-3 |
+
+$L_2$ integrates the squared spectral error over energy before taking the square root. The pointwise errors average over the 241 displayed energies. The Matsubara RMS reconstructs $G(i\omega_n)$ from that broadened finite-window spectrum and compares it with the supplied noisy input. The last column averages the conditional pointwise standard deviation in eV$^{-1}$. [Continuation and quadrature conventions](../src/mattercu/correlated/analytic_continuation.py)
+
+The Vidberg–Serene ensemble tries orders 8, 12, 16, 24 and 32. Only order 8 survived causality screening at zero noise and at $10^{-3}$. The zero spread in those two rows reflects a single retained curve. At $10^{-4}$ every order violated causality and the solver projected the spectra onto nonnegative weight. At $10^{-3}$ Padé lost 0.099664 of the finite-window ED weight. Positive first-derivative Tikhonov inversion retained that weight to within 0.000731, but misplaced the dominant peak by 1.325 eV. Its eight-draw parametric bootstrap is conditional on the selected regularization. The discrepancy criterion was met at both nonzero noise levels. At zero noise the solver exhausted its regularization grid with pre-broadening fit RMS $1.57\times10^{-9}$ eV$^{-1}$. [Order rejection, regularization and bootstrap diagnostics](../benchmarks/results/s7_correlated_dmft_arpes_summary.json)
+
+### 26.3 Material $e_g$ DMFT, $A(\mathbf{k},\omega)$ & ARPES forward modeling (NdNiO2 & La3Ni2O7 bilayer)
+
+**NdNiO2.** The supplied five-Wannier model orders the orbitals as $d_{z^2},d_{xz},d_{yz},d_{x^2-y^2},d_{xy}$. DMFT embeds its two-orbital self-energy at indices **(0, 3)** before inverting the five-band Bloch Hamiltonian. The other three orbitals contribute to the path trace. The $6\times6\times1$ mesh, two private bath poles per active orbital, static Kanamori $U=2$, $J=0.3$ eV and nominal double counting $V_{DC}=4.7$ eV define this control. The lattice target is three active electrons. The converged $\mu$ is −1.298853 eV. [Wannier90 input](../data/electronic/ndnio2_wannier90_hr.dat) · [projection and private bath fit](../benchmarks/run_s7_correlated_benchmark.py)
+
+**La3Ni2O7.** The 10-Wannier source gives $t_\perp(d_{z^2})=-0.58724$ eV and $t_\parallel(d_{x^2-y^2})=-0.44320$ eV. One $d_{z^2}$ orbital per layer forms the correlated dimer. Its square-lattice dispersion uses the archived in-plane $d_{x^2-y^2}$ magnitude as a proxy. The calculation uses zero onsite reference, an $8\times8\times1$ mesh, four shared bath poles, layer-local $U=1.6$ eV, $J=0$ and $\mu=0.8$ eV. It describes a half-filled reduced active space. A full 10-band cluster CT-HYB calculation is outside its scope. At X the even and odd layer spectra peak at −0.48 and +0.48 eV. Their **0.96 eV** splitting compares with $2|t_\perp|=1.17448$ eV in the bare band. [Bilayer hopping source](../benchmarks/results/abinitio_la3ni2o7_phy_summary.json) · [parity-resolved spectra](../benchmarks/results/s7_correlated_dmft_arpes_summary.json)
+
+Both material runs used 290 K and 128 positive Matsubara frequencies. $n$ is the spin-summed lattice density and $d$ the impurity double occupancy. The last column integrates each active orbital's per-spin DOS over $[-5,5]$ eV with $\eta=0.08$ eV.
+
+| Material and orbital order | Iter. | Weiss / bath residual (eV) | $n$ | $d$ | $Z$ | DOS weights |
+| --- | ---: | ---: | --- | --- | --- | --- |
+| NdNiO2, $d_{z^2},d_{x^2-y^2}$ | 58 | 8.51e−7 / 0.044011 | 1.999353, 1.000646 | 0.999635, 0.104977 | 0.959257, 0.393104 | 0.978272, 0.987460 |
+| La3Ni2O7, layer 1, layer 2 | 13 | 7.84e−7 / 0.103148 | 1.000000, 1.000000 | 0.171539, 0.171539 | 0.725536, 0.725536 | 0.988909, 0.988909 |
+
+The finite bath limits the material estimates. For NdNiO2 the impurity $d_{x^2-y^2}$ density was 0.986435. For the bilayer a two-pole control gave a bath residual of 0.367812 eV, $d=0.139238$ and $Z=0.720405$ per layer. Along $\Gamma$–X–M–$\Gamma$ the full-trace $A(\mathbf{k},0)$ at the three distinct vertices was **0.18464, 0.74796, 0.13761** for NdNiO2 and **0.03194, 0.17986, 0.03194** for the dimer, in eV$^{-1}$ per spin. [Bath controls, DOS and path grids](../benchmarks/results/s7_correlated_dmft_arpes_summary.json)
+
+**ARPES.** With `matrix_elements=None`, the forward model emits `approximate_spectral_function_only` and preserves the warning that dipole matrix elements were omitted. The `with_dipole_matrix_elements` arm uses $|M_m(\mathbf{k})|^2$ with specified orbital amplitudes and sinusoidal modulation along the polarization direction. Both arms multiply by the 290 K Fermi function and convolve with Gaussian energy and path-momentum FWHM of 0.12 eV and 0.08 r.l.u. The ratio below divides the largest broadened intensity at $\omega\ge+0.5$ eV by the occupied-side maximum. [ARPES forward model](../src/mattercu/correlated/arpes.py) · [archived intensity maps and warning](../benchmarks/results/s7_correlated_dmft_arpes_summary.json)
+
+| Material | ARPES mode | Occupied area before / after resolution | Absolute area change | Above-$\mu$ ratio |
+| --- | --- | ---: | ---: | ---: |
+| NdNiO2 | `approximate_spectral_function_only` | 7.433687 / 7.433687 | 1.78e−15 | 1.15e−9 |
+| NdNiO2 | `with_dipole_matrix_elements` | 2.224710 / 2.224710 | 8.88e−16 | 1.24e−9 |
+| La3Ni2O7 | `approximate_spectral_function_only` | 1.687630 / 1.687630 | 4.44e−16 | 6.92e−9 |
+| La3Ni2O7 | `with_dipole_matrix_elements` | 1.287393 / 1.287393 | 2.22e−16 | 5.98e−9 |
+
+For both materials **`experimental_arpes_comparison = not_evaluated`**. The repository contains no raw public ARPES counts table against which to score these model intensities. [Material provenance and evaluation status](../benchmarks/results/s7_correlated_dmft_arpes_summary.json)
+
+### 26.4 Dynamical screening $U(\omega)$, TRIQS/GW-BSE isolation & RIXS two-particle boundary
+
+The retarded plasmon pole uses $U(0)=2.4$, $U_\infty=3.0$, $\Omega_p=1.5$ eV and $g^2=0.45$ eV$^2$. Its largest sampled $\mathrm{Im}\,U(\omega>0)$ was −0.000373 eV. Conjugating the same table changes the maximum to **+12.8554 eV** and the screening evaluator rejected it. The zero-temperature, half-filled Holstein–Hubbard atom has analytical $E_0=-1.2$ eV, coherent weight $Z_B=\exp(-g^2/\Omega_p^2)=0.8187307531$ and first satellites at $\pm2.7$ eV with weight 0.08187308 each. The cutoff includes oscillator occupations from zero through the listed maximum. [Screening and Lehmann implementation](../src/mattercu/correlated/screening.py) · [boson-cutoff archive](../benchmarks/results/s7_correlated_dmft_arpes_summary.json)
+
+| Maximum boson occupation | $E_0$ (eV) | Coherent weight | Error vs $Z_B$ | First satellites, removal / addition (eV) | First satellite weights | All satellite weight |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | −1.195570941 | 0.86873411 | 0.05000335 | −2.695571 / 3.536582 | 0.080207 / 0.044274 | 0.131266 |
+| 4 | −1.199984460 | 0.82375718 | 0.00502643 | −2.699984 / 2.811797 | 0.081868 / 0.081050 | 0.176243 |
+| 8 | −1.200000000 | 0.81873293 | 2.17e−6 | −2.700000 / 2.700143 | 0.081873 / 0.081886 | 0.181267 |
+| Static $U(0)$ | −1.200000000 | 1 | — | — | — | 0 |
+| Static $U_\infty$ | −1.500000000 | 1 | — | — | — | 0 |
+
+The static atoms are centered at their respective half-filling chemical potentials. Their removal and addition lines are at $\pm1.2$ and $\pm1.5$ eV, respectively, each with weight 0.5. All three dynamical cutoffs have total Lehmann weight 1. The eight-boson ground state has probability $4.94\times10^{-11}$ in its highest oscillator state. [Dynamic and static references](../benchmarks/results/s7_correlated_dmft_arpes_summary.json)
+
+**External solvers.** The local macOS interpreter reported `triqs`, `triqs_cthyb` and `triqs_dft_tools` as `unavailable`. The Slice 7C specification reports the same three statuses for `phy-gpus`. The sandbox denied access to the SSH control socket, so the archive labels the remote status as supplied evidence. Both the JSON and HDF5 CT-HYB bundles round-tripped the native ED fixture, including complex $G_0$, $\Delta$, $G$, $\Sigma$, basis, temperature and provenance, with zero numerical error. No CT-HYB Monte Carlo worker ran. [Out-of-process adapter](../src/mattercu/correlated/external_solvers.py) · [offline round trips and runtime provenance](../benchmarks/results/s7_correlated_dmft_arpes_summary.json)
+
+| Platform doctor capability | Recorded status |
+| --- | --- |
+| `full_dmft_solver_internal` | `implemented_ed_ipt_and_external_bundle` |
+| `band_structure_arpes_model` | `implemented_spectral_and_dipole_gated_arpes` |
+| `dynamical_screening_rixs_vertex` | `research_exploratory_single_particle_only` |
+
+The RIXS boundary rejected both `single_particle_A` and `bare_bubble_chi0` as Kramers–Heisenberg intensities. A dynamical L-edge response requires intermediate-state core-hole propagation and dipole vertices. The archive records **`two_particle_rixs_vertex="not_implemented_research_task"`**. GW quasiparticle shifts and bare-bubble responses retain distinct interface statuses, and the BSE guard rejected a request without a kernel and screening source. `gw_bse_status="external_interface_only_no_gw_bse_run"` and `tc_prediction_claim="none (exploratory single-particle/screening boundary only)"`. [Boundary assertions](../tests/test_s7_spectral_arpes_and_screening.py) · [capability registry](../src/mattercu/platform/registry.py)
+
+### Local verification
+
+Both Ruff checks passed. The full suite passed 357 tests, skipped 27 optional-backend cases and emitted four deprecation warnings for the legacy package and CLI. The commands ran from the repository root.
+
+```sh
+VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=/Users/amadeus/Documents/ChatGPT/工作/NickelSim/src .venv/bin/python benchmarks/run_s7_correlated_benchmark.py --output benchmarks/results/s7_correlated_dmft_arpes_summary.json
+ruff check benchmarks/run_s7_correlated_benchmark.py tests/test_s7_spectral_arpes_and_screening.py
+ruff format --check --line-length 110 benchmarks/run_s7_correlated_benchmark.py tests/test_s7_spectral_arpes_and_screening.py
+VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=/Users/amadeus/Documents/ChatGPT/工作/NickelSim/src .venv/bin/python -m pytest -q
+```
+
+```text
+...............s.......................ss............................... [ 18%]
+..................................................................s..... [ 37%]
+s....................................................................... [ 56%]
+.................................................ssss..............ssss. [ 75%]
+.ssss..ssss...ss...ssss................................................. [ 93%]
+........................                                                 [100%]
+=============================== warnings summary ===============================
+tests/test_electronic_and_sensitivity.py:9
+  /Users/amadeus/Documents/ChatGPT/工作/NickelSim/tests/test_electronic_and_sensitivity.py:9: DeprecationWarning: The 'nickelsim' package has been renamed to 'mattercu' (MatterCU). Please migrate imports from 'nickelsim' to 'mattercu'; the 'nickelsim' compatibility shim will be removed in v1.0.0.
+    import nickelsim as ns
+
+tests/test_issue4_platform_observables.py::test_plugin_registry_and_doctor_cli
+  /Users/amadeus/Documents/ChatGPT/工作/NickelSim/tests/test_issue4_platform_observables.py:63: DeprecationWarning: The 'nickelsim' CLI is deprecated and will be removed in v1.0.0. Use 'mattercu' instead.
+    rc = cli_main(["doctor", "--json"])
+
+tests/test_scattering_and_api.py::test_cli_info_and_validate
+  /Users/amadeus/Documents/ChatGPT/工作/NickelSim/tests/test_scattering_and_api.py:82: DeprecationWarning: The 'nickelsim' CLI is deprecated and will be removed in v1.0.0. Use 'mattercu' instead.
+    assert main(["info"]) == 0
+
+tests/test_scattering_and_api.py::test_cli_info_and_validate
+  /Users/amadeus/Documents/ChatGPT/工作/NickelSim/tests/test_scattering_and_api.py:83: DeprecationWarning: The 'nickelsim' CLI is deprecated and will be removed in v1.0.0. Use 'mattercu' instead.
+    assert main(["validate"]) == 0
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_issue2_unified_rixs.py:338: Optional external `edrixs` package not installed
+SKIPPED [1] tests/test_issue3_m3_ad_gpu.py:483: JAX optional on the CPU reference machine
+SKIPPED [1] tests/test_issue3_m3_ad_gpu.py:520: JAX optional on the CPU reference machine
+SKIPPED [1] tests/test_phase2_hpc.py:124: jax not installed
+SKIPPED [1] tests/test_phase3_abinitio.py:396: Optional external `edrixs` package not installed
+SKIPPED [3] tests/test_s6_distributed_and_precision.py:257: could not import 'torch': No module named 'torch'
+SKIPPED [1] tests/test_s6_distributed_and_precision.py:251: could not import 'mpi4py.MPI': No module named 'mpi4py'
+SKIPPED [9] tests/test_s6_resident_fock.py:37: could not import 'torch': No module named 'torch'
+SKIPPED [5] tests/test_s6_resident_fock.py:43: could not import 'cupy': No module named 'cupy'
+SKIPPED [4] tests/test_s6_resident_fock.py:51: could not import 'jax': No module named 'jax'
+357 passed, 27 skipped, 4 warnings in 160.61s (0:02:40)
+```

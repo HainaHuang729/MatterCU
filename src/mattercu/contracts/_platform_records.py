@@ -13,13 +13,16 @@ from mattercu.constants import VALID_DATA_CATEGORIES
 from mattercu.contracts.prediction_config import ProvenanceViolationError
 
 EvaluationClass = Literal["blind_prediction", "reproduction_or_calibration", "synthetic_benchmark"]
-TechniqueKind = Literal["rixs", "xas", "xps", "ins", "raman"]
+TechniqueKind = Literal["rixs", "xas", "xps", "ins", "raman", "arpes", "dmft_spectral"]
 ModelFamilyKind = Literal[
     "spin_heisenberg",
     "cluster_multiplet",
     "bilayer_embedded",
     "hubbard_ed",
     "harmonic_phonon",
+    "dmft_ed",
+    "dmft_ipt",
+    "dmft_external",
 ]
 
 

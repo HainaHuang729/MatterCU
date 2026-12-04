@@ -58,6 +58,11 @@ def test_acyclic_domain_layer_import_boundaries() -> None:
     quantum_all = _all_imported_packages("quantum")
     assert quantum_all <= {"constants", "contracts", "structure", "hamiltonian"}
 
+    # Layer 2b: native impurity and lattice solvers
+    assert _all_imported_packages("correlated") <= {
+        "constants", "contracts", "structure", "electronic", "hamiltonian", "quantum", "spectroscopy",
+    }
+
     # Layer 3/4: backends must never depend upward on discovery, workflows, or cli
     assert _all_imported_packages("backends").isdisjoint({"discovery", "workflows", "cli"})
 
@@ -91,12 +96,12 @@ def test_pep562_lazy_root_import_and_optional_dependency_isolation() -> None:
     code = """
 import sys
 # Block optional dependencies to prove clean import without jax/edrixs/phonopy/numba
-for mod in ('jax', 'edrixs', 'phonopy', 'numba'):
+for mod in ('jax', 'edrixs', 'phonopy', 'numba', 'triqs'):
     sys.modules[mod] = None
 
 import mattercu as mc
 assert mc.__version__ == '0.6.0'
-heavy = [m for m in ('matplotlib', 'mattercu.emulator.multi_fidelity', 'mattercu.inference.joint_inversion', 'mattercu.workflows') if m in sys.modules]
+heavy = [m for m in ('matplotlib', 'mattercu.correlated', 'mattercu.emulator.multi_fidelity', 'mattercu.inference.joint_inversion', 'mattercu.workflows') if m in sys.modules]
 assert not heavy, f'Unexpected heavy imports on `import mattercu`: {heavy}'
 
 # Touch each canonical domain package lazily

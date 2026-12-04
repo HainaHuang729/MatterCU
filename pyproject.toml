@@ -61,6 +61,12 @@ Repository = "https://github.com/HainaHuang729/MatterCU"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.data-files]
+"share/mattercu/spectral" = [
+    "data/electronic/ndnio2_wannier90_hr.dat",
+    "benchmarks/results/abinitio_la3ni2o7_phy_summary.json",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"

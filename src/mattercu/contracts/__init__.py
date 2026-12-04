@@ -6,6 +6,11 @@ import importlib
 from typing import Any
 
 _LAZY_MAP: dict[str, tuple[str, str]] = {
+    **{name: ("mattercu.contracts.correlated", name) for name in (
+        "FrequencyGrid", "OrbitalBasisConvention", "HighFrequencyMoments", "GreensFunctionContract",
+        "DoubleCountingSpec", "DynamicalInteractionSpec", "DMFTConfig", "DMFTConvergenceDiagnostics",
+        "AnalyticContinuationReport", "ARPESConfig", "ARPESResult", "TwoParticleRIXSBoundary", "GWBSEBoundarySpec",
+    )},
     "ScanCondition": ("mattercu.contracts.rixs_channels", "ScanCondition"),
     "SpectralBlock": ("mattercu.contracts.rixs_channels", "SpectralBlock"),
     "PhononCouplingData": ("mattercu.contracts.rixs_channels", "PhononCouplingData"),
@@ -64,7 +69,7 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "QuantumSolverProtocol": ("mattercu.contracts.quantum_solver", "QuantumSolverProtocol"),
 }
 
-_SUBMODULES = frozenset({"geometry", "prediction_config", "quantum_solver", "records", "schemas"})
+_SUBMODULES = frozenset({"correlated", "geometry", "prediction_config", "quantum_solver", "records", "schemas"})
 
 __all__ = list(_LAZY_MAP.keys())
 
