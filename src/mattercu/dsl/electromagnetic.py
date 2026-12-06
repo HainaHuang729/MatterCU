@@ -62,7 +62,8 @@ def solve_1d_london_slab(
 
     mu0_jy = -np.gradient(b_num, h)
     max_err = float(np.max(np.abs(b_num - b_exact)))
-    chi_eff = float(np.trapz(b_num, x) / (d * float(b_ext)) - 1.0)
+    trapezoid_fn = getattr(np, "trapezoid", None) or np.trapz
+    chi_eff = float(trapezoid_fn(b_num, x) / (d * float(b_ext)) - 1.0)
     return {
         "x": [float(v) for v in x],
         "B_num": [float(v) for v in b_num],
