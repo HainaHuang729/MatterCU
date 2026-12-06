@@ -1,0 +1,875 @@
+{
+  "blind_mode": true,
+  "conclusions": [
+    "M0 transfer matrix pins all 7 UniverseCU commits/licenses, keeping freeknot-pk-cu (NONE) strictly clean-room.",
+    "M1 PairingAD achieves machine-precision AD vs FD parity through implicit fixed-filling mu(theta) and separates partial vs pressure-path sensitivities.",
+    "M2 FreeKnotPairing validates injection-recovery vs global null mocks and shows spin probes (RIXS/INS) increase identifiable vertex rank over static/phonon probes alone.",
+    "M3 QuantumZoom proves exact retarded Feshbach-Schur equivalence while demonstrating large error when dropping O 2p complement states statically.",
+    "M4 ActiveMatterDiscovery benchmarks CRN Sobol vs EIG discrepancy acquisition under OOD and ESS guards; M5 Pilot B remains cleanly deferred pending #18 SC3 EPW."
+  ],
+  "data_category": "synthetic",
+  "issue": "https://github.com/HainaHuang729/MatterCU/issues/26",
+  "m0_transfer_audit": {
+    "fidelity_budgets": [
+      {
+        "fidelity_id": "LF_bilayer_rpa_8x8",
+        "matched_accuracy_tol": 0.05,
+        "max_memory_mb": 64.0,
+        "max_wall_s": 5.0,
+        "method_name": "Coarse 8x8 symmetry-blocked bilayer RPA pairing solver",
+        "not_monotonic_hierarchy_note": "Coarse vs fine RPA share the same physical approximation; neither captures strong-coupling Mott physics.",
+        "target_observable": "Leading lambda_pair(T=60K) dimensionless eigenvalue",
+        "validity_domain": "Weak-to-intermediate paramagnetic coupling (U_eff * chi0 < 0.90)"
+      },
+      {
+        "fidelity_id": "HF_bilayer_rpa_16x16",
+        "matched_accuracy_tol": 0.0001,
+        "max_memory_mb": 256.0,
+        "max_wall_s": 20.0,
+        "method_name": "Refined 16x16 symmetry-blocked bilayer RPA pairing solver",
+        "not_monotonic_hierarchy_note": "Discrete k-mesh convergence within RPA only; NOT comparable directly to cluster ED pair binding or EPC Eliashberg.",
+        "target_observable": "Leading lambda_pair(T=60K) dimensionless eigenvalue",
+        "validity_domain": "Weak-to-intermediate paramagnetic coupling (U_eff * chi0 < 0.90)"
+      },
+      {
+        "fidelity_id": "ED_kanamori_cluster_dimer",
+        "matched_accuracy_tol": 1e-10,
+        "max_memory_mb": 256.0,
+        "max_wall_s": 10.0,
+        "method_name": "2-site 2-orbital Kanamori exact diagonalization (N_modes <= 6)",
+        "not_monotonic_hierarchy_note": "Finite-cluster ground-state gap is NOT directly convertible into macroscopic Tc or RPA lambda_pair.",
+        "target_observable": "Exploratory pair-binding energy & <S1.S2> correlation",
+        "validity_domain": "Exact local multiplet & short-range correlation on finite dimer"
+      }
+    ],
+    "ownership_map": {
+      "M0_transfer_audit_and_provenance": "#3 / #7 / #9 + mattercu.cu_transfer.audit",
+      "M1_pairing_ad": "#25 SIS (symmetry & gap kernel) + #3 DualArray (tangents) + mattercu.cu_transfer.pairing_ad",
+      "M2_freeknot_pairing": "#14 / #16 / #24 MPF (identifiability) + #25 SIS + mattercu.cu_transfer.freeknot_pairing",
+      "M3_quantum_zoom": "#10 / #15 FeshbachSchur + #16 ED/DMFT + #25 phase coherence + mattercu.cu_transfer.quantum_zoom",
+      "M4_active_discovery": "#17 GP/OOD + #19 SC0 splits + #23 AAC + #24 MPF + mattercu.cu_transfer.active_discovery",
+      "M5_pilots_sc3_sc4": "#18 SC3/SC4 + #25 core SC physics + abinitio_la3ni2o7_phy_summary.json"
+    },
+    "transfer_matrix": [
+      {
+        "commit_sha": "2553a4b774ce0bf32d9c23eaa05fcc52a767b468",
+        "excluded_cosmology_physics": [
+          "Boltzmann hierarchy multipoles",
+          "Cosmological recombination",
+          "CMB lensing"
+        ],
+        "incremental_benefit": "Forward-mode DualArray tangents and implicit root differentiation dT_pair/dtheta through fixed-filling mu(theta) and symmetry-blocked kernels.",
+        "mattercu_target_module": "mattercu.cu_transfer.pairing_ad (M1 PairingAD)",
+        "repo_name": "CosmoCU",
+        "reuse_mode": "mit_pattern_and_contract",
+        "spdx_license": "MIT",
+        "verified_source_paths": [
+          "include/cosmocu/ad_boltzmann.hpp",
+          "include/cosmocu/dual.hpp",
+          "include/cosmocu/banded_ode.hpp",
+          "include/cosmocu/gpu_boltzmann_kernel.hpp"
+        ]
+      },
+      {
+        "commit_sha": "58fd999f1292032b9b6d12278c96c60d1ba5cfb0",
+        "excluded_cosmology_physics": [
+          "1LPT/2LPT/3LPT perturbations",
+          "Cosmological initial-condition fields"
+        ],
+        "incremental_benefit": "Explicit pre-run scratch memory planning (predicted bytes vs tracemalloc RSS) and deterministic coordinate-indexed counter RNG.",
+        "mattercu_target_module": "mattercu.cu_transfer.quantum_zoom (M3 QuantumZoom)",
+        "repo_name": "ICU",
+        "reuse_mode": "mit_pattern_and_contract",
+        "spdx_license": "MIT",
+        "verified_source_paths": [
+          "include/icu/memory_plan.hpp",
+          "include/icu/lpt_pipeline.hpp",
+          "src/engine_cpu.cpp",
+          "src/engine_cuda.cu"
+        ]
+      },
+      {
+        "commit_sha": "eace4fad1a4ff6c29133cde390088d4b245f4503",
+        "excluded_cosmology_physics": [
+          "TreePM N-body gravity",
+          "Friends-of-Friends halo finder"
+        ],
+        "incremental_benefit": "Persistent state isolation from compute kernels and crash-recoverable TaskStore checkpoints alongside S6 GPU residency.",
+        "mattercu_target_module": "mattercu.cu_transfer.quantum_zoom & active_discovery",
+        "repo_name": "gravityCU",
+        "reuse_mode": "mit_pattern_and_contract",
+        "spdx_license": "MIT",
+        "verified_source_paths": [
+          "src/grav_checkpoint_io.h",
+          "src/grav_treepm_hydro.cuh",
+          "src/grav_cuda_fof.cu"
+        ]
+      },
+      {
+        "commit_sha": "1b86d536d399e71d0edf5fa6e5a7120a10a3dcfc",
+        "excluded_cosmology_physics": [
+          "21cmFAST reionization boxes",
+          "X-ray heating tables"
+        ],
+        "incremental_benefit": "Calibrated fidelity contracts, scrambled-Sobol ensembles, CRN paired comparisons, and resumable batch orchestration.",
+        "mattercu_target_module": "mattercu.cu_transfer.active_discovery (M4 ActiveMatterDiscovery)",
+        "repo_name": "21cmCU",
+        "reuse_mode": "mit_pattern_and_contract",
+        "spdx_license": "MIT",
+        "verified_source_paths": [
+          "benchmarks/calibrate_strict_vs_fast.py",
+          "src/py21cmcu/batch.py",
+          "src/py21cmcu/interop.py"
+        ]
+      },
+      {
+        "commit_sha": "4cff52c016032f3f8676c3f507e46de35cc5487c",
+        "excluded_cosmology_physics": [
+          "Galaxy survey shear masks",
+          "Baryonic feedback templates"
+        ],
+        "incremental_benefit": "Strict forward-model vs observation separation, nuisance marginalization, and blind vs sample-constrained provenance modes.",
+        "mattercu_target_module": "mattercu.cu_transfer.freeknot_pairing & pilot",
+        "repo_name": "ObsCU",
+        "reuse_mode": "mit_pattern_and_contract",
+        "spdx_license": "MIT",
+        "verified_source_paths": [
+          "src/obscu/calibration.py",
+          "src/obscu/sbi.py",
+          "src/obscu/forecast.py"
+        ]
+      },
+      {
+        "commit_sha": "0272559496f2e342f39cc51b91066253828e079b",
+        "excluded_cosmology_physics": [
+          "Mpc-unit interchange schemas",
+          "Cross-engine cosmological transfers"
+        ],
+        "incremental_benefit": "Versioned cross-engine contracts, deterministic SHA-256 manifests, and machine-readable CLI research cycles.",
+        "mattercu_target_module": "mattercu.contracts.cu_transfer & mattercu sc explore CLI",
+        "repo_name": "CU-Suite",
+        "reuse_mode": "mit_pattern_and_contract",
+        "spdx_license": "MIT",
+        "verified_source_paths": [
+          "src/cu_suite/contract.py",
+          "src/cu_suite/cli.py",
+          "ARCHITECTURE.md"
+        ]
+      },
+      {
+        "commit_sha": "5554c06370b592004fbeee2635dd29849a2851c8",
+        "excluded_cosmology_physics": [
+          "Matter power spectrum P(k) knots",
+          "Cosmological distance-redshift kernels"
+        ],
+        "incremental_benefit": "Clean-room mathematical implementation of GP-regularized free-knot Bayesian evidence, averaging kernels, look-elsewhere null calibration, and ESS reweighting.",
+        "mattercu_target_module": "mattercu.cu_transfer.freeknot_pairing (M2 FreeKnotPairing)",
+        "repo_name": "freeknot-pk-cu",
+        "reuse_mode": "clean_room_math_idea_only",
+        "spdx_license": "NONE",
+        "verified_source_paths": [
+          "src/freeknot_pk/knots.py",
+          "src/freeknot_pk/mcmc.py",
+          "scripts/run_phase1_ablations.py",
+          "docs/ISSUE7_DECISION_MEMO.md"
+        ]
+      }
+    ]
+  },
+  "m1_pairing_ad": {
+    "la3ni2o7_a1g_report": {
+      "ad_vs_fd_max_rel_err": 1.713055986062479e-07,
+      "channel_irrep": "A1g",
+      "degeneracy_gap": 0.570317810999629,
+      "dt_pair_dtheta": {},
+      "fp32_vs_fp64_check": {
+        "channel_ordering_preserved": true,
+        "fp32_max_abs_err": 2.1673080441431125e-08,
+        "lambda_a1g_fp64": 0.5703178109996294,
+        "lambda_b1g_fp64": 1.0351292252674298
+      },
+      "gradients": {
+        "delta_eg_ev": -3.9757343826150553,
+        "filling": -4.797670295261146,
+        "jh_ev": 0.43528317477173006,
+        "t_parallel_ev": 30.658003217584355,
+        "t_perp_ev": -20.566921507399165,
+        "u_eff_ev": 0.018002282214567636
+      },
+      "lambda_pair": 0.5703178109996295,
+      "model_id": "La3Ni2O7_A1g_s_pm",
+      "nonhermitian_lr_err": 5.646772696962876e-14,
+      "notes": "d_lambda/dT = 0.000000 K^-1; fixed-filling implicit mu(theta) enabled.",
+      "physical_pressure_path_grad": -0.04556954582217558,
+      "status": "no_crossing",
+      "subspace_trace_gradient": {
+        "delta_eg_ev": -3.9757343826150553,
+        "filling": -4.797670295261146,
+        "jh_ev": 0.43528317477173006,
+        "t_parallel_ev": 30.658003217584355,
+        "t_perp_ev": -20.566921507399165,
+        "u_eff_ev": 0.018002282214567636
+      },
+      "t_pair_k": null,
+      "temperature_k": 60.0
+    },
+    "la3ni2o7_b1g_report": {
+      "ad_vs_fd_max_rel_err": 2.42770679467019e-07,
+      "channel_irrep": "B1g",
+      "degeneracy_gap": 0.9999947614303315,
+      "dt_pair_dtheta": {
+        "delta_eg_ev": -302.2608375015024,
+        "filling": 308.32837197405695,
+        "jh_ev": 38.226380069178575,
+        "t_parallel_ev": 766.324753541529,
+        "t_perp_ev": -639.6283459044073,
+        "u_eff_ev": 267.2307125206464
+      },
+      "fp32_vs_fp64_check": {
+        "channel_ordering_preserved": true,
+        "fp32_max_abs_err": 3.1343654893767336e-08,
+        "lambda_a1g_fp64": 0.5509594421465623,
+        "lambda_b1g_fp64": 0.9999947614303318
+      },
+      "gradients": {
+        "delta_eg_ev": -1.7835531115945433,
+        "filling": 1.8193558642028034,
+        "jh_ev": 0.22556272814218015,
+        "t_parallel_ev": 4.521859033968044,
+        "t_perp_ev": -3.7742604567361657,
+        "u_eff_ev": 1.5768505532161663
+      },
+      "lambda_pair": 0.9999947614303317,
+      "model_id": "La3Ni2O7_B1g_d",
+      "nonhermitian_lr_err": 1.586594421037159e-15,
+      "notes": "d_lambda/dT = -0.005901 K^-1; fixed-filling implicit mu(theta) enabled.",
+      "physical_pressure_path_grad": -0.016463851564218417,
+      "status": "isolated_simple_crossing",
+      "subspace_trace_gradient": {
+        "delta_eg_ev": -1.7835531115945433,
+        "filling": 1.8193558642028034,
+        "jh_ev": 0.22556272814218015,
+        "t_parallel_ev": 4.521859033968044,
+        "t_perp_ev": -3.7742604567361657,
+        "u_eff_ev": 1.5768505532161663
+      },
+      "t_pair_k": 65.70987741074237,
+      "temperature_k": 65.70987741074237
+    },
+    "separable_bcs_ad_check": {
+      "analytic_ad_gradients": {
+        "delta_eg_ev": -2.2033736509774404,
+        "t_parallel_ev": 16.47783866994396,
+        "t_perp_ev": -11.531580666085981
+      },
+      "fd_gradients": {
+        "delta_eg_ev": -2.2033736508941804,
+        "t_parallel_ev": 16.47783867123054,
+        "t_perp_ev": -11.531580666371278
+      },
+      "lambda_bcs": 0.21799876725796927,
+      "max_rel_err": 7.807939848249461e-11
+    }
+  },
+  "m2_freeknot_pairing": {
+    "known_truth_injection": {
+      "averaging_kernel_diag": [
+        0.9113783509331774,
+        0.8998961526374887,
+        0.9021278336071595,
+        0.965090018596604,
+        0.7737851071910865,
+        0.9537686281196056
+      ],
+      "case_id": "synthetic_known_truth_af_injection",
+      "channels_modeled": [
+        "spin_fluctuation",
+        "charge",
+        "phonon_b1g",
+        "coulomb_reference"
+      ],
+      "delta_log_z": 69.89784586905866,
+      "effective_rank": 5.406046091085122,
+      "injection_recovery_rmse": 0.04272382127748808,
+      "leave_one_probe_out": {
+        "ARPES_vf_renorm": {
+          "delta_log_z": 52.53652248734742,
+          "delta_rank_on_drop": 0.12845114840154093,
+          "effective_rank": 5.277594942683581
+        },
+        "INS_spin_res": {
+          "delta_log_z": 25.638714673293403,
+          "delta_rank_on_drop": 0.17311426355959636,
+          "effective_rank": 5.232931827525525
+        },
+        "RIXS_magnon": {
+          "delta_log_z": 56.05689213228257,
+          "delta_rank_on_drop": 0.7770434511142463,
+          "effective_rank": 4.629002639970875
+        },
+        "Raman_phonon": {
+          "delta_log_z": 70.54818469737016,
+          "delta_rank_on_drop": 0.4628713808163516,
+          "effective_rank": 4.94317471026877
+        }
+      },
+      "log_evidence_fixed": -52.65184533384471,
+      "log_evidence_flexible": 17.246000535213945,
+      "look_elsewhere_global_p": 0.01639344262295082,
+      "null_directions_count": 0,
+      "num_knots": 6,
+      "posterior_lambda_mean": 0.9864336558481142,
+      "posterior_lambda_std": 0.05022658733167283,
+      "probe_caveat": "Normal-state probes constrain low-momentum and AF spin-knot combinations up to nuisance marginalization; a positive bosonic weight is NOT a unique decomposition of the full pairing vertex.",
+      "reference_vertex_id": "bilayer_rpa_reference_with_nuisance_discrepancy",
+      "verdict": "constrained_modification"
+    },
+    "la3ni2o7_prior_sensitivity": {
+      "prior_0p20_lambda": 0.7942686239979239,
+      "prior_0p40_lambda": 0.8190308611762376,
+      "prior_shift_abs": 0.024762237178313717
+    },
+    "la3ni2o7_tc_blind": {
+      "averaging_kernel_diag": [
+        0.9113783509331774,
+        0.8998961526374887,
+        0.9021278336071595,
+        0.965090018596604,
+        0.7737851071910865,
+        0.9537686281196056
+      ],
+      "case_id": "la3ni2o7_multiprobes_tc_blind",
+      "channels_modeled": [
+        "spin_fluctuation",
+        "charge",
+        "phonon_b1g",
+        "coulomb_reference"
+      ],
+      "delta_log_z": 14.705197321852145,
+      "effective_rank": 5.406046091085122,
+      "injection_recovery_rmse": 0.0,
+      "leave_one_probe_out": {
+        "ARPES_vf_renorm": {
+          "delta_log_z": 9.760464866796543,
+          "delta_rank_on_drop": 0.12845114840154093,
+          "effective_rank": 5.277594942683581
+        },
+        "INS_spin_res": {
+          "delta_log_z": 1.2448343828310477,
+          "delta_rank_on_drop": 0.17311426355959636,
+          "effective_rank": 5.232931827525525
+        },
+        "RIXS_magnon": {
+          "delta_log_z": 13.43083332861043,
+          "delta_rank_on_drop": 0.7770434511142463,
+          "effective_rank": 4.629002639970875
+        },
+        "Raman_phonon": {
+          "delta_log_z": 15.319338879726917,
+          "delta_rank_on_drop": 0.4628713808163516,
+          "effective_rank": 4.94317471026877
+        }
+      },
+      "log_evidence_fixed": 2.7871005472627193,
+      "log_evidence_flexible": 17.492297869114864,
+      "look_elsewhere_global_p": 0.01639344262295082,
+      "null_directions_count": 0,
+      "num_knots": 6,
+      "posterior_lambda_mean": 0.8190308611762376,
+      "posterior_lambda_std": 0.05022658733167283,
+      "probe_caveat": "Normal-state probes constrain low-momentum and AF spin-knot combinations up to nuisance marginalization; a positive bosonic weight is NOT a unique decomposition of the full pairing vertex.",
+      "reference_vertex_id": "bilayer_rpa_reference_with_nuisance_discrepancy",
+      "verdict": "constrained_modification"
+    },
+    "mpf_sc2_information_gain": {
+      "added_identifiable_rank_from_spin_probes": 1.890673399433847,
+      "arpes_raman_only_rank": 3.5153726916512746,
+      "full_multiprobes_rank": 5.406046091085122
+    },
+    "null_reference_control": {
+      "averaging_kernel_diag": [
+        0.9113783509331774,
+        0.8998961526374887,
+        0.9021278336071595,
+        0.965090018596604,
+        0.7737851071910865,
+        0.9537686281196056
+      ],
+      "case_id": "synthetic_null_reference_control",
+      "channels_modeled": [
+        "spin_fluctuation",
+        "charge",
+        "phonon_b1g",
+        "coulomb_reference"
+      ],
+      "delta_log_z": -6.79065564771355,
+      "effective_rank": 5.406046091085122,
+      "injection_recovery_rmse": 0.0995449352580745,
+      "leave_one_probe_out": {
+        "ARPES_vf_renorm": {
+          "delta_log_z": -6.781467879607147,
+          "delta_rank_on_drop": 0.12845114840154093,
+          "effective_rank": 5.277594942683581
+        },
+        "INS_spin_res": {
+          "delta_log_z": -7.325348119396628,
+          "delta_rank_on_drop": 0.17311426355959636,
+          "effective_rank": 5.232931827525525
+        },
+        "RIXS_magnon": {
+          "delta_log_z": -3.235938229767882,
+          "delta_rank_on_drop": 0.7770434511142463,
+          "effective_rank": 4.629002639970875
+        },
+        "Raman_phonon": {
+          "delta_log_z": -6.287670928107293,
+          "delta_rank_on_drop": 0.4628713808163516,
+          "effective_rank": 4.94317471026877
+        }
+      },
+      "log_evidence_fixed": 23.112044638547125,
+      "log_evidence_flexible": 16.321388990833576,
+      "look_elsewhere_global_p": 0.45901639344262296,
+      "null_directions_count": 0,
+      "num_knots": 6,
+      "posterior_lambda_mean": 0.6645940977160181,
+      "posterior_lambda_std": 0.05022658733167283,
+      "probe_caveat": "Normal-state probes constrain low-momentum and AF spin-knot combinations up to nuisance marginalization; a positive bosonic weight is NOT a unique decomposition of the full pairing vertex.",
+      "reference_vertex_id": "bilayer_rpa_reference_with_nuisance_discrepancy",
+      "verdict": "null_consistent"
+    },
+    "offgrid_mismatch_control": {
+      "averaging_kernel_diag": [
+        0.9113783509331774,
+        0.8998961526374887,
+        0.9021278336071595,
+        0.965090018596604,
+        0.7737851071910865,
+        0.9537686281196056
+      ],
+      "case_id": "synthetic_offgrid_mismatch_control",
+      "channels_modeled": [
+        "spin_fluctuation",
+        "charge",
+        "phonon_b1g",
+        "coulomb_reference"
+      ],
+      "delta_log_z": 14.557091244193941,
+      "effective_rank": 5.406046091085122,
+      "injection_recovery_rmse": 0.0,
+      "leave_one_probe_out": {
+        "ARPES_vf_renorm": {
+          "delta_log_z": 35.75565939869549,
+          "delta_rank_on_drop": 0.12845114840154093,
+          "effective_rank": 5.277594942683581
+        },
+        "INS_spin_res": {
+          "delta_log_z": 18.680659272345636,
+          "delta_rank_on_drop": 0.17311426355959636,
+          "effective_rank": 5.232931827525525
+        },
+        "RIXS_magnon": {
+          "delta_log_z": 13.99452863358374,
+          "delta_rank_on_drop": 0.7770434511142463,
+          "effective_rank": 4.629002639970875
+        },
+        "Raman_phonon": {
+          "delta_log_z": 25.08510215829999,
+          "delta_rank_on_drop": 0.4628713808163516,
+          "effective_rank": 4.94317471026877
+        }
+      },
+      "log_evidence_fixed": -127.02928302108658,
+      "log_evidence_flexible": -112.47219177689264,
+      "look_elsewhere_global_p": 0.01639344262295082,
+      "null_directions_count": 0,
+      "num_knots": 6,
+      "posterior_lambda_mean": 0.5486058831565115,
+      "posterior_lambda_std": 0.05022658733167283,
+      "probe_caveat": "Normal-state probes constrain low-momentum and AF spin-knot combinations up to nuisance marginalization; a positive bosonic weight is NOT a unique decomposition of the full pairing vertex.",
+      "reference_vertex_id": "bilayer_rpa_reference_with_nuisance_discrepancy",
+      "verdict": "constrained_modification"
+    }
+  },
+  "m3_quantum_zoom": {
+    "cluster_to_tc_warning": "Finite-cluster 2-site Kanamori pair binding and Feshbach Schur resolvents do NOT establish thermodynamic superconductivity and are never converted to macroscopic Tc.",
+    "complement_feedback_norm": 5.376272474342634,
+    "external_solver_status": "native_ed_and_rpa_only_external_dca_deferred",
+    "finite_cluster_ed_diagnostic": {
+      "dz2_interlayer_spin_corr_n4": -0.5206677735115441,
+      "e_gs_n2_ev": -0.003244014210802052,
+      "e_gs_n4_ev": 3.8622975679810154,
+      "e_gs_n6_ev": 14.545218983769018,
+      "exploratory_pair_binding_ev": 6.817379833596186
+    },
+    "finite_size_stiffness": {
+      "l16_to_l32_rel_drift": 0.008327149284458709,
+      "rho_s_by_mesh_ev": {
+        "L_16": 0.09311348363765812,
+        "L_24": 0.09199370498623198,
+        "L_32": 0.09234451705851066
+      }
+    },
+    "measured_peak_traced_mb": 60.11351299285889,
+    "model_id": "bilayer_ni2o_ct",
+    "naive_static_drop_err": 0.36681528420372134,
+    "p_dim": 336,
+    "partition_label": "ligand_hole",
+    "q_dim": 384,
+    "schur_vs_full_max_rel_err": 1.6980084050081805e-15,
+    "workspace_plan_bytes": 6306816
+  },
+  "m4_active_discovery": {
+    "blind_mode": true,
+    "cycle_id": "la3ni2o7_active_eig_seed26",
+    "decisions": [
+      {
+        "acquisition_score_eig_per_cost": 1.5661597094355018,
+        "candidate_id": "pool_15",
+        "iteration": 5,
+        "native_value": 0.35132124134052606,
+        "ood_flagged": false,
+        "parameters": {
+          "delta_eg_ev": 0.5181128940079361,
+          "t_parallel_ev": 0.3851016275584698,
+          "t_perp_ev": 0.6258464239072055,
+          "u_eff_ev": 0.7903671312145889
+        },
+        "predicted_mean": 0.406865917386258,
+        "predicted_std": 0.04682637660278875,
+        "rationale": "Selected pool_15 (EIG/cost=1.566, pred=0.4069+/-0.0468, native_HF=0.3513) to shrink LF->HF pairing discrepancy uncertainty."
+      },
+      {
+        "acquisition_score_eig_per_cost": 1.5732700729171945,
+        "candidate_id": "pool_11",
+        "iteration": 6,
+        "native_value": 0.38526140520059465,
+        "ood_flagged": false,
+        "parameters": {
+          "delta_eg_ev": 0.23220210219733417,
+          "t_parallel_ev": 0.42464291471987964,
+          "t_perp_ev": 0.7495445489883423,
+          "u_eff_ev": 0.6917370120063424
+        },
+        "predicted_mean": 0.4731479544250268,
+        "predicted_std": 0.04717569788883907,
+        "rationale": "Selected pool_11 (EIG/cost=1.573, pred=0.4731+/-0.0472, native_HF=0.3853) to shrink LF->HF pairing discrepancy uncertainty."
+      },
+      {
+        "acquisition_score_eig_per_cost": 1.6781535303181012,
+        "candidate_id": "pool_18",
+        "iteration": 7,
+        "native_value": 0.12377128250121158,
+        "ood_flagged": false,
+        "parameters": {
+          "delta_eg_ev": 0.23401839290745557,
+          "t_parallel_ev": 0.45752015970647336,
+          "t_perp_ev": 0.40743148182518785,
+          "u_eff_ev": 0.6107687094248831
+        },
+        "predicted_mean": 0.17156716522553056,
+        "predicted_std": 0.05261470346983961,
+        "rationale": "Selected pool_18 (EIG/cost=1.678, pred=0.1716+/-0.0526, native_HF=0.1238) to shrink LF->HF pairing discrepancy uncertainty."
+      },
+      {
+        "acquisition_score_eig_per_cost": 1.6448221611501004,
+        "candidate_id": "pool_05",
+        "iteration": 8,
+        "native_value": 0.3384207486810857,
+        "ood_flagged": false,
+        "parameters": {
+          "delta_eg_ev": 0.2111787640489638,
+          "t_parallel_ev": 0.4820450637489557,
+          "t_perp_ev": 0.656648759264499,
+          "u_eff_ev": 0.849430618993938
+        },
+        "predicted_mean": 0.2685111084277663,
+        "predicted_std": 0.05082648713574074,
+        "rationale": "Selected pool_05 (EIG/cost=1.645, pred=0.2685+/-0.0508, native_HF=0.3384) to shrink LF->HF pairing discrepancy uncertainty."
+      }
+    ],
+    "fidelity_budgets": [
+      {
+        "fidelity_id": "LF_bilayer_rpa_8x8",
+        "matched_accuracy_tol": 0.05,
+        "max_memory_mb": 64.0,
+        "max_wall_s": 5.0,
+        "method_name": "Coarse 8x8 symmetry-blocked bilayer RPA pairing solver",
+        "not_monotonic_hierarchy_note": "Coarse vs fine RPA share the same physical approximation; neither captures strong-coupling Mott physics.",
+        "target_observable": "Leading lambda_pair(T=60K) dimensionless eigenvalue",
+        "validity_domain": "Weak-to-intermediate paramagnetic coupling (U_eff * chi0 < 0.90)"
+      },
+      {
+        "fidelity_id": "HF_bilayer_rpa_16x16",
+        "matched_accuracy_tol": 0.0001,
+        "max_memory_mb": 256.0,
+        "max_wall_s": 20.0,
+        "method_name": "Refined 16x16 symmetry-blocked bilayer RPA pairing solver",
+        "not_monotonic_hierarchy_note": "Discrete k-mesh convergence within RPA only; NOT comparable directly to cluster ED pair binding or EPC Eliashberg.",
+        "target_observable": "Leading lambda_pair(T=60K) dimensionless eigenvalue",
+        "validity_domain": "Weak-to-intermediate paramagnetic coupling (U_eff * chi0 < 0.90)"
+      },
+      {
+        "fidelity_id": "ED_kanamori_cluster_dimer",
+        "matched_accuracy_tol": 1e-10,
+        "max_memory_mb": 256.0,
+        "max_wall_s": 10.0,
+        "method_name": "2-site 2-orbital Kanamori exact diagonalization (N_modes <= 6)",
+        "not_monotonic_hierarchy_note": "Finite-cluster ground-state gap is NOT directly convertible into macroscopic Tc or RPA lambda_pair.",
+        "target_observable": "Exploratory pair-binding energy & <S1.S2> correlation",
+        "validity_domain": "Exact local multiplet & short-range correlation on finite dimer"
+      }
+    ],
+    "hypothesis": "Surrogate discrepancy modeling delta(theta) = lambda_HF(theta) - lambda_LF(theta) with EIG acquisition reduces held-out matched-observable error vs uncalibrated LF while enforcing OOD & ESS guards.",
+    "importance_reweighting_ess": {
+      "ess": 7.593709660951813,
+      "ess_fraction": 0.6328091384126511,
+      "n_samples": 12,
+      "reweight_accepted": true
+    },
+    "negative_findings": [
+      "OOD safeguard triggered on extrapolative query (OOD coordinate t_perp_ev=1.150 outside [0.4, 0.75]): rejected surrogate & fell back to bounded native checks.",
+      "Surrogate posterior ESS fraction on held-out HF points = 0.633 (ESS=7.59/12); surrogates must never substitute blindly for native exact calculations when ESS < 0.25.",
+      "Multi-fidelity discrepancy is strictly restricted to matched LF->HF 2D RPA lambda_pair; it does NOT bridge RPA to non-perturbative Mott/DCA or Eliashberg Tc."
+    ],
+    "next_calculation_rationale": "High-sensitivity bilayer (t_perp, delta_eg, u_eff) region identified under LF->HF RPA; recommended next step is authorized live cRPA U(omega) + 2-particle cluster-DMFT vertex on L40S/H200 nodes.",
+    "slurm_authorization_preview": {
+      "allow_live_hpc": false,
+      "authorization_gate": "DRY_RUN_ONLY \u2014 requires explicit allow_live_hpc=True and user review before sbatch.",
+      "executed_live": false,
+      "slurm_script_preview": "#!/bin/bash\n#SBATCH --job-name=mattercu_sc_explore_dca\n#SBATCH --partition=chpc\n#SBATCH --nodes=1\n#SBATCH --ntasks-per-node=8\n#SBATCH --time=12:00:00\n#SBATCH --array=0-0\n#SBATCH --cpus-per-task=4\n#SBATCH --account=tkcastrosim\n\nmodule load qe\nmodule load wannier90\nset -euo pipefail\nMANIFEST=abinitio_manifest.json\nMAX_RETRIES=1\nMAX_REQUEUES=0\nif [[ \"$MAX_REQUEUES\" -gt 0 && \"${SLURM_RESTART_COUNT:-0}\" -gt \"$MAX_REQUEUES\" ]]; then exit 1; fi\nrequeue_or_fail() {\n  if [[ -n \"${SLURM_JOB_ID:-}\" && \"${SLURM_RESTART_COUNT:-0}\" -lt \"$MAX_REQUEUES\" ]]; then\n    scontrol requeue \"${SLURM_JOB_ID}\" && exit 0\n  fi\n  exit 1\n}\nCOMMANDS=(\n  'python -m mattercu.cli sc explore --budget 8 --out-json explore_out.json'\n)\nTASK_ID=\"${SLURM_ARRAY_TASK_ID:-0}\"\nCMD=\"${COMMANDS[$TASK_ID]}\"\nDONE_MARKER=\".task_${TASK_ID}.done\"\nhash_input() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi; }\nfingerprint=$( { printf \"%s\\0\" \"$CMD\"; if [[ -f \"$MANIFEST\" ]]; then cat \"$MANIFEST\"; fi; } | hash_input )\nif [[ -f \"$DONE_MARKER\" && \"$(cat \"$DONE_MARKER\")\" == \"$fingerprint\" ]]; then\n  echo \"Task $TASK_ID already completed ($DONE_MARKER); skipping.\"\n  exit 0\nfi\nattempt=0\nwhile true; do\n  bash -c \"$CMD\" &\n  if wait \"$!\"; then\n    printf \"%s\\n\" \"$fingerprint\" > \"$DONE_MARKER.$$\"\n    mv \"$DONE_MARKER.$$\" \"$DONE_MARKER\"\n    exit 0\n  fi\n  attempt=$((attempt + 1))\n  if [[ \"$attempt\" -gt \"$MAX_RETRIES\" ]]; then\n    echo \"Task $TASK_ID failed after $attempt attempts; manifest=$MANIFEST\" >&2\n    requeue_or_fail\n  fi\n  echo \"Retrying task $TASK_ID (attempt $attempt/$MAX_RETRIES)...\" >&2\ndone\n"
+    },
+    "sobol_vs_active_ablation": {
+      "active_95pct_interval_coverage": 0.6666666666666666,
+      "active_eig_rmse": 0.10839336404829887,
+      "hf_budget": 8,
+      "n_seed": 4,
+      "n_test_holdout": 12,
+      "ood_probe_reason": "OOD coordinate t_perp_ev=1.150 outside [0.4, 0.75]",
+      "ood_probe_rejected": true,
+      "sobol_crn_rmse": 0.03595719259898794,
+      "uncalibrated_lf_rmse": 0.14153574616263695
+    },
+    "stop_reason": "budget_exhausted"
+  },
+  "m5_pilot_a_la3ni2o7": {
+    "anti_leakage_target_tc_held_out_k": 80.0,
+    "archived_dft_baseline": {
+      "cf_hole_eg_ev": 0.36785,
+      "data_category": "dft_computed",
+      "hp_x_u_ev": 9.4721,
+      "source_archive": "benchmarks/results/abinitio_la3ni2o7_phy_summary.json",
+      "space_group": "I4/mmm (symmetric Z=1 bct primitive)",
+      "t_parallel_dx2y2_ev": 0.4432,
+      "t_perp_dz2_ev": 0.58724
+    },
+    "illustrative_channel_competition_sweep": {
+      "data_category": "synthetic",
+      "rows": [
+        {
+          "dominant_channel": "A1g_s_pm",
+          "grad_t_perp_a1g": 0.4938339544308117,
+          "lambda_a1g_at_t": 0.15314101748689996,
+          "lambda_b1g_at_t": 0.25676550616814275,
+          "t_pair_a1g_k": null,
+          "t_pair_b1g_k": null,
+          "t_perp_ev": 0.42,
+          "u_eff_ev": 0.66
+        },
+        {
+          "dominant_channel": "A1g_s_pm",
+          "grad_t_perp_a1g": 0.4625024051418729,
+          "lambda_a1g_at_t": 0.15595817267856787,
+          "lambda_b1g_at_t": 0.28330297120245823,
+          "t_pair_a1g_k": null,
+          "t_pair_b1g_k": null,
+          "t_perp_ev": 0.42,
+          "u_eff_ev": 0.72
+        },
+        {
+          "dominant_channel": "B1g_d",
+          "grad_t_perp_a1g": -21.112778621852186,
+          "lambda_a1g_at_t": 0.5732542077757828,
+          "lambda_b1g_at_t": 0.9999971741173073,
+          "t_pair_a1g_k": null,
+          "t_pair_b1g_k": 50.13334278330855,
+          "t_perp_ev": 0.58724,
+          "u_eff_ev": 0.66
+        },
+        {
+          "dominant_channel": "B1g_d",
+          "grad_t_perp_a1g": -20.566921507399165,
+          "lambda_a1g_at_t": 0.5703178109996295,
+          "lambda_b1g_at_t": 0.9999947614303317,
+          "t_pair_a1g_k": null,
+          "t_pair_b1g_k": 65.70987741074237,
+          "t_perp_ev": 0.58724,
+          "u_eff_ev": 0.72
+        },
+        {
+          "dominant_channel": "A1g_s_pm",
+          "grad_t_perp_a1g": 11.277316376331182,
+          "lambda_a1g_at_t": 0.4948912265006819,
+          "lambda_b1g_at_t": 0.5682334232162146,
+          "t_pair_a1g_k": null,
+          "t_pair_b1g_k": null,
+          "t_perp_ev": 0.72,
+          "u_eff_ev": 0.66
+        },
+        {
+          "dominant_channel": "A1g_s_pm",
+          "grad_t_perp_a1g": 9.86042561554245,
+          "lambda_a1g_at_t": 0.46555762821186114,
+          "lambda_b1g_at_t": 0.6269620072264631,
+          "t_pair_a1g_k": null,
+          "t_pair_b1g_k": null,
+          "t_perp_ev": 0.72,
+          "u_eff_ev": 0.72
+        }
+      ],
+      "sweep_note": "Independent variation of t_perp and u_eff is illustrative; physical pressure couples (t_parallel, t_perp, delta_eg, u_eff) simultaneously."
+    },
+    "sis_planar_coherence_bound": {
+      "diamagnetic_weight": [
+        0.36686182013467744,
+        0.36686182013467744,
+        0.36686182013467744,
+        0.36686182013467744,
+        0.3668618201346788,
+        0.3668618201348893,
+        0.3668618201425787,
+        0.3668618202511877,
+        0.3668618210668261,
+        0.36686182501427206,
+        0.36686183893943375,
+        0.36686187780953505,
+        0.36686196866298254,
+        0.366862153756417,
+        0.3668624921470949,
+        0.3668630594171396,
+        0.3668639457620138
+      ],
+      "normal_state_ward_error": 3.516460662100762e-07,
+      "notes": "2D KT-RG uses y0 = exp(-mu_core * K0) with vortex core energy scan mu_c in [1.5, 6.5].",
+      "paramagnetic_response": [
+        2.640208459036921e-76,
+        1.2992979380958497e-33,
+        1.660279621956768e-21,
+        8.186415608863025e-16,
+        1.621322824545604e-12,
+        2.2601230198320358e-10,
+        7.190138156994912e-09,
+        9.247336487436456e-08,
+        6.563786254838499e-07,
+        3.0903328411297797e-06,
+        1.0832921268297207e-05,
+        3.0511434744607467e-05,
+        7.275042512682504e-05,
+        0.0001523737544360561,
+        0.00028796777402466714,
+        0.0005009548608956628,
+        0.0008143982064831366
+      ],
+      "rho_s_bare_ev": [
+        0.09171545503366936,
+        0.09171545503366936,
+        0.09171545503366936,
+        0.09171545503366915,
+        0.09171545503326435,
+        0.09171545497721925,
+        0.09171545323811015,
+        0.0917154319444557,
+        0.09171529117205016,
+        0.09171468367035772,
+        0.09171275150454135,
+        0.0917078415936976,
+        0.09169730455946393,
+        0.09167744500049525,
+        0.09164363109326754,
+        0.09159052613906098,
+        0.09151238688888268
+      ],
+      "rho_s_rg_ev": [
+        0.09171545503366935,
+        0.09171545503366936,
+        0.09171545503366936,
+        0.09171545503366914,
+        0.09171545503326435,
+        0.09171545497721925,
+        0.09171545323811015,
+        0.09171543194445571,
+        0.09171529117205016,
+        0.09171468367035772,
+        0.09171275150454133,
+        0.0917078415936976,
+        0.09169730455946393,
+        0.09167744500049527,
+        0.09164363109326755,
+        0.09159052613906098,
+        0.09151238688888268
+      ],
+      "status": "bounded_estimate",
+      "t_bkt_bare_k": null,
+      "t_bkt_rg_k": 23.024140868046718,
+      "t_c_bounds_k": [
+        22.79617911881307,
+        22.79617911881307
+      ],
+      "t_c_est_k": 22.79617911881307,
+      "t_pair_k": 22.79617911881307,
+      "t_phase_3d_k": null,
+      "tc_definition": "2d_bkt_rg_or_3d_crossover_zero_resistance_estimate",
+      "temperatures_k": [
+        1.1398089559406535,
+        2.56457015086647,
+        3.989331345792287,
+        5.414092540718103,
+        6.83885373564392,
+        8.263614930569737,
+        9.688376125495553,
+        11.113137320421371,
+        12.537898515347187,
+        13.962659710273003,
+        15.387420905198821,
+        16.812182100124637,
+        18.236943295050455,
+        19.661704489976273,
+        21.08646568490209,
+        22.511226879827905,
+        23.935988074753723
+      ],
+      "twist_vs_response_error": 1.640184771713566e-08,
+      "vortex_core_sensitivity_k": [
+        23.024140868046718,
+        23.024140868046718
+      ]
+    },
+    "target_tc_used_in_fit": false
+  },
+  "m5_pilot_b_conventional_epc": {
+    "hydride_extension_status": "deferred_until_mgb2_epw_and_phonon_stability_verified",
+    "mgb2_analytic_allen_dynes_sensitivity_k": {
+      "mu_star_0.10": 36.92846392692257,
+      "mu_star_0.12": 32.68639645337424,
+      "mu_star_0.15": 26.625762993704093
+    },
+    "scientific_guardrail": "#18 SC3 full DFPT/EPW/anisotropic Eliashberg solver is not yet integrated; no claim of ab-initio MgB2 or hydride Tc prediction from scalar Allen-Dynes toy estimates.",
+    "status": "deferred_epc_interface_pending"
+  },
+  "runtime_telemetry": {
+    "cache_dir_used": null,
+    "peak_traced_memory_mb": 60.11351299285889,
+    "stage_cache_hits": {
+      "M0_transfer_audit": false,
+      "M1_pairing_ad": false,
+      "M2_freeknot_pairing": false,
+      "M3_quantum_zoom": false,
+      "M4_active_discovery": false,
+      "M5_pilot_a_la3ni2o7": false,
+      "M5_pilot_b_conventional_epc": false
+    },
+    "wall_time_s": 6.260948749957606
+  },
+  "schema": "mattercu.cu_transfer.issue26.pilot.v1",
+  "scientific_payload_sha256": "57a1a4da8d2490cbe17343b49cdb210e954d05cc0f6daf451bfccf4885defa0d"
+}

@@ -60,6 +60,8 @@ mattercu discovery --fixture compact_oxide_s8
 mattercu sc audit --json
 mattercu sc catalog --json
 mattercu sc run-pilot --max-cost L1
+mattercu sc explore --dry-run --json
+mattercu sc explore --budget 8 --out-json cu_transfer_out.json
 mattercu mpf audit --json
 mattercu mpf identifiability --level H2 --json
 mattercu mpf evaluate --json
@@ -181,6 +183,16 @@ The zero-target-fit Hubbard + ring model misses the two measured magnetic poles 
   - **P1/P2 Invariant Discovery & Falsification (`InvariantDiscovery`)**: Derives `5` exact Buckingham $\Pi$ invariants (`0.0` residual), compares models across `13` blind points against frozen 3D-crossover (`M4` RMSE `0.5969` vs `M0` `1/(16*pi)` `1.3610`) and BCS falsification controls, while explicitly preserving all non-universal failures and planned-only HPC cRPA/BSE two-particle vertex scope ([Validation §31](docs/validation_report.md#issue25-symmetry-invariant-solver) · [SIS archive](benchmarks/results/issue25_sis_pilot_summary.json) · [Figure 23](benchmarks/results/fig23_issue25_sis_summary.png)).
 
 **Explicitly Remaining / Unverified (`#25`)**: Live HPC cRPA $U(\omega)$, explicit neutral-supercell DFPT, and non-perturbative two-particle BSE/parquet/CT-QMC pairing vertices remain planned (`SlurmConfig` dry-run only); MatterCU claims no universal $1/(16\pi)$ constant and no solved macroscopic $T_c$ formula.
+
+## Issue #26 · CU-Transfer & Autonomous Superconductivity Research (`mattercu.cu_transfer`)
+
+- **Pinned clean-room transfer & bounded autonomous discovery (`M0`–`M5`, `mattercu sc explore`)**:
+  - **M0 Audit (`universe_cu_transfer_matrix`)**: Pins all 7 `UniverseCU` commits & SPDX licenses (`freeknot-pk-cu` `SPDX=NONE` isolated strictly to `clean_room_math_idea_only`) plus 3 explicit `FidelityErrorBudget`s.
+  - **M1 `PairingAD`**: Forward-mode `DualArray` tangents through implicit fixed-filling $\mu(\theta)$ on $D_{4h}$ bilayer pairing kernels (`7.81e-11` separable BCS AD parity, `1.71e-7`/`2.43e-7` AD-vs-FD parity, `<= 5.65e-14` non-Hermitian L/R parity, FP32 channel ordering preserved) with crossing/flat-slope guards.
+  - **M2 `FreeKnotPairing`**: Clean-room 6-knot GP Bayesian vertex inference across 12 RIXS/INS/ARPES/Raman channels (`0.0427` injection RMSE, $\Delta\log Z = 69.90$, look-elsewhere global $p = 0.0164$ vs 60 counter-RNG null mocks; `+1.891` identifiable rank added by spin probes), preserving null (`p = 0.459`) and off-grid ($\log Z = -112.47$) falsification controls.
+  - **M3 `QuantumZoom` & M4 `ActiveMatterDiscovery`**: Retarded Feshbach–Schur ($P=336, Q=384$) matches the full resolvent to `1.70e-15` vs `0.3668` error for naive static O $2p$ truncation; CRN LF$\to$HF GP discrepancy lowers held-out RMSE (`0.1415 -> 0.0360` Sobol, `0.1084` active EIG; ESS `0.633`, OOD rejected) under `TaskStore` warm checkpointing (`6.17 s` cold run, [Validation §32](docs/validation_report.md#issue26-cu-transfer-autonomous-sc) · [CU-Transfer archive](benchmarks/results/issue26_cu_transfer_pilot_summary.json) · [Figure 24](benchmarks/results/fig24_issue26_cu_transfer_summary.png)).
+
+**Explicitly Remaining / Unverified (`#26`)**: Pilot B conventional (`MgB2`/hydride) workflows remain strictly `deferred_epc_interface_pending` pending `#18 SC3` full DFPT/EPW/anisotropic Eliashberg integration, and live HPC cRPA/cluster-DMFT `SlurmConfig` executions remain gated dry-runs until explicitly authorized.
 
 ## License
 

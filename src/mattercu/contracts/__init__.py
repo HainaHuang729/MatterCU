@@ -170,6 +170,23 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
             "ScalingHypothesisSpec",
         )
     },
+    **{
+        name: ("mattercu.contracts.cu_transfer", name)
+        for name in (
+            "AcquisitionDecisionRecord",
+            "CUTransferPilotReport",
+            "FidelityErrorBudget",
+            "FreeKnotVerdict",
+            "FreeKnotVertexReport",
+            "PairingADReport",
+            "PairingADStatus",
+            "QuantumZoomReport",
+            "ResearchCycleReport",
+            "ResearchStopReason",
+            "ReuseMode",
+            "SourceTransferAuditEntry",
+        )
+    },
 }
 
 _SUBMODULES = frozenset(
@@ -185,6 +202,7 @@ _SUBMODULES = frozenset(
         "sc",
         "schemas",
         "sis",
+        "cu_transfer",
     }
 )
 

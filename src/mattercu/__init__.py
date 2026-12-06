@@ -493,6 +493,13 @@ _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
     "SymmetryProjector": ("mattercu.sis.symmetry", "SymmetryProjector"),
     "build_sis_plan": ("mattercu.sis.pilot", "build_sis_plan"),
     "run_issue25_sis_pilot": ("mattercu.sis.pilot", "run_issue25_sis_pilot"),
+    # Issue #26 CU-Transfer
+    "ActiveMatterDiscovery": ("mattercu.cu_transfer.active_discovery", "ActiveMatterDiscovery"),
+    "FreeKnotPairing": ("mattercu.cu_transfer.freeknot_pairing", "FreeKnotPairing"),
+    "PairingAD": ("mattercu.cu_transfer.pairing_ad", "PairingAD"),
+    "QuantumZoom": ("mattercu.cu_transfer.quantum_zoom", "QuantumZoom"),
+    "run_issue26_cu_transfer_pilot": ("mattercu.cu_transfer.pilot", "run_issue26_cu_transfer_pilot"),
+    "universe_cu_transfer_matrix": ("mattercu.cu_transfer.audit", "universe_cu_transfer_matrix"),
 }
 
 _SUBMODULES = frozenset(
@@ -503,6 +510,7 @@ _SUBMODULES = frozenset(
         "constants",
         "contracts",
         "correlated",
+        "cu_transfer",
         "discovery",
         "electronic",
         "emulator",
@@ -533,7 +541,7 @@ __all__ = [
     "MU_B_MEV_PER_T",
     "DEFAULT_G_FACTOR",
     "VALID_DATA_CATEGORIES",
-] + ["aac", "mpf", "sis", *_LAZY_SYMBOLS]
+] + ["aac", "cu_transfer", "mpf", "sis", *_LAZY_SYMBOLS]
 
 
 def __getattr__(name: str) -> Any:

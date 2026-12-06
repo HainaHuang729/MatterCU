@@ -1192,3 +1192,25 @@ ruff format --check --line-length 110 src/mattercu/contracts/sis.py src/mattercu
 ```
 
 Sealed archive: [issue25_sis_pilot_summary.json](../benchmarks/results/issue25_sis_pilot_summary.json) (`86,478` bytes, file SHA-256 `0e3ae616775e6cd3f96adbca07995e215b6822e61fe05654c6a68627bb1a71cf`, `scientific_payload_sha256 = 67801c22cc8bf8f55b6f33eb0e9f1bf8a25a82837789b218da7c246cd9abb6c1`). [Pilot script](../benchmarks/run_issue25_sis_pilot.py) · [SIS tests](../tests/test_issue25_symmetry_invariant_solver.py)
+
+---
+
+<a id="issue26-cu-transfer-autonomous-sc"></a>
+## 32. Issue #26 · CU-Transfer & Autonomous Superconductivity Research (`mattercu.cu_transfer`)
+
+- **Goal & Guardrails**: Implement a bounded, scientifically audited CU-Transfer suite (`M0`–`M5`, `mattercu sc explore`) adapting algorithmic patterns from pinned `UniverseCU` repositories into native MatterCU superconductivity physics (`La3Ni2O7` Pilot A and deferred `MgB2` Pilot B), without duplicating `#18/#23/#25` solvers, copying `NONE`-licensed code, equilibrating normal-state probes with the full pairing vertex, converting finite-cluster ED binding into macroscopic $T_c$, or claiming universal $T_c$ closure.
+
+| Stage | Core Module | Primary Quantitative Metric | Outcome & Honest Guard |
+| --- | --- | --- | --- |
+| **M0 Transfer & License Audit** | [`cu_transfer/audit.py`](../src/mattercu/cu_transfer/audit.py) | 7 pinned repos; `freeknot-pk-cu` (`5554c06370b5`, `SPDX=NONE`) | Enforces `clean_room_math_idea_only` (rejects code reuse) + 3 `FidelityErrorBudget`s |
+| **M1 `PairingAD`** | [`cu_transfer/pairing_ad.py`](../src/mattercu/cu_transfer/pairing_ad.py) | Separable BCS AD err `7.81e-11`; bilayer `A1g`/`B1g` AD vs FD `1.71e-7`/`2.43e-7`; L/R err `5.65e-14`/`1.59e-15`; FP32 err `<= 3.13e-8` (order preserved) | Implicit fixed-filling $\mu(\theta)$; `B1g` $T_{\mathrm{pair}}=65.71\text{ K}$ (`isolated_simple_crossing`, $d\lambda/dP = -0.0165\text{ GPa}^{-1}$); flat-slope/no-crossing guards |
+| **M2 `FreeKnotPairing`** | [`cu_transfer/freeknot_pairing.py`](../src/mattercu/cu_transfer/freeknot_pairing.py) | Injection RMSE `0.0427`, $\Delta\log Z = 69.90$, $p_{\mathrm{global}} = 0.0164$ (`1/61` null mocks); Null $\Delta\log Z = -6.79$, $p=0.459$; off-grid $\log Z = -112.47$ | Clean-room GP inference across 12 RIXS/INS/ARPES/Raman channels; spin probes add `+1.891` identifiable rank (`3.515 -> 5.406`) |
+| **M3 `QuantumZoom`** | [`cu_transfer/quantum_zoom.py`](../src/mattercu/cu_transfer/quantum_zoom.py) | Bilayer Schur ($P=336, Q=384$) vs full resolvent `1.70e-15`; naive static O $2p$ drop `0.3668`; $L=(16,24,32)$ stiffness drift `0.83%` | Proves complement feedback necessity ($\|\Sigma_P\|=5.376$); 2-site Kanamori ED explicitly blocked from macroscopic $T_c$ conversion |
+| **M4 `ActiveMatterDiscovery`** | [`cu_transfer/active_discovery.py`](../src/mattercu/cu_transfer/active_discovery.py) | Uncalibrated LF RMSE `0.1415` $\to$ CRN Sobol `0.0360`, Active EIG `0.1084`; ESS `7.59/12` (`0.633 >= 0.25`); OOD rejected | Space-filling Sobol outperforms 4-seed EIG on the small 8-point 4D budget while both beat uncalibrated LF; `SlurmConfig` dry-run only |
+| **M5 Pilots (`La3Ni2O7`, `MgB2`)** | [`cu_transfer/pilot.py`](../src/mattercu/cu_transfer/pilot.py) | Pilot A DFT baseline separated from `6` synthetic sweeps; `#25` SIS $T_{\mathrm{pair}}=22.80\text{ K}$, $T_{\mathrm{BKT}}^{\mathrm{RG}}=23.02\text{ K}$ | `blind_mode=True` (`target_tc_used_in_fit=False`); Pilot B `MgB2`/hydrides strictly `deferred_epc_interface_pending` pending `#18 SC3` EPW |
+
+- **Telemetry & Determinism**: Full cold run completes in `6.17 s` (`peak_traced_memory_mb = 60.12 MB`). `TaskStore` warm checkpoint replay hits all `7/7` stages and preserves exact `scientific_payload_sha256` (`measured_peak_traced_mb` is excluded from scientific hash computation).
+
+![MatterCU Issue #26 CU-Transfer Pilot](../benchmarks/results/fig24_issue26_cu_transfer_summary.png)
+
+Sealed archive: [issue26_cu_transfer_pilot_summary.json](../benchmarks/results/issue26_cu_transfer_pilot_summary.json) (`37,119` bytes, file SHA-256 `096d2c69f062e3526c245b2dc3a8fe3f16be312d51896b738cd169522f900859`, `scientific_payload_sha256 = 57a1a4da8d2490cbe17343b49cdb210e954d05cc0f6daf451bfccf4885defa0d`). [Pilot script](../benchmarks/run_issue26_cu_transfer_pilot.py) · [CU-Transfer tests](../tests/test_issue26_cu_transfer_autonomous_sc.py)

@@ -340,6 +340,15 @@ def _sc_parser(sub):
     worker = actions.add_parser("worker", help="Execute or recover one manifest task.")
     worker.add_argument("manifest_json", type=Path)
     worker.add_argument("array_index", type=int)
+    explore = actions.add_parser(
+        "explore", help="Run or dry-run the Issue #26 autonomous superconductivity research cycle."
+    )
+    explore.add_argument("--dry-run", action="store_true")
+    explore.add_argument("--budget", type=int, default=8)
+    explore.add_argument("--checkpoint-dir", type=Path, default=None)
+    explore.add_argument("--out-json", type=Path, default=None)
+    explore.add_argument("--compare-scientific", type=Path, default=None)
+    explore.add_argument("--json", action="store_true")
 
 
 def _run_sc(args):
@@ -382,6 +391,51 @@ def _run_sc(args):
             json.dumps(sc.run_fingerprint_array_worker(args.manifest_json, args.array_index), allow_nan=False)
         )
         return 0
+    if args.sc_action == "explore":
+        from mattercu.cu_transfer import (
+            ActiveMatterDiscovery,
+            run_issue26_cu_transfer_pilot,
+            summarize_m0_audit,
+        )
+
+        exit_code = 0
+        if args.dry_run:
+            payload = {
+                "mode": "dry_run",
+                "blind_mode": True,
+                "hf_budget": int(args.budget),
+                "m0_transfer_audit": summarize_m0_audit(),
+                "slurm_authorization_preview": ActiveMatterDiscovery.preview_slurm_authorization(
+                    hf_budget=int(args.budget), allow_live_hpc=False
+                ),
+            }
+            summary = (
+                f"SC explore dry-run | blind=True | budget={int(args.budget)} | "
+                f"sources={len(payload['m0_transfer_audit']['transfer_matrix'])} | live_hpc=False"
+            )
+        else:
+            report = run_issue26_cu_transfer_pilot(
+                cache_dir=args.checkpoint_dir,
+                hf_budget=int(args.budget),
+                blind_mode=True,
+            )
+            payload = report.to_dict()
+            summary = (
+                f"SC explore | blind={report.blind_mode} | budget={int(args.budget)} | "
+                f"wall_s={report.runtime_telemetry.get('wall_time_s', 0.0):.2f} | "
+                f"scientific_sha256={report.scientific_payload_sha256}"
+            )
+            if args.compare_scientific is not None:
+                ref = json.loads(args.compare_scientific.read_text(encoding="utf-8"))
+                matched = ref.get("scientific_payload_sha256", "") == report.scientific_payload_sha256
+                summary += f" | replay_match={matched}"
+                if not matched:
+                    exit_code = 1
+        if args.out_json is not None:
+            args.out_json.parent.mkdir(parents=True, exist_ok=True)
+            args.out_json.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        print(json.dumps(payload, indent=2, allow_nan=False) if args.json else summary)
+        return exit_code
 
     directory = args.out_dir
     directory.mkdir(parents=True, exist_ok=True)
