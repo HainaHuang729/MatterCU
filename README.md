@@ -218,6 +218,15 @@ The zero-target-fit Hubbard + ring model misses the two measured magnetic poles 
 
 **Explicitly Remaining / Unverified (`#28`)**: Zero computational candidate is claimed as an experimentally discovered superconductor or promoted at ambient room temperature (`293–300 K, 1 bar`); Track A `#18 SC3` EPW/Eliashberg and live CHPC R4 stability/convex-hull/phonon/cRPA runs remain open Cycle 2+ work.
 
+## Issue #29 · Digital Superconductor Lab (`mattercu.dsl`)
+
+- **Three-tier controllable virtual superconductor lab (`DSL0–DSL5`, `mattercu sc digital-lab`)**:
+  - **DSL0 Protocol Audit & BCS (`dsl.audit`, `dsl.bcs`)**: Explicitly distinguishes classical spin Monte Carlo from missing fermionic DQMC (`pending_external_solver`), computes finite-$T$ constant-DOS BCS ($\lambda=0.3, \omega_c=40\text{ meV} \to \Delta(0)=2.8576\text{ meV}, T_c^{\mathrm{MF}}=18.78\text{ K}, 2\Delta(0)/k_B T_c=3.5322$) with independent `scipy.integrate.quad` parity (`2.84e-14 K`), sub-$T_c$ $\Delta F < 0$, and zero/repulsive controls.
+  - **DSL1–DSL2 Microscopic Pairing, Stiffness & KT-RG (`dsl.hubbard_lab`, `dsl.coherence`)**: Exact $U(1)$-symmetric 2–8 site Hubbard ED matches independent Jordan–Wigner matrices (`2.66e-15`), exact half-filling Shiba `|P_s - S_CDW(pi,pi)| = 8.10e-15`, Peierls twist-vs-Kubo stiffness parity (`1.75e-7`), strong-coupling $2t^2/|U|$ pair hopping (`0.0098` rel err at $|U|/t=20$), non-monotonic bilayer $t_\perp$ binding (`H-DSL-3` preserved honestly as `ambiguous`), and `#25 SIS` KT-RG vortex ordering bounds.
+  - **DSL3–DSL5 EM Lab, Kubo/TDGL & EPI Acquisition (`dsl.electromagnetic`, `dsl.transport`, `dsl.autonomous`)**: Solves 1D London slabs (`3.84e-5`), $h/(2e)$ Little–Parks rings (`0.0`), 2D self-consistent $25\times 25$ Type-II GL vortices (`w=1.0`, radial ODE RMSE `0.0016`), exact Kubo optical f-sum rule across clean/dirty rings (`2.22e-16`), and real-time TDGL quench/depairing dynamics (`14/14` validation checks in `2.77 s` with HDF5 array export and `0` RT-ambient material claims; [Validation §35](docs/validation_report.md#issue29-digital-superconductor-lab) · [DSL archive](benchmarks/results/issue29_dsl_pilot_summary.json) · [Figure 27](benchmarks/results/fig27_issue29_dsl_pilot.png)).
+
+**Explicitly Remaining / Unverified (`#29`)**: Larger-lattice sign-free fermionic DQMC (`pending_external_solver`), Track A `#18 SC3` live DFPT/EPW/anisotropic Eliashberg, real-material CHPC cRPA $U(\omega)$, and non-equilibrium Keldysh transport remain open next-stage work.
+
 ## License
 
 BSD-3-Clause (see [LICENSE](LICENSE)). External GPL tools (Quantum ESPRESSO, Wannier90, EDRIXS) are interfaced strictly via subprocess and file I/O in Phase 3 without vendoring or linking.

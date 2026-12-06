@@ -1257,3 +1257,25 @@ Sealed archive: [issue27_epi_pilot_summary.json](../benchmarks/results/issue27_e
 ![MatterCU Issue #28 SC Research Cycle 1](../benchmarks/results/fig26_issue28_sc_research_cycle1.png)
 
 Sealed archive: [issue28_sc_research_cycle1_summary.json](../benchmarks/results/issue28_sc_research_cycle1_summary.json) (`29,692` bytes, file SHA-256 `a867d1961d96d4263ad01cdc7397d045158bafc6c16873a79cbb7a4ddb5554e9`, `scientific_payload_sha256 = 5371815f4175193f4e988ebf220e7cb1884bccdcae39f288cf741c4e60eb1104`). [Cycle 1 script](../benchmarks/run_issue28_sc_research_cycle.py) · [Research journal](sc_research_journal.md) · [Issue #28 tests](../tests/test_issue28_sc_research_roadmap.py)
+
+---
+
+<a id="issue29-digital-superconductor-lab"></a>
+## 35. Issue #29 · MatterCU Digital Superconductor Lab (`mattercu.dsl`, DSL0–DSL5)
+
+- **Goal & Three-Tier Guardrail**: Operationalize reproducible virtual superconductor experiments (`mattercu sc digital-lab`) separating **Tier A Phenomenology** (`DSL3` London/GL & `DSL4` relaxational TDGL), **Tier B Microscopic Emergence** (`DSL0` BCS, `DSL1` attractive Hubbard ED, `DSL2` stiffness/KT-RG, `DSL4` Kubo $\sigma(\omega)$), and **Tier C Material Prediction** (`DSL5`), with `macroscopic_tc_claimed_from_finite_ed = False`, `room_temp_ambient_material_claimed = False`, and `phenomenology_used_as_microscopic_proof = False` enforced in [contracts/dsl.py](../src/mattercu/contracts/dsl.py).
+
+| Stage | Core Module | Primary Quantitative Benchmark & Controls | Tier & Verification Status |
+| --- | --- | --- | --- |
+| **DSL0 Audit & BCS** | [`dsl/audit.py`](../src/mattercu/dsl/audit.py), [`dsl/bcs.py`](../src/mattercu/dsl/bcs.py) | Separates classical spin MC vs missing fermionic DQMC (`pending_external_solver`). BCS ($\lambda=0.3, \omega_c=40\text{ meV}$): $\Delta(0)=2.8576\text{ meV}$, $T_c^{\mathrm{MF}}=18.7759\text{ K}$, $2\Delta(0)/k_B T_c=3.5322$; GL-256 vs `quad` `2.84e-14 K`, $\Delta F<0$, $\lambda\le 0$ vanish | Tier B (`mean_field_instability`) · `validated_in_domain` |
+| **DSL1 Attractive Hubbard ED** | [`dsl/hubbard_lab.py`](../src/mattercu/dsl/hubbard_lab.py) | 2-site analytic parity `6.66e-16`, `t=1e-4` atomic limit `0.0`, JW $2\times 2$ parity `2.66e-15`, decoupled 8-site bilayer `3.38e-14`, canonical-vs-matched-GC ($n=0.5$), exact half-filling Shiba `|P_s - S_CDW(pi,pi)| = 8.10e-15`, non-monotonic bilayer $t_\perp$ crossover (`H-DSL-3` flagged `ambiguous`) | Tier B (`finite_cluster_pairing`) · `finite_size_diagnostic_only` |
+| **DSL2 Stiffness & KT-RG** | [`dsl/coherence.py`](../src/mattercu/dsl/coherence.py) | `ring_4site` Peierls twist vs Kubo parity `1.75e-7`, $\Phi_0$ periodicity `2.66e-15`, 2-site pair hopping $2t^2/|U|$ rel err `0.0098` at $|U|/t=20$, `#25 SIS` Ward `1.33e-4`, KT-RG jump verified | Tier B (`thermodynamic_phase_transition`) · `validated_in_domain` |
+| **DSL3 EM Phenomenology** | [`dsl/electromagnetic.py`](../src/mattercu/dsl/electromagnetic.py) | 1D bulk London slab max err `3.84e-5` ($\chi_{\mathrm{eff}}=-0.8000$ vs thin-film `-0.0131`, normal `0.0`); 1D ring $h/(2e)$ periodicity `0.0` & gauge `8.88e-16`; 2D $25\times 25$ Type-II GL vortex ($\kappa=2.0, B_{\mathrm{ext}}=0.25$): `w=1.0`, $|\psi_{\mathrm{core}}|=2.24e-14$, gauge `0.0`, `div(j)=1.01e-6`, radial ODE RMSE `0.0016` | Tier A (`macroscopic_electromagnetic_phenomenology`) · `phenomenological_reference_only` |
+| **DSL4 Kubo & TDGL** | [`dsl/transport.py`](../src/mattercu/dsl/transport.py) | Exact Kubo optical f-sum rule max err `2.22e-16` across 4 clean/dirty regimes (`U=0` clean Drude `1.0000` $\to$ disorder `0.6361x`); GL $J_c = 2/(3\sqrt{3})$ parity `5.55e-17`; real-time TDGL `dt` convergence `6.92e-11`, Lyapunov dissipation balance `6.36e-6`, $q=1.40$ collapse to `3.46e-3` | Tier B Kubo / Tier A TDGL · `validated_in_domain` |
+| **DSL5 Autonomous & EPI** | [`dsl/autonomous.py`](../src/mattercu/dsl/autonomous.py) | Evaluates `5` falsifiable hypotheses (`4 supported_in_domain`, `1 ambiguous` non-monotonic `H-DSL-3`), `#27 EPI` ranks `dsl_next_ed_6site_disorder_kubo` (`1.7231 bits/cost`), `dsl_next_dqmc_sign_free_attractive_6x6_8x8` (`0.8016 bits/cost`), `dsl_next_sc3_epw_mgb2_track_a` (`0.5734`); **`0` ambient RT promoted** | Tier C (`finite_cluster_pairing`) · `pending_external_solver` |
+
+- **Telemetry, Determinism & HDF5**: All `14/14` validation checks pass in `2.77 s` (`peak_rss_mb = 226.125 MB`), with `TaskStore` warm checkpointing, HDF5 raw array export, and exact same-host `scientific_payload_sha256` replay verified.
+
+![MatterCU Issue #29 Digital Superconductor Lab](../benchmarks/results/fig27_issue29_dsl_pilot.png)
+
+Sealed archive: [issue29_dsl_pilot_summary.json](../benchmarks/results/issue29_dsl_pilot_summary.json) (`483,221` bytes, file SHA-256 `fda7de1da736aeb8ff271d0b26aa4aabcd4b513f1f96e0c6e1329d2ab2c2a7fe`, `scientific_payload_sha256 = 091c079dd5176fdb844c63b967ebf02cc8b87241e4fa1a92c28ee2befa336fa1`). [Pilot script](../benchmarks/run_issue29_dsl_pilot.py) · [Research journal](sc_research_journal.md) · [Issue #29 tests](../tests/test_issue29_digital_superconductor_lab.py)

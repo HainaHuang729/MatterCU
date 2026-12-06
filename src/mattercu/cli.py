@@ -470,6 +470,17 @@ def _sc_parser(sub):
     research.add_argument("--out-note", type=Path, default=None)
     research.add_argument("--compare-scientific", type=Path, default=None)
     research.add_argument("--json", action="store_true")
+    dlab = actions.add_parser(
+        "digital-lab", help="Run or dry-run Issue #29 MatterCU Digital Superconductor Lab (DSL0-DSL5)."
+    )
+    dlab.add_argument("config", type=Path, nargs="?", default=None, help="Optional JSON DSL config file.")
+    dlab.add_argument("--dry-run", action="store_true")
+    dlab.add_argument("--checkpoint-dir", type=Path, default=None)
+    dlab.add_argument("--out-json", type=Path, default=None)
+    dlab.add_argument("--out-h5", type=Path, default=None)
+    dlab.add_argument("--out-note", type=Path, default=None)
+    dlab.add_argument("--compare-scientific", type=Path, default=None)
+    dlab.add_argument("--json", action="store_true")
 
 
 def _run_sc(args):
@@ -590,6 +601,58 @@ def _run_sc(args):
             if args.out_note is not None:
                 args.out_note.parent.mkdir(parents=True, exist_ok=True)
                 args.out_note.write_text(report.research_note_markdown, encoding="utf-8")
+        if args.out_json is not None:
+            args.out_json.parent.mkdir(parents=True, exist_ok=True)
+            args.out_json.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        print(json.dumps(payload, indent=2, allow_nan=False) if args.json else summary)
+        return exit_code
+    if args.sc_action == "digital-lab":
+        from mattercu import dsl
+        from mattercu.cu_transfer.active_discovery import ActiveMatterDiscovery
+
+        spec = dsl.load_dsl_spec(args.config)
+        exit_code = 0
+        if args.dry_run:
+            audit = dsl.audit_dsl_capabilities()
+            payload = {
+                "mode": "dry_run",
+                "blind_mode": True,
+                "experiment_id": spec.experiment_id,
+                "input_spec_sha256": spec.spec_sha256(),
+                "spec": spec.to_dict(),
+                "audit_dsl0": audit,
+                "slurm_authorization_preview": ActiveMatterDiscovery.preview_slurm_authorization(
+                    hf_budget=6, allow_live_hpc=False
+                ),
+            }
+            summary = (
+                f"SC digital-lab dry-run | exp={spec.experiment_id} | "
+                f"dqmc={audit['monte_carlo_distinction']['fermionic_dqmc']['status']} | "
+                f"spec_sha256={spec.spec_sha256()}"
+            )
+        else:
+            report = dsl.run_issue29_dsl_pilot(
+                spec,
+                cache_dir=args.checkpoint_dir,
+                out_h5=args.out_h5,
+                blind_mode=True,
+            )
+            payload = report.to_dict()
+            n_ok = sum(1 for c in report.validation_checks if c.passed)
+            summary = (
+                f"SC digital-lab | exp={report.experiment_id} | checks={n_ok}/{len(report.validation_checks)} | "
+                f"wall_s={report.runtime_telemetry.get('wall_time_s', 0.0):.2f} | "
+                f"scientific_sha256={report.scientific_payload_sha256}"
+            )
+            if args.compare_scientific is not None:
+                ref = json.loads(args.compare_scientific.read_text(encoding="utf-8"))
+                matched = ref.get("scientific_payload_sha256", "") == report.scientific_payload_sha256
+                summary += f" | replay_match={matched}"
+                if not matched:
+                    exit_code = 1
+            if args.out_note is not None:
+                args.out_note.parent.mkdir(parents=True, exist_ok=True)
+                args.out_note.write_text(dsl.render_dsl_journal_section(report), encoding="utf-8")
         if args.out_json is not None:
             args.out_json.parent.mkdir(parents=True, exist_ok=True)
             args.out_json.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")

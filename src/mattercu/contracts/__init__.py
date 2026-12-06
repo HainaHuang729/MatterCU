@@ -223,6 +223,21 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
             "StabilityClass",
         )
     },
+    **{
+        name: ("mattercu.contracts.dsl", name)
+        for name in (
+            "DSLExperimentSpec",
+            "DSLPilotReport",
+            "DSLStageSummary",
+            "DSLValidationCheck",
+            "EnsembleMode",
+            "EquilibriumRegime",
+            "EvidenceTier",
+            "ObservableClaimLevel",
+            "StageVerificationStatus",
+            "compute_dsl_scientific_hash",
+        )
+    },
 }
 
 _SUBMODULES = frozenset(
@@ -230,6 +245,7 @@ _SUBMODULES = frozenset(
         "aac",
         "correlated",
         "discovery",
+        "dsl",
         "epi",
         "geometry",
         "mpf",
