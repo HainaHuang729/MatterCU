@@ -239,6 +239,118 @@ def _run_aac(args):
     return 0
 
 
+def _epi_parser(sub):
+    epi = sub.add_parser(
+        "epi", help="Epistemic Physics Inference: evidence DAG, consistency & discrepancy audits (Issue #27)."
+    )
+    actions = epi.add_subparsers(dest="epi_action", required=True)
+
+    aud_p = actions.add_parser(
+        "audit", help="Audit estimands, evidence DAG independence, and error taxonomy."
+    )
+    aud_p.add_argument("--case", choices=("secno", "pairing", "all"), default="all")
+    aud_p.add_argument("--out-json", type=Path, help="Optional path to write audit JSON.")
+
+    cmp_p = actions.add_parser(
+        "compare", help="Run EPI1 physics consistency checks (with bug injections) & matched-method registry."
+    )
+    cmp_p.add_argument("--case", choices=("secno", "pairing", "all"), default="all")
+    cmp_p.add_argument("--out-json", type=Path, help="Optional path to write comparison JSON.")
+
+    diag_p = actions.add_parser(
+        "diagnose", help="Execute or dry-run the full Issue #27 EPI SECNO + Pairing diagnostic cycle."
+    )
+    diag_p.add_argument("--case", choices=("secno", "pairing", "all"), default="all")
+    diag_p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Emit predeclared plan, DAG & Slurm/compute bounds without full replay.",
+    )
+    diag_p.add_argument("--checkpoint-dir", type=Path, help="Optional TaskStore cache directory.")
+    diag_p.add_argument("--out-json", type=Path, help="Optional path to write full EPI report JSON.")
+    diag_p.add_argument(
+        "--compare-scientific",
+        type=Path,
+        help="Optional frozen EPI summary JSON to compare scientific_payload_sha256.",
+    )
+
+    for action in (aud_p, cmp_p, diag_p):
+        action.add_argument("--json", action="store_true", help="Print complete machine-readable JSON.")
+
+
+def _run_epi(args):
+    from mattercu import epi
+
+    exit_code = 0
+    if args.epi_action == "audit":
+        estimands = epi.build_default_estimands()
+        dag = epi.EvidenceDependencyDAG(epi.build_secno_source_lineage())
+        comp_matrix = {}
+        for i in range(len(estimands)):
+            for j in range(i + 1, len(estimands)):
+                ok, reasons = estimands[i].check_comparable(estimands[j])
+                comp_matrix[f"{estimands[i].estimand_id}__vs__{estimands[j].estimand_id}"] = {
+                    "comparable": ok,
+                    "reasons": list(reasons),
+                }
+        payload = {
+            "case": args.case,
+            "blind_mode": True,
+            "estimands": [e.to_dict() for e in estimands],
+            "comparability_matrix": comp_matrix,
+            "evidence_dag": dag.effective_sample_size(),
+        }
+        dag_sum = payload["evidence_dag"]
+        summary = (
+            f"EPI audit | blind=True | estimands={len(estimands)} | "
+            f"DAG N_raw={dag_sum['n_raw']} -> N_eff={dag_sum['n_effective']:.2f}"
+        )
+    elif args.epi_action == "compare":
+        checks = epi.PhysicsConsistencySuite.run_all_checks()
+        reg = epi.matched_method_registry()
+        payload = {
+            "case": args.case,
+            "consistency_checks": [c.to_dict() for c in checks],
+            "matched_method_registry": list(reg),
+        }
+        n_ok = sum(1 for c in checks if c.passed and c.bug_injection_detected)
+        summary = f"EPI compare | checks={n_ok}/{len(checks)} passed with bug-injection detected | methods={len(reg)}"
+    elif args.dry_run:
+        dag = epi.EvidenceDependencyDAG(epi.build_secno_source_lineage())
+        payload = {
+            "mode": "dry_run",
+            "case": args.case,
+            "blind_mode": True,
+            "estimands": [e.to_dict() for e in epi.build_default_estimands()],
+            "evidence_dag": dag.effective_sample_size(),
+            "cross_issue_hooks": epi.build_cross_issue_hooks(),
+        }
+        summary = (
+            f"EPI diagnose dry-run | case={args.case} | blind=True | "
+            f"DAG N_eff={payload['evidence_dag']['n_effective']:.2f}"
+        )
+    else:
+        report = epi.run_issue27_epi_pilot(cache_dir=args.checkpoint_dir, blind_mode=True)
+        payload = report.to_dict()
+        summary = (
+            f"EPI diagnose | blind={report.blind_mode} | "
+            f"next_secno={report.pilot_a_secno['recommended_single_next_computation']} | "
+            f"scientific_sha256={report.scientific_payload_sha256}"
+        )
+        if args.compare_scientific is not None:
+            ref = json.loads(args.compare_scientific.read_text(encoding="utf-8"))
+            matched = ref.get("scientific_payload_sha256", "") == report.scientific_payload_sha256
+            summary += f" | replay_match={matched}"
+            if not matched:
+                exit_code = 1
+
+    if getattr(args, "out_json", None) is not None:
+        args.out_json.parent.mkdir(parents=True, exist_ok=True)
+        args.out_json.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    print(json.dumps(payload, indent=2, allow_nan=False) if args.json else summary)
+    return exit_code
+
+
 def _sis_parser(sub):
     sis = sub.add_parser("sis", help="Symmetry & Invariant Solver for superconductivity scaling (Issue #25).")
     actions = sis.add_subparsers(dest="sis_action", required=True)
@@ -530,7 +642,11 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     _mpf_parser(sub)
     _aac_parser(sub)
     _sis_parser(sub)
+    _epi_parser(sub)
     args = parser.parse_args(argv)
+
+    if args.command == "epi":
+        return _run_epi(args)
 
     if args.command == "sis":
         return _run_sis(args)

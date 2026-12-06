@@ -500,6 +500,25 @@ _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
     "QuantumZoom": ("mattercu.cu_transfer.quantum_zoom", "QuantumZoom"),
     "run_issue26_cu_transfer_pilot": ("mattercu.cu_transfer.pilot", "run_issue26_cu_transfer_pilot"),
     "universe_cu_transfer_matrix": ("mattercu.cu_transfer.audit", "universe_cu_transfer_matrix"),
+    **{
+        name: ("mattercu.contracts.epi", name)
+        for name in (
+            "ConsistencyCheckResult",
+            "DiagnosticActionProposal",
+            "DiscrepancyHypothesis",
+            "EPIAssessmentReport",
+            "ErrorBudgetRecord",
+            "ErrorComponent",
+            "EstimandSpec",
+            "ExperimentalEvidenceRecord",
+            "SourceLineageRecord",
+        )
+    },
+    "DiagnosticAcquisition": ("mattercu.epi.decisions", "DiagnosticAcquisition"),
+    "DiscrepancyInferenceEngine": ("mattercu.epi.inference", "DiscrepancyInferenceEngine"),
+    "EvidenceDependencyDAG": ("mattercu.epi.evidence_dag", "EvidenceDependencyDAG"),
+    "PhysicsConsistencySuite": ("mattercu.epi.consistency", "PhysicsConsistencySuite"),
+    "run_issue27_epi_pilot": ("mattercu.epi.pilots", "run_issue27_epi_pilot"),
 }
 
 _SUBMODULES = frozenset(
@@ -514,6 +533,7 @@ _SUBMODULES = frozenset(
         "discovery",
         "electronic",
         "emulator",
+        "epi",
         "hamiltonian",
         "inference",
         "montecarlo",
@@ -541,7 +561,7 @@ __all__ = [
     "MU_B_MEV_PER_T",
     "DEFAULT_G_FACTOR",
     "VALID_DATA_CATEGORIES",
-] + ["aac", "cu_transfer", "mpf", "sis", *_LAZY_SYMBOLS]
+] + ["aac", "cu_transfer", "epi", "mpf", "sis", *_LAZY_SYMBOLS]
 
 
 def __getattr__(name: str) -> Any:

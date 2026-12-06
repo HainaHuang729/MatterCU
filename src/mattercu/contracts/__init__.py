@@ -187,6 +187,26 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
             "SourceTransferAuditEntry",
         )
     },
+    **{
+        name: ("mattercu.contracts.epi", name)
+        for name in (
+            "ConsistencyCheckResult",
+            "DiagnosticActionProposal",
+            "DiscrepancyDisposition",
+            "DiscrepancyHypothesis",
+            "EPIAssessmentReport",
+            "EpistemicStatus",
+            "ErrorBudgetRecord",
+            "ErrorClass",
+            "ErrorComponent",
+            "EstimandSpec",
+            "EvaluationRole",
+            "ExperimentalEvidenceRecord",
+            "MeasurementOrigin",
+            "SourceLineageRecord",
+            "UncertaintyKind",
+        )
+    },
 }
 
 _SUBMODULES = frozenset(
@@ -194,6 +214,7 @@ _SUBMODULES = frozenset(
         "aac",
         "correlated",
         "discovery",
+        "epi",
         "geometry",
         "mpf",
         "prediction_config",

@@ -57,6 +57,8 @@ examples/output/
 !benchmarks/results/fig23_issue25_sis_summary.png
 !benchmarks/results/issue26_cu_transfer_pilot_summary.json
 !benchmarks/results/fig24_issue26_cu_transfer_summary.png
+!benchmarks/results/issue27_epi_pilot_summary.json
+!benchmarks/results/fig25_issue27_epi_summary.png
 !benchmarks/results/abinitio_smnio2_phy_summary.json
 !benchmarks/results/abinitio_secno_op_exp_summary.json
 !benchmarks/results/secno_open_source_data_metrics.json

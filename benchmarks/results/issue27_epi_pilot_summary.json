@@ -1,0 +1,1333 @@
+{
+  "blind_mode": true,
+  "comparability_matrix": {
+    "la3ni2o7_lambda_pair_rpa__vs__la3ni2o7_dimer_pair_binding": {
+      "comparable": false,
+      "reasons": [
+        "quantity_mismatch:linearized_pairing_eigenvalue_lambda!=pair_binding_energy_cluster_ed",
+        "unit_mismatch:dimensionless!=eV",
+        "hamiltonian_convention_mismatch:bilayer_2eg_linearized_eliashberg_kernel!=kanamori_2site_ed",
+        "normalization_mismatch:lambda=1 instability threshold!=cluster_total_energy_difference"
+      ]
+    },
+    "secno_dd_peak_ev__vs__la3ni2o7_dimer_pair_binding": {
+      "comparable": false,
+      "reasons": [
+        "quantity_mismatch:local_dd_excitation_energy!=pair_binding_energy_cluster_ed",
+        "hamiltonian_convention_mismatch:anderson_impurity_multiplet!=kanamori_2site_ed",
+        "spin_convention_mismatch:S=1/2!=singlet",
+        "normalization_mismatch:peak_position_relative_to_elastic!=cluster_total_energy_difference"
+      ]
+    },
+    "secno_dd_peak_ev__vs__la3ni2o7_lambda_pair_rpa": {
+      "comparable": false,
+      "reasons": [
+        "quantity_mismatch:local_dd_excitation_energy!=linearized_pairing_eigenvalue_lambda",
+        "unit_mismatch:eV!=dimensionless",
+        "hamiltonian_convention_mismatch:anderson_impurity_multiplet!=bilayer_2eg_linearized_eliashberg_kernel",
+        "spin_convention_mismatch:S=1/2!=singlet",
+        "normalization_mismatch:peak_position_relative_to_elastic!=lambda=1 instability threshold"
+      ]
+    },
+    "secno_j1_lswt_exp_fit__vs__la3ni2o7_dimer_pair_binding": {
+      "comparable": false,
+      "reasons": [
+        "quantity_mismatch:nearest_neighbor_exchange_J1!=pair_binding_energy_cluster_ed",
+        "unit_mismatch:meV!=eV",
+        "hamiltonian_convention_mismatch:H_eff = +J1 sum_<i,j> S_i.S_j (-8x TB2J convention)!=kanamori_2site_ed",
+        "spin_convention_mismatch:S=1/2!=singlet",
+        "normalization_mismatch:per_undirected_bond_S=1/2!=cluster_total_energy_difference",
+        "intrinsic_vs_derived_model_fit_requires_conditional_inversion_model"
+      ]
+    },
+    "secno_j1_lswt_exp_fit__vs__la3ni2o7_lambda_pair_rpa": {
+      "comparable": false,
+      "reasons": [
+        "quantity_mismatch:nearest_neighbor_exchange_J1!=linearized_pairing_eigenvalue_lambda",
+        "unit_mismatch:meV!=dimensionless",
+        "hamiltonian_convention_mismatch:H_eff = +J1 sum_<i,j> S_i.S_j (-8x TB2J convention)!=bilayer_2eg_linearized_eliashberg_kernel",
+        "spin_convention_mismatch:S=1/2!=singlet",
+        "normalization_mismatch:per_undirected_bond_S=1/2!=lambda=1 instability threshold",
+        "intrinsic_vs_derived_model_fit_requires_conditional_inversion_model"
+      ]
+    },
+    "secno_j1_lswt_exp_fit__vs__secno_dd_peak_ev": {
+      "comparable": false,
+      "reasons": [
+        "quantity_mismatch:nearest_neighbor_exchange_J1!=local_dd_excitation_energy",
+        "unit_mismatch:meV!=eV",
+        "hamiltonian_convention_mismatch:H_eff = +J1 sum_<i,j> S_i.S_j (-8x TB2J convention)!=anderson_impurity_multiplet",
+        "normalization_mismatch:per_undirected_bond_S=1/2!=peak_position_relative_to_elastic"
+      ]
+    },
+    "secno_j1_tb2j_abinitio__vs__la3ni2o7_dimer_pair_binding": {
+      "comparable": false,
+      "reasons": [
+        "quantity_mismatch:nearest_neighbor_exchange_J1!=pair_binding_energy_cluster_ed",
+        "unit_mismatch:meV!=eV",
+        "hamiltonian_convention_mismatch:H_eff = +J1 sum_<i,j> S_i.S_j (-8x TB2J convention)!=kanamori_2site_ed",
+        "spin_convention_mismatch:S=1/2!=singlet",
+        "normalization_mismatch:per_undirected_bond_S=1/2!=cluster_total_energy_difference"
+      ]
+    },
+    "secno_j1_tb2j_abinitio__vs__la3ni2o7_lambda_pair_rpa": {
+      "comparable": false,
+      "reasons": [
+        "quantity_mismatch:nearest_neighbor_exchange_J1!=linearized_pairing_eigenvalue_lambda",
+        "unit_mismatch:meV!=dimensionless",
+        "hamiltonian_convention_mismatch:H_eff = +J1 sum_<i,j> S_i.S_j (-8x TB2J convention)!=bilayer_2eg_linearized_eliashberg_kernel",
+        "spin_convention_mismatch:S=1/2!=singlet",
+        "normalization_mismatch:per_undirected_bond_S=1/2!=lambda=1 instability threshold"
+      ]
+    },
+    "secno_j1_tb2j_abinitio__vs__secno_dd_peak_ev": {
+      "comparable": false,
+      "reasons": [
+        "quantity_mismatch:nearest_neighbor_exchange_J1!=local_dd_excitation_energy",
+        "unit_mismatch:meV!=eV",
+        "hamiltonian_convention_mismatch:H_eff = +J1 sum_<i,j> S_i.S_j (-8x TB2J convention)!=anderson_impurity_multiplet",
+        "normalization_mismatch:per_undirected_bond_S=1/2!=peak_position_relative_to_elastic"
+      ]
+    },
+    "secno_j1_tb2j_abinitio__vs__secno_j1_lswt_exp_fit": {
+      "comparable": false,
+      "reasons": [
+        "intrinsic_vs_derived_model_fit_requires_conditional_inversion_model"
+      ]
+    }
+  },
+  "consistency_checks": [
+    {
+      "bug_injection_detected": true,
+      "check_id": "epistemic_hermiticity_ni3d8",
+      "conditional_interpretation": "Hermiticity holds conditional on closed intermediate-sector cluster truncation; does not validate neglected charge/bath sectors.",
+      "counterexample_residual": 0.0027340687982633435,
+      "establishes_physical_truth": false,
+      "law_name": "Hamiltonian Hermiticity (H == H^dagger)",
+      "passed": true,
+      "regime_valid": true,
+      "residual_value": 0.0,
+      "solver_reused": "mattercu.quantum.cluster_multiplet.NiOClusterRIXSModel",
+      "tolerance": 1e-12
+    },
+    {
+      "bug_injection_detected": true,
+      "check_id": "fermionic_2site_hubbard_exact",
+      "conditional_interpretation": "Exact ED matches closed-form dimer singlet; small-cluster pair binding does NOT imply macroscopic Tc.",
+      "counterexample_residual": 0.5923591472464005,
+      "establishes_physical_truth": false,
+      "law_name": "Fermionic Antisymmetry & 2-Site Hubbard Singlet Analytical Limit",
+      "passed": true,
+      "regime_valid": true,
+      "residual_value": 6.661338147750939e-16,
+      "solver_reused": "mattercu.hamiltonian.hubbard.HubbardModel",
+      "tolerance": 1e-11
+    },
+    {
+      "bug_injection_detected": true,
+      "check_id": "d4h_symmetry_projector_idempotence",
+      "conditional_interpretation": "Irrep blocking holds exactly on closed D4h meshes; symmetry broken in nematic/distorted phases.",
+      "counterexample_residual": 0.6680896272207801,
+      "establishes_physical_truth": false,
+      "law_name": "Unitary Irrep Projector Idempotence (P^2 == P)",
+      "passed": true,
+      "regime_valid": true,
+      "residual_value": 0.0,
+      "solver_reused": "mattercu.sis.symmetry.SymmetryProjector",
+      "tolerance": 1e-12
+    },
+    {
+      "bug_injection_detected": true,
+      "check_id": "retarded_feshbach_causality",
+      "conditional_interpretation": "Causal Herglotz sign holds strictly for retarded shifts gamma > 0.",
+      "counterexample_residual": 0.2813691354831379,
+      "establishes_physical_truth": false,
+      "law_name": "Retarded Self-Energy Causality (Im Sigma_P <= 0)",
+      "passed": true,
+      "regime_valid": true,
+      "residual_value": 6.334090045506926e-17,
+      "solver_reused": "mattercu.quantum.schur_embedding.FeshbachSchurSolver",
+      "tolerance": 1e-10
+    },
+    {
+      "bug_injection_detected": true,
+      "check_id": "thermal_raman_detailed_balance",
+      "conditional_interpretation": "Valid ONLY in thermal equilibrium; do NOT apply detailed balance to optically pumped/driven non-equilibrium spectra.",
+      "counterexample_residual": 0.741758593527242,
+      "establishes_physical_truth": false,
+      "law_name": "Thermal Stokes / Anti-Stokes Detailed Balance (equilibrium only)",
+      "passed": true,
+      "regime_valid": true,
+      "residual_value": 7.375649708273635e-06,
+      "solver_reused": "mattercu.platform.observables.RamanSpectrumModel",
+      "tolerance": 0.0001
+    },
+    {
+      "bug_injection_detected": true,
+      "check_id": "ward_identity_gauge_stiffness",
+      "conditional_interpretation": "Establishes BCS/mean-field gauge invariance conditional on static/mean-field vertex; omits vertex corrections beyond bare bubble.",
+      "counterexample_residual": 1.1803209812449644,
+      "establishes_physical_truth": false,
+      "law_name": "U(1) Gauge Ward Identity & Twist-vs-Response Stiffness",
+      "passed": true,
+      "regime_valid": true,
+      "residual_value": 1.2799416703180651e-05,
+      "solver_reused": "mattercu.sis.coherence.PhaseCoherenceSolver",
+      "tolerance": 0.0001
+    },
+    {
+      "bug_injection_detected": true,
+      "check_id": "separable_bcs_ad_derivative",
+      "conditional_interpretation": "Confirms tangent calculus through mu(theta) conditional on weak-coupling BCS separable form.",
+      "counterexample_residual": 0.25,
+      "establishes_physical_truth": false,
+      "law_name": "Implicit Fixed-Filling Forward AD vs Analytical BCS Derivative",
+      "passed": true,
+      "regime_valid": true,
+      "residual_value": 7.807939848249461e-11,
+      "solver_reused": "mattercu.cu_transfer.pairing_ad.PairingAD",
+      "tolerance": 1e-09
+    }
+  ],
+  "cross_issue_integration": {
+    "issue18_sc4": {
+      "epi_role": "Blocks Tc leakage, tracks experimental Tc definition heterogeneity & marks EPC deferred until #18 SC3.",
+      "module": "mattercu.sc"
+    },
+    "issue23_aac": {
+      "epi_role": "Separates L0-L6 numerical convergence from physical model completeness (model_incomplete status).",
+      "module": "mattercu.aac.AdaptivePhysicsConvergence"
+    },
+    "issue24_mpf": {
+      "epi_role": "Supplies shared-parent EvidenceDependencyDAG N_eff & Fisher rank sufficiency gates.",
+      "module": "mattercu.mpf.analyze_identifiability"
+    },
+    "issue25_sis": {
+      "epi_role": "Enforces null/falsification controls, Ward consistency & non-universal Tc guardrails.",
+      "module": "mattercu.sis.InvariantDiscovery"
+    },
+    "issue26_active_discovery": {
+      "epi_role": "Supplies DiagnosticAcquisition bits/cost discrimination score alongside OOD & ESS guards.",
+      "module": "mattercu.cu_transfer.active_discovery.ActiveMatterDiscovery"
+    }
+  },
+  "data_category": "synthetic",
+  "estimands": [
+    {
+      "applicability_regime": "local_moment_ordered_CAFM",
+      "averaging_domain": "13x13x13 k-mesh Brillouin zone",
+      "condition": "C-AFM PBE+U=5.0eV, 32-WF Wannier90+TB2J",
+      "estimand_id": "secno_j1_tb2j_abinitio",
+      "hamiltonian_convention": "H_eff = +J1 sum_<i,j> S_i.S_j (-8x TB2J convention)",
+      "material": "SmNiO2 / SECNO",
+      "measurement_origin": "theoretical_intrinsic",
+      "normalization": "per_undirected_bond_S=1/2",
+      "operator_definition": "H = sum_<i,j> J_ij S_i . S_j (undirected pairs)",
+      "phase_or_composition": "P4/mmm infinite-layer nickelate (p=0 or p=0.18 surrogate)",
+      "pressure_gpa": 0.0,
+      "quantity": "nearest_neighbor_exchange_J1",
+      "schema_version": "epi.estimand.v1",
+      "spin_convention": "S=1/2",
+      "strain_pct": null,
+      "temperature_k": 0.0,
+      "units": "meV"
+    },
+    {
+      "applicability_regime": "linear_spin_wave_plus_renormalization_Z",
+      "averaging_domain": "measured magnon dispersion along (h,0) & (h,h)",
+      "condition": "30 K Ni L3 RIXS pi-pol fit",
+      "estimand_id": "secno_j1_lswt_exp_fit",
+      "hamiltonian_convention": "H_eff = +J1 sum_<i,j> S_i.S_j (-8x TB2J convention)",
+      "material": "OP SECNO",
+      "measurement_origin": "derived_model_fit",
+      "normalization": "per_undirected_bond_S=1/2",
+      "operator_definition": "H = sum_<i,j> J_ij S_i . S_j (undirected pairs)",
+      "phase_or_composition": "OP SmNiO2 on NGO substrate",
+      "pressure_gpa": 0.0,
+      "quantity": "nearest_neighbor_exchange_J1",
+      "schema_version": "epi.estimand.v1",
+      "spin_convention": "S=1/2",
+      "strain_pct": null,
+      "temperature_k": 30.0,
+      "units": "meV"
+    },
+    {
+      "applicability_regime": "local_NiO4_and_Sm_hybridization",
+      "averaging_domain": "instrument FWHM convoluted spectrum",
+      "condition": "30 K Ni L3 RIXS pi/summed pol",
+      "estimand_id": "secno_dd_peak_ev",
+      "hamiltonian_convention": "anderson_impurity_multiplet",
+      "material": "OP SECNO",
+      "measurement_origin": "processed_spectrum",
+      "normalization": "peak_position_relative_to_elastic",
+      "operator_definition": "leading Kramers-Heisenberg dd pole energy",
+      "phase_or_composition": "SmNiO2/NGO",
+      "pressure_gpa": 0.0,
+      "quantity": "local_dd_excitation_energy",
+      "schema_version": "epi.estimand.v1",
+      "spin_convention": "S=1/2",
+      "strain_pct": null,
+      "temperature_k": 30.0,
+      "units": "eV"
+    },
+    {
+      "applicability_regime": "weak_to_moderate_coupling_RPA_NOT_Tc",
+      "averaging_domain": "2D BZ k-mesh (14x14 to 16x16)",
+      "condition": "20 GPa tight-binding RPA D4h irrep",
+      "estimand_id": "la3ni2o7_lambda_pair_rpa",
+      "hamiltonian_convention": "bilayer_2eg_linearized_eliashberg_kernel",
+      "material": "La3Ni2O7",
+      "measurement_origin": "theoretical_intrinsic",
+      "normalization": "lambda=1 instability threshold",
+      "operator_definition": "max eigenvalue of projected pairing kernel K_Gamma",
+      "phase_or_composition": "I4/mmm bilayer Ruddlesden-Popper",
+      "pressure_gpa": 20.0,
+      "quantity": "linearized_pairing_eigenvalue_lambda",
+      "schema_version": "epi.estimand.v1",
+      "spin_convention": "singlet",
+      "strain_pct": null,
+      "temperature_k": 60.0,
+      "units": "dimensionless"
+    },
+    {
+      "applicability_regime": "exploratory_finite_cluster_NOT_macroscopic_Tc",
+      "averaging_domain": "2 sites (4 spin-orbitals)",
+      "condition": "T=0 exact diagonalization",
+      "estimand_id": "la3ni2o7_dimer_pair_binding",
+      "hamiltonian_convention": "kanamori_2site_ed",
+      "material": "La3Ni2O7_2site_dimer",
+      "measurement_origin": "theoretical_intrinsic",
+      "normalization": "cluster_total_energy_difference",
+      "operator_definition": "E_0(N+2)+E_0(N-2)-2*E_0(N)",
+      "phase_or_composition": "2-site 2-orbital Kanamori dimer",
+      "pressure_gpa": null,
+      "quantity": "pair_binding_energy_cluster_ed",
+      "schema_version": "epi.estimand.v1",
+      "spin_convention": "singlet",
+      "strain_pct": null,
+      "temperature_k": 0.0,
+      "units": "eV"
+    }
+  ],
+  "evidence_dag_summary": {
+    "double_counted_pairs": [
+      {
+        "overlap_corr": 0.7574551067598853,
+        "pair": [
+          "src_qe_smnio2_parent",
+          "src_qe_secno_p018_surrogate"
+        ],
+        "shared_ancestor_nodes": [
+          "src_qe_smnio2_parent"
+        ],
+        "shared_data_reuse_group": null,
+        "shared_upstream_inputs": [
+          "abinitio_smnio2_phy_summary.json"
+        ]
+      },
+      {
+        "overlap_corr": 0.6441115784037933,
+        "pair": [
+          "src_qe_smnio2_parent",
+          "src_mattercu_mode_c"
+        ],
+        "shared_ancestor_nodes": [
+          "src_qe_smnio2_parent"
+        ],
+        "shared_data_reuse_group": null,
+        "shared_upstream_inputs": [
+          "abinitio_smnio2_phy_summary.json"
+        ]
+      },
+      {
+        "overlap_corr": 0.7122783548640056,
+        "pair": [
+          "src_qe_smnio2_parent",
+          "src_mattercu_aac_ni_o_r"
+        ],
+        "shared_ancestor_nodes": [
+          "src_qe_smnio2_parent"
+        ],
+        "shared_data_reuse_group": null,
+        "shared_upstream_inputs": [
+          "abinitio_smnio2_phy_summary.json"
+        ]
+      },
+      {
+        "overlap_corr": 0.644111578403793,
+        "pair": [
+          "src_qe_secno_p018_surrogate",
+          "src_mattercu_mode_c"
+        ],
+        "shared_ancestor_nodes": [
+          "src_qe_secno_p018_surrogate",
+          "src_qe_smnio2_parent"
+        ],
+        "shared_data_reuse_group": null,
+        "shared_upstream_inputs": [
+          "abinitio_secno_op_exp_summary.json",
+          "abinitio_smnio2_phy_summary.json"
+        ]
+      },
+      {
+        "overlap_corr": 0.7122783548640055,
+        "pair": [
+          "src_qe_secno_p018_surrogate",
+          "src_mattercu_aac_ni_o_r"
+        ],
+        "shared_ancestor_nodes": [
+          "src_qe_secno_p018_surrogate",
+          "src_qe_smnio2_parent"
+        ],
+        "shared_data_reuse_group": null,
+        "shared_upstream_inputs": [
+          "abinitio_secno_op_exp_summary.json",
+          "abinitio_smnio2_phy_summary.json"
+        ]
+      },
+      {
+        "overlap_corr": 0.7540814991681928,
+        "pair": [
+          "src_exp_op_secno_rixs",
+          "src_paper_lswt_fit"
+        ],
+        "shared_ancestor_nodes": [
+          "src_exp_op_secno_rixs"
+        ],
+        "shared_data_reuse_group": "op_secno_fig1f_fig2c_specimen",
+        "shared_upstream_inputs": [
+          "Zenodo_SECNO_25_workbooks"
+        ]
+      },
+      {
+        "overlap_corr": 0.6633871132262024,
+        "pair": [
+          "src_exp_op_secno_rixs",
+          "src_mattercu_mode_c"
+        ],
+        "shared_ancestor_nodes": [
+          "src_exp_op_secno_rixs"
+        ],
+        "shared_data_reuse_group": "op_secno_fig1f_fig2c_specimen",
+        "shared_upstream_inputs": [
+          "Zenodo_SECNO_25_workbooks"
+        ]
+      },
+      {
+        "overlap_corr": 0.6633871132262026,
+        "pair": [
+          "src_paper_lswt_fit",
+          "src_mattercu_mode_c"
+        ],
+        "shared_ancestor_nodes": [
+          "src_exp_op_secno_rixs"
+        ],
+        "shared_data_reuse_group": "op_secno_fig1f_fig2c_specimen",
+        "shared_upstream_inputs": [
+          "Zenodo_SECNO_25_workbooks"
+        ]
+      },
+      {
+        "overlap_corr": 0.3523578773351596,
+        "pair": [
+          "src_mattercu_mode_c",
+          "src_mattercu_aac_ni_o_r"
+        ],
+        "shared_ancestor_nodes": [
+          "src_qe_secno_p018_surrogate",
+          "src_qe_smnio2_parent"
+        ],
+        "shared_data_reuse_group": null,
+        "shared_upstream_inputs": [
+          "abinitio_secno_op_exp_summary.json",
+          "abinitio_smnio2_phy_summary.json"
+        ]
+      }
+    ],
+    "n_effective": 2.5737935509823373,
+    "n_raw": 6,
+    "redundant_fraction": 0.5710344081696104,
+    "source_ids": [
+      "src_qe_smnio2_parent",
+      "src_qe_secno_p018_surrogate",
+      "src_exp_op_secno_rixs",
+      "src_paper_lswt_fit",
+      "src_mattercu_mode_c",
+      "src_mattercu_aac_ni_o_r"
+    ]
+  },
+  "issue": "https://github.com/HainaHuang729/MatterCU/issues/27",
+  "matched_method_registry": [
+    {
+      "category": "electronic_structure",
+      "external_validation_status": "conditionally_verified_without_external_validation",
+      "incompatible_direct_comparison": [
+        "bare_ED_cluster_pole_energy",
+        "experimental_Tc"
+      ],
+      "method_id": "DFTU_SCF",
+      "shared_approximations": [
+        "semilocal_PBE_XC",
+        "static_Hubbard_U_double_counting"
+      ],
+      "target_estimand": "KS_band_structure_and_moment",
+      "validity_regime": "collinear magnetic ground-state energetics; sensitive to U_eff & functional"
+    },
+    {
+      "category": "effective_exchange",
+      "external_validation_status": "model_conditional",
+      "incompatible_direct_comparison": [
+        "paramagnetic_single_site_TB2J",
+        "unnormalized_LSWT_S=1_vs_1/2"
+      ],
+      "method_id": "TotalEnergy_Mapping",
+      "shared_approximations": [
+        "localized_moment_rigidity_between_FM_AFM"
+      ],
+      "target_estimand": "adiabatic_Heisenberg_Jij_diff_states",
+      "validity_regime": "insulating local-moment regimes; breaks down under Stoner collapse/itinerancy"
+    },
+    {
+      "category": "effective_exchange",
+      "external_validation_status": "conditionally_verified_without_external_validation",
+      "incompatible_direct_comparison": [
+        "LSWT_fitted_J_without_renormalization_check"
+      ],
+      "method_id": "TB2J_Lichtenstein",
+      "shared_approximations": [
+        "Wannier90_gauge",
+        "magnetic_force_theorem",
+        "U_eff"
+      ],
+      "target_estimand": "infinitesimal_rotation_Jij_Green_function",
+      "validity_regime": "rigid spin rotations around ordered reference; fails if EF states disentangle unfrozen"
+    },
+    {
+      "category": "many_body_exact",
+      "external_validation_status": "numerically_verified",
+      "incompatible_direct_comparison": [
+        "macroscopic_Tc",
+        "continuum_itinerant_fluorescence"
+      ],
+      "method_id": "Cluster_ED",
+      "shared_approximations": [
+        "small_cluster_4_to_24_modes",
+        "bath_discretization"
+      ],
+      "target_estimand": "finite_cluster_spectral_and_pair_binding",
+      "validity_regime": "local atomic multiplet & charge-transfer peaks; NO thermodynamic limit"
+    },
+    {
+      "category": "pairing_instability",
+      "external_validation_status": "model_conditional",
+      "incompatible_direct_comparison": [
+        "physical_zero_resistance_Tc"
+      ],
+      "method_id": "Weak_Coupling_RPA",
+      "shared_approximations": [
+        "non_interacting_G0",
+        "static_or_model_interaction",
+        "no_vertex_self_energy"
+      ],
+      "target_estimand": "linearized_gap_eigenvalue_lambda_pair",
+      "validity_regime": "weak-to-moderate U/W; breaks down at Mott localization"
+    },
+    {
+      "category": "correlated_self_energy",
+      "external_validation_status": "model_conditional",
+      "incompatible_direct_comparison": [
+        "mean_field_DFT_bands_without_Z"
+      ],
+      "method_id": "DMFT_Cluster",
+      "shared_approximations": [
+        "cRPA_or_static_U_JH",
+        "bath_or_DCA_patch_truncation",
+        "MaxEnt_analytic_continuation"
+      ],
+      "target_estimand": "local_or_cluster_Sigma_omega_Z_A_kw",
+      "validity_regime": "local Mott correlations & Z renormalization; cluster-size dependent at low T"
+    },
+    {
+      "category": "stochastic_many_body",
+      "external_validation_status": "numerically_verified",
+      "incompatible_direct_comparison": [
+        "noiseless_real_frequency_poles_without_continuation_error"
+      ],
+      "method_id": "QMC_AuxiliaryField_CTQMC",
+      "shared_approximations": [
+        "fermion_sign_bound",
+        "Trotter_step",
+        "analytic_continuation_ill_posedness"
+      ],
+      "target_estimand": "imaginary_time_correlators_within_MCSE",
+      "validity_regime": "unbiased within sign-free/tractable sign regime"
+    },
+    {
+      "category": "electron_phonon_pairing",
+      "external_validation_status": "unsupported_model",
+      "incompatible_direct_comparison": [
+        "scalar_Allen_Dynes_toy_claim_of_ab_initio_Tc"
+      ],
+      "method_id": "DFPT_EPW_Eliashberg",
+      "shared_approximations": [
+        "harmonic_or_SSCHA_phonons",
+        "phenomenological_mu_star"
+      ],
+      "target_estimand": "alpha2F_omega_lambda_ep_anisotropic_gap",
+      "validity_regime": "conventional/hydride superconductors (currently DEFERRED in MatterCU #18 SC3)"
+    }
+  ],
+  "overall_guardrails": [
+    "Experiment is uncertain and model-conditioned, not automatically ground truth.",
+    "Algorithmic/numerical parity establishes conditional correctness only, never physical truth.",
+    "Single theory-experiment pairs cannot generally separate model bias from experimental bias (non_identifiable).",
+    "Unexplained residuals alone fail the New-Physics gate without convention, numerical, independent-data, multiple-testing, and prediction checks."
+  ],
+  "pilot_a_secno": {
+    "archived_j1_comparison": {
+      "arithmetic_gap_p018_minus_paper_mev": 34.355,
+      "mattercu_mode_c_mev": 42.62000559209966,
+      "parent_smnio2_u5_k13_mev": 62.7514,
+      "published_op_fit_err_mev": 4.7,
+      "published_op_fit_mev": 47.1,
+      "strained_charged_p018_jc_mev": -80.5852,
+      "strained_charged_p018_mev": 81.455,
+      "tb2j_minus8x_convention_verified": true
+    },
+    "dd_and_waterfall_audit": {
+      "fixed_95mev_vs_causal_dho_h0_cos": 0.6792940870227434,
+      "instrument_fwhm_options_mev": [
+        67,
+        46
+      ],
+      "mode_a_anchor_mae_mev": 184.00928424577285,
+      "mode_c_target_calibrated_mae_mev": 5.06729855958698,
+      "static_ed_dd_peak_ev": 1.414,
+      "target_0p71_scaling_status": "target_calibrated_proxy_ONLY_never_ab_initio"
+    },
+    "diagnostic_queue": [
+      {
+        "action_id": "diag_2_strain_only_p0_supercell",
+        "action_kind": "single_dft_tb2j_run",
+        "estimated_cost_units": 4.0,
+        "expected_discrimination_bits": 2.4828921423310435,
+        "info_per_cost": 0.6207230355827609,
+        "prefers_inexpensive_check": true,
+        "rationale": "Isolate NGO epitaxial strain (a=3.86, c=3.27, p=0) from charged jellium p=0.18 double-exchange Jc=-80.6 meV artifact.",
+        "target_hypotheses": [
+          "H_charged_jellium_double_exchange_artifact"
+        ]
+      },
+      {
+        "action_id": "diag_3_explicit_neutral_supercell_chemistry",
+        "action_kind": "hpc_neutral_supercell_dft_tb2j",
+        "estimated_cost_units": 25.0,
+        "expected_discrimination_bits": 2.604726682814475,
+        "info_per_cost": 0.104189067312579,
+        "prefers_inexpensive_check": false,
+        "rationale": "Replace uniform jellium with explicit dopant/vacancy supercell to separate chemistry vs Mott renormalization.",
+        "target_hypotheses": [
+          "H_charged_jellium_double_exchange_artifact",
+          "H_missing_correlation_renormalization_and_multisector"
+        ]
+      },
+      {
+        "action_id": "diag_1_convention_kgrid_check",
+        "action_kind": "inexpensive_archive_check",
+        "estimated_cost_units": 0.5,
+        "expected_discrimination_bits": 0.028291764183183757,
+        "info_per_cost": 0.056583528366367514,
+        "prefers_inexpensive_check": true,
+        "rationale": "Convention (-8x) & k-mesh (0.08 meV) already audited and ruled out from archives.",
+        "target_hypotheses": [
+          "H_convention_mismatch",
+          "H_kmesh_convergence"
+        ]
+      },
+      {
+        "action_id": "diag_4_crpa_u_omega_and_dynamical_bse",
+        "action_kind": "hpc_crpa_dmft_bse",
+        "estimated_cost_units": 60.0,
+        "expected_discrimination_bits": 2.7173141138183623,
+        "info_per_cost": 0.04528856856363937,
+        "prefers_inexpensive_check": false,
+        "rationale": "Resolve 1.414 vs 1.10 eV dd peak, 95 meV linewidth vs 67/46 meV inst FWHM, and missing ~0.7 eV feature without 0.71 scaling.",
+        "target_hypotheses": [
+          "H_missing_correlation_renormalization_and_multisector"
+        ]
+      }
+    ],
+    "epistemic_status": "non_identifiable",
+    "evidence_dag": {
+      "all_secno_sources": {
+        "double_counted_pairs": [
+          {
+            "overlap_corr": 0.7574551067598853,
+            "pair": [
+              "src_qe_smnio2_parent",
+              "src_qe_secno_p018_surrogate"
+            ],
+            "shared_ancestor_nodes": [
+              "src_qe_smnio2_parent"
+            ],
+            "shared_data_reuse_group": null,
+            "shared_upstream_inputs": [
+              "abinitio_smnio2_phy_summary.json"
+            ]
+          },
+          {
+            "overlap_corr": 0.6441115784037933,
+            "pair": [
+              "src_qe_smnio2_parent",
+              "src_mattercu_mode_c"
+            ],
+            "shared_ancestor_nodes": [
+              "src_qe_smnio2_parent"
+            ],
+            "shared_data_reuse_group": null,
+            "shared_upstream_inputs": [
+              "abinitio_smnio2_phy_summary.json"
+            ]
+          },
+          {
+            "overlap_corr": 0.7122783548640056,
+            "pair": [
+              "src_qe_smnio2_parent",
+              "src_mattercu_aac_ni_o_r"
+            ],
+            "shared_ancestor_nodes": [
+              "src_qe_smnio2_parent"
+            ],
+            "shared_data_reuse_group": null,
+            "shared_upstream_inputs": [
+              "abinitio_smnio2_phy_summary.json"
+            ]
+          },
+          {
+            "overlap_corr": 0.644111578403793,
+            "pair": [
+              "src_qe_secno_p018_surrogate",
+              "src_mattercu_mode_c"
+            ],
+            "shared_ancestor_nodes": [
+              "src_qe_secno_p018_surrogate",
+              "src_qe_smnio2_parent"
+            ],
+            "shared_data_reuse_group": null,
+            "shared_upstream_inputs": [
+              "abinitio_secno_op_exp_summary.json",
+              "abinitio_smnio2_phy_summary.json"
+            ]
+          },
+          {
+            "overlap_corr": 0.7122783548640055,
+            "pair": [
+              "src_qe_secno_p018_surrogate",
+              "src_mattercu_aac_ni_o_r"
+            ],
+            "shared_ancestor_nodes": [
+              "src_qe_secno_p018_surrogate",
+              "src_qe_smnio2_parent"
+            ],
+            "shared_data_reuse_group": null,
+            "shared_upstream_inputs": [
+              "abinitio_secno_op_exp_summary.json",
+              "abinitio_smnio2_phy_summary.json"
+            ]
+          },
+          {
+            "overlap_corr": 0.7540814991681928,
+            "pair": [
+              "src_exp_op_secno_rixs",
+              "src_paper_lswt_fit"
+            ],
+            "shared_ancestor_nodes": [
+              "src_exp_op_secno_rixs"
+            ],
+            "shared_data_reuse_group": "op_secno_fig1f_fig2c_specimen",
+            "shared_upstream_inputs": [
+              "Zenodo_SECNO_25_workbooks"
+            ]
+          },
+          {
+            "overlap_corr": 0.6633871132262024,
+            "pair": [
+              "src_exp_op_secno_rixs",
+              "src_mattercu_mode_c"
+            ],
+            "shared_ancestor_nodes": [
+              "src_exp_op_secno_rixs"
+            ],
+            "shared_data_reuse_group": "op_secno_fig1f_fig2c_specimen",
+            "shared_upstream_inputs": [
+              "Zenodo_SECNO_25_workbooks"
+            ]
+          },
+          {
+            "overlap_corr": 0.6633871132262026,
+            "pair": [
+              "src_paper_lswt_fit",
+              "src_mattercu_mode_c"
+            ],
+            "shared_ancestor_nodes": [
+              "src_exp_op_secno_rixs"
+            ],
+            "shared_data_reuse_group": "op_secno_fig1f_fig2c_specimen",
+            "shared_upstream_inputs": [
+              "Zenodo_SECNO_25_workbooks"
+            ]
+          },
+          {
+            "overlap_corr": 0.3523578773351596,
+            "pair": [
+              "src_mattercu_mode_c",
+              "src_mattercu_aac_ni_o_r"
+            ],
+            "shared_ancestor_nodes": [
+              "src_qe_secno_p018_surrogate",
+              "src_qe_smnio2_parent"
+            ],
+            "shared_data_reuse_group": null,
+            "shared_upstream_inputs": [
+              "abinitio_secno_op_exp_summary.json",
+              "abinitio_smnio2_phy_summary.json"
+            ]
+          }
+        ],
+        "n_effective": 2.5737935509823373,
+        "n_raw": 6,
+        "redundant_fraction": 0.5710344081696104,
+        "source_ids": [
+          "src_qe_smnio2_parent",
+          "src_qe_secno_p018_surrogate",
+          "src_exp_op_secno_rixs",
+          "src_paper_lswt_fit",
+          "src_mattercu_mode_c",
+          "src_mattercu_aac_ni_o_r"
+        ]
+      },
+      "paper_fit_vs_mode_c_pair": {
+        "double_counted_pairs": [
+          {
+            "overlap_corr": 0.7499999999999999,
+            "pair": [
+              "src_paper_lswt_fit",
+              "src_mattercu_mode_c"
+            ],
+            "shared_ancestor_nodes": [
+              "src_exp_op_secno_rixs"
+            ],
+            "shared_data_reuse_group": "op_secno_fig1f_fig2c_specimen",
+            "shared_upstream_inputs": [
+              "Zenodo_SECNO_25_workbooks"
+            ]
+          }
+        ],
+        "n_effective": 1.28,
+        "n_raw": 2,
+        "redundant_fraction": 0.36,
+        "source_ids": [
+          "src_paper_lswt_fit",
+          "src_mattercu_mode_c"
+        ]
+      },
+      "paper_vs_mode_c_independence": {
+        "dimensions": {
+          "independent_implementation": true,
+          "independent_measurement_modality": false,
+          "independent_numerical_method": true,
+          "independent_physical_assumptions": true,
+          "independent_sample": false
+        },
+        "is_genuinely_independent_evidence": false,
+        "pair": [
+          "src_paper_lswt_fit",
+          "src_mattercu_mode_c"
+        ],
+        "shared_ancestor_nodes": [
+          "src_exp_op_secno_rixs"
+        ],
+        "shared_data_reuse_group": "op_secno_fig1f_fig2c_specimen",
+        "shared_upstream_inputs": [
+          "Zenodo_SECNO_25_workbooks"
+        ]
+      }
+    },
+    "experimental_evidence_audit": {
+      "censored_or_missing": false,
+      "doping_definition": "nominal film synthesis target ~0.18-0.19 holes/Ni",
+      "exclusion_justification": null,
+      "instrument_resolution_mev": 67.0,
+      "measurement_origin": "derived_model_fit",
+      "normalization": "effective_S=1/2_isotropic_LSWT_J1_J2",
+      "only_digitized_figure_or_summary": true,
+      "phase_purity_notes": "Oxygen-reduced thin film; apical-O ordering & La/Sr-free chemistry",
+      "pressure_gpa": 0.0,
+      "published_assumptions": [
+        "eff S=1/2 Heisenberg LSWT",
+        "Z_renorm absorbed into J1_eff"
+      ],
+      "raw_data_available": false,
+      "record_id": "op_secno_paper_j1_fit",
+      "reported_uncertainty": 4.7,
+      "reported_value": 47.1,
+      "sample_provenance": "OP SmNiO2 thin film on NdGaO3 (Nat. Commun. 2026)",
+      "source_id": "src_paper_lswt_fit",
+      "strain_pct": -1.28,
+      "tc_definition": "not_applicable",
+      "technique": "Ni_L3_RIXS_magnon_LSWT_fit",
+      "temperature_k": 30.0,
+      "uncertainty_kind": "model_conditional"
+    },
+    "hypotheses": [
+      {
+        "assumptions": [
+          "S=1/2 local moment convention in TB2J->LSWT conversion"
+        ],
+        "category": "implementation_or_convention",
+        "contradicting_evidence": [
+          "ratio_parent=-8.000",
+          "ratio_surrogate=-8.000"
+        ],
+        "dependencies": [
+          "src_qe_smnio2_parent",
+          "src_qe_secno_p018_surrogate"
+        ],
+        "description": "Sign or S=1/2 vs S=1 normalization error between TB2J and LSWT.",
+        "discriminating_prediction": "Converting back via -8x factor yields exact TB2J raw J=-10.182 meV.",
+        "disposition": "ruled_out",
+        "falsification_criterion": "Factor differs from -8.0 beyond 1e-6.",
+        "hypothesis_id": "H_convention_mismatch",
+        "supporting_evidence": []
+      },
+      {
+        "assumptions": [
+          "Rigid magnetic force theorem integration"
+        ],
+        "category": "numerical_discretization",
+        "contradicting_evidence": [
+          "k9_vs_k13_delta_J1=0.0828_meV"
+        ],
+        "dependencies": [
+          "src_qe_smnio2_parent"
+        ],
+        "description": "Incomplete Brillouin-zone convergence in TB2J k-mesh (9x9x9 vs 13x13x13).",
+        "discriminating_prediction": "9x9x9 -> 13x13x13 change < 0.1 meV cannot explain 34.36 meV gap.",
+        "disposition": "ruled_out",
+        "falsification_criterion": "|J1(k13) - J1(k9)| >= 5 meV.",
+        "hypothesis_id": "H_kmesh_convergence",
+        "supporting_evidence": []
+      },
+      {
+        "assumptions": [
+          "Frozen inner window + J_H screening stability"
+        ],
+        "category": "input_and_wannier_sensitivity",
+        "contradicting_evidence": [],
+        "dependencies": [
+          "src_qe_smnio2_parent"
+        ],
+        "description": "Unfrozen Wannier disentanglement fake RKKY & unscreened U_DFPT FM Stoner instability.",
+        "discriminating_prediction": "Requiring frozen inner window & U=5 eV eliminates fake RKKY J2=50.5 meV.",
+        "disposition": "constrained",
+        "falsification_criterion": "Disentangled window stable within 1 meV.",
+        "hypothesis_id": "H_wannier_window_and_bare_u",
+        "supporting_evidence": [
+          "unfrozen_J1=94.74_meV",
+          "udft_J1=-194.93_meV_FM_collapse"
+        ]
+      },
+      {
+        "assumptions": [
+          "Background jellium charge proxy mimics real chemical doping"
+        ],
+        "category": "parameter_and_chemistry_proxy",
+        "contradicting_evidence": [],
+        "dependencies": [
+          "src_qe_secno_p018_surrogate"
+        ],
+        "description": "Uniform charged p=0.18 background induces unphysical ferromagnetic interlayer Jc=-80.59 meV & inflated J1=81.46 meV.",
+        "discriminating_prediction": "Strain-only p=0 NGO cell drops J1 relative to p=0.18 jellium & removes FM Jc artifact.",
+        "disposition": "compatible",
+        "falsification_criterion": "Strain-only p=0 cell reproduces J1~81.5 meV and Jc~-80.6 meV.",
+        "hypothesis_id": "H_charged_jellium_double_exchange_artifact",
+        "supporting_evidence": [
+          "p018_J1=81.455_meV",
+          "p018_Jc=-80.585_meV",
+          "parent_J1=62.751_meV"
+        ]
+      },
+      {
+        "assumptions": [
+          "Multi-sector d8R & dynamical screening drive missing ~0.7 eV & linewidth weight"
+        ],
+        "category": "omitted_physics_beyond_static_dft",
+        "contradicting_evidence": [],
+        "dependencies": [
+          "src_mattercu_mode_c",
+          "src_mattercu_aac_ni_o_r"
+        ],
+        "description": "Static PBE+U lacks dynamical self-energy / cRPA / quantum fluctuations (184.01 meV Mode A MAE; 0.71 empirical scaling proxy; missing ~0.7 eV low-E excitation).",
+        "discriminating_prediction": "Full cRPA + neutral supercell + dynamical vertex reduces blind MAE without 0.71 target scaling.",
+        "disposition": "compatible",
+        "falsification_criterion": "cRPA + dynamical self-energy leaves >100 meV dd/waterfall bias.",
+        "hypothesis_id": "H_missing_correlation_renormalization_and_multisector",
+        "supporting_evidence": [
+          "mode_a_anchor_mae=184.01_meV",
+          "static_ed_dd_peak=1.414_eV_vs_1.10eV",
+          "waterfall_inst_fwhm=67_or_46_meV_vs_95meV"
+        ]
+      }
+    ],
+    "j1_error_budget": {
+      "can_quadrature_combine": false,
+      "combined_stochastic_only": 0.08279999999999887,
+      "components": [
+        {
+          "correlation_group": "",
+          "declared_convention": "separate_algorithm_vs_physical_truncation",
+          "error_class": "numerical_discretization",
+          "label": "grid_mcse_convergence",
+          "lower_bound": null,
+          "magnitude": 0.08279999999999887,
+          "notes": "",
+          "uncertainty_kind": "stochastic_variance",
+          "units": "meV",
+          "upper_bound": null
+        },
+        {
+          "correlation_group": "",
+          "declared_convention": "separate_algorithm_vs_physical_truncation",
+          "error_class": "implementation_defect",
+          "label": "consistency_and_convention_residual",
+          "lower_bound": null,
+          "magnitude": 0.0,
+          "notes": "",
+          "uncertainty_kind": "estimated_bias",
+          "units": "meV",
+          "upper_bound": null
+        },
+        {
+          "correlation_group": "",
+          "declared_convention": "separate_algorithm_vs_physical_truncation",
+          "error_class": "physical_model_discrepancy",
+          "label": "omitted_channels_and_truncation",
+          "lower_bound": null,
+          "magnitude": 18.7036,
+          "notes": "",
+          "uncertainty_kind": "model_conditional",
+          "units": "meV",
+          "upper_bound": null
+        },
+        {
+          "correlation_group": "upstream_dft_sample",
+          "declared_convention": "separate_algorithm_vs_physical_truncation",
+          "error_class": "parameter_sample_mismatch",
+          "label": "upstream_u_doping_strain_drift",
+          "lower_bound": null,
+          "magnitude": 15.651399999999995,
+          "notes": "",
+          "uncertainty_kind": "correlated_uncertainty",
+          "units": "meV",
+          "upper_bound": null
+        },
+        {
+          "correlation_group": "sample_beamline",
+          "declared_convention": "separate_algorithm_vs_physical_truncation",
+          "error_class": "experimental_uncertainty",
+          "label": "instrument_res_and_inversion_bias",
+          "lower_bound": null,
+          "magnitude": 4.7,
+          "notes": "",
+          "uncertainty_kind": "correlated_uncertainty",
+          "units": "meV",
+          "upper_bound": null
+        },
+        {
+          "correlation_group": "",
+          "declared_convention": "separate_algorithm_vs_physical_truncation",
+          "error_class": "inference_selection_bias",
+          "label": "prior_and_selection_sensitivity",
+          "lower_bound": 0.0,
+          "magnitude": 4.479994407900342,
+          "notes": "",
+          "uncertainty_kind": "interval_bound",
+          "units": "meV",
+          "upper_bound": 8.959988815800685
+        }
+      ],
+      "estimand_id": "secno_j1_tb2j_abinitio",
+      "model_id": "strained_uniform_hole_SmNiO2_p0.18",
+      "quadrature_block_reason": "Quadrature sum forbidden: unknown_unquantified, bias, correlated, or interval components present.",
+      "required_classes_present": [
+        "experimental_uncertainty",
+        "implementation_defect",
+        "inference_selection_bias",
+        "numerical_discretization",
+        "parameter_sample_mismatch",
+        "physical_model_discrepancy"
+      ]
+    },
+    "missing_computation_record": "Strain-only p=0 NGO supercell and live cRPA U(omega)+BSE are not yet executed live on CHPC; neither DFT nor experiment is blindly discarded.",
+    "recommended_single_next_computation": "diag_2_strain_only_p0_supercell"
+  },
+  "pilot_b_pairing": {
+    "blind_mode_target_tc_held_out": true,
+    "comparability_rpa_vs_cluster_ed": {
+      "blocking_reasons": [
+        "quantity_mismatch:linearized_pairing_eigenvalue_lambda!=pair_binding_energy_cluster_ed",
+        "unit_mismatch:dimensionless!=eV",
+        "hamiltonian_convention_mismatch:bilayer_2eg_linearized_eliashberg_kernel!=kanamori_2site_ed",
+        "normalization_mismatch:lambda=1 instability threshold!=cluster_total_energy_difference"
+      ],
+      "comparable": false
+    },
+    "conventional_mgb2_epc_eliashberg": {
+      "epw_solver_integrated": false,
+      "guardrail": "Missing #18 SC3 DFPT/EPW solver retained cleanly as unavailable; scalar Allen-Dynes NOT counted as ab-initio closure.",
+      "status": "insufficient_data"
+    },
+    "finite_cluster_kanamori_ed": {
+      "exploratory_pair_binding_ev": 6.817379833596186,
+      "macroscopic_tc_inference_allowed": false,
+      "status": "unsupported_model"
+    },
+    "la3ni2o7_rpa_b1g": {
+      "ad_vs_fd_rel_err": 2.42770679467019e-07,
+      "guardrail": "Linearized pairing instability T_pair != macroscopic zero-resistance Tc.",
+      "lambda_pair": 0.9999947614303317,
+      "status": "model_conditional",
+      "t_pair_k": 65.70987741074237
+    },
+    "new_physics_gate_check": {
+      "blocking_reasons": [
+        "independent_external_data_checked"
+      ],
+      "checks": {
+        "conventions_verified": true,
+        "independent_external_data_checked": false,
+        "multiple_testing_adjusted": true,
+        "numerical_verified": true,
+        "repeatable_across_runs": true,
+        "testable_novel_prediction_specified": true
+      },
+      "epistemic_rule": "Unexplained residual alone is NOT new-physics discovery; requires surviving conventions, numerical verification, independent data, multiple-testing adjustment, and a testable prediction.",
+      "new_physics_candidate_accepted": false
+    },
+    "pairing_error_budget": {
+      "can_quadrature_combine": false,
+      "combined_stochastic_only": 2.42770679467019e-07,
+      "components": [
+        {
+          "correlation_group": "",
+          "declared_convention": "separate_algorithm_vs_physical_truncation",
+          "error_class": "numerical_discretization",
+          "label": "grid_mcse_convergence",
+          "lower_bound": null,
+          "magnitude": 2.42770679467019e-07,
+          "notes": "",
+          "uncertainty_kind": "stochastic_variance",
+          "units": "dimensionless",
+          "upper_bound": null
+        },
+        {
+          "correlation_group": "",
+          "declared_convention": "separate_algorithm_vs_physical_truncation",
+          "error_class": "implementation_defect",
+          "label": "consistency_and_convention_residual",
+          "lower_bound": null,
+          "magnitude": 1.586594421037159e-15,
+          "notes": "",
+          "uncertainty_kind": "estimated_bias",
+          "units": "dimensionless",
+          "upper_bound": null
+        },
+        {
+          "correlation_group": "",
+          "declared_convention": "separate_algorithm_vs_physical_truncation",
+          "error_class": "physical_model_discrepancy",
+          "label": "omitted_channels_and_truncation",
+          "lower_bound": null,
+          "magnitude": null,
+          "notes": "",
+          "uncertainty_kind": "unknown_unquantified",
+          "units": "dimensionless",
+          "upper_bound": null
+        },
+        {
+          "correlation_group": "upstream_dft_sample",
+          "declared_convention": "separate_algorithm_vs_physical_truncation",
+          "error_class": "parameter_sample_mismatch",
+          "label": "upstream_u_doping_strain_drift",
+          "lower_bound": null,
+          "magnitude": 0.1,
+          "notes": "",
+          "uncertainty_kind": "correlated_uncertainty",
+          "units": "dimensionless",
+          "upper_bound": null
+        },
+        {
+          "correlation_group": "sample_beamline",
+          "declared_convention": "separate_algorithm_vs_physical_truncation",
+          "error_class": "experimental_uncertainty",
+          "label": "instrument_res_and_inversion_bias",
+          "lower_bound": null,
+          "magnitude": 0.0,
+          "notes": "",
+          "uncertainty_kind": "correlated_uncertainty",
+          "units": "dimensionless",
+          "upper_bound": null
+        },
+        {
+          "correlation_group": "",
+          "declared_convention": "separate_algorithm_vs_physical_truncation",
+          "error_class": "inference_selection_bias",
+          "label": "prior_and_selection_sensitivity",
+          "lower_bound": 0.0,
+          "magnitude": 0.05,
+          "notes": "",
+          "uncertainty_kind": "interval_bound",
+          "units": "dimensionless",
+          "upper_bound": 0.1
+        }
+      ],
+      "estimand_id": "la3ni2o7_lambda_pair_rpa",
+      "model_id": "bilayer_2eg_rpa_pairing_ad",
+      "quadrature_block_reason": "Quadrature sum forbidden: unknown_unquantified, bias, correlated, or interval components present.",
+      "required_classes_present": [
+        "experimental_uncertainty",
+        "implementation_defect",
+        "inference_selection_bias",
+        "numerical_discretization",
+        "parameter_sample_mismatch",
+        "physical_model_discrepancy"
+      ]
+    },
+    "separable_bcs_reference": {
+      "max_rel_err": 7.807939848249461e-11,
+      "status": "numerically_verified"
+    },
+    "sis_ndnio2_phase_coherence": {
+      "domain": "2D KT-RG phase-stiffness upper bound; target Tc held out strictly.",
+      "t_bkt_rg_k": 83.70995140266771,
+      "t_pair_k": 156.5062237171205
+    }
+  },
+  "runtime_telemetry": {
+    "cache_dir_used": null,
+    "peak_traced_memory_mb": 62.46523857116699,
+    "stage_cache_hits": {
+      "EPI0_comparability_and_dag": false,
+      "EPI1_consistency_and_registry": false,
+      "EPI3_synthetic_controls": false,
+      "EPI5_pilot_a_secno": false,
+      "EPI5_pilot_b_pairing": false
+    },
+    "wall_time_s": 2.741222250042483
+  },
+  "schema": "mattercu.epi.issue27.pilot.v1",
+  "scientific_payload_sha256": "2e586e8ee7f9650a38dc64deec7aba327c4f189de8810ef10cdeb6aac0caa518",
+  "synthetic_validation_controls": {
+    "multi_modality_identifiable_control": {
+      "beta_true": [
+        15.0,
+        -8.0,
+        5.0
+      ],
+      "fit": {
+        "averaging_kernel_diag": [
+          0.9990771579843706,
+          0.9991963555785611,
+          0.9990507964986367
+        ],
+        "beta_hat": [
+          15.644604151437804,
+          -8.124973735218648,
+          5.075459009914532
+        ],
+        "beta_std": [
+          0.45567472336816706,
+          0.4252293437943515,
+          0.4621371958701343
+        ],
+        "chi2": 2.1893676102113493,
+        "delta_log_z_vs_null": 1037.187038823431,
+        "effective_dof": 2.9973243100615683,
+        "fisher_singular_values": [
+          9.628059616365773,
+          5.116953523313172,
+          3.296366170616121
+        ],
+        "identifiable_rank": 3,
+        "is_identifiable": true,
+        "null_directions": [],
+        "parameter_dim": 3,
+        "prior_shift_l2": 0.04618441807991812,
+        "reduced_chi2": 0.7291388868760053,
+        "status": "model_conditional"
+      },
+      "recovery_rmse": 0.3815874773987537
+    },
+    "null_and_multiple_testing_control": {
+      "bh_adjusted_p": [
+        0.04,
+        0.1,
+        0.4166666666666667,
+        0.75,
+        0.85
+      ],
+      "bh_raw_p": [
+        0.008,
+        0.04,
+        0.25,
+        0.6,
+        0.85
+      ],
+      "null_delta_log_z": -3.665660410455943,
+      "null_rejects_spurious_claim": true
+    },
+    "outlier_robustness_control": {
+      "gaussian_l2_err": 1.843158410343558,
+      "robust_improved": true,
+      "student_t_irls_l2_err": 0.3085372250050203
+    },
+    "shared_source_double_counting_control": {
+      "dag_cov_corrected_std": 1.4043920329865156,
+      "naive_indep_std": 0.17885682339779946,
+      "variance_inflation_ratio": 61.6546288668129
+    },
+    "single_pair_nonidentifiable_control": {
+      "averaging_kernel_diag": [
+        0.48654105798352876,
+        0.48654105798353037
+      ],
+      "beta_hat": [
+        16.715118047024152,
+        16.715118047024188
+      ],
+      "beta_std": [
+        14.33120988634902,
+        14.33120988634902
+      ],
+      "chi2": 0.03864384463402289,
+      "delta_log_z_vs_null": 24.141360128698132,
+      "effective_dof": 0.9730821159670591,
+      "fisher_singular_values": [
+        0.09037505648440618,
+        1.0848663811346255e-17
+      ],
+      "identifiable_rank": 1,
+      "is_identifiable": false,
+      "null_directions": [
+        [
+          -0.7071067811865474,
+          0.7071067811865476
+        ]
+      ],
+      "parameter_dim": 2,
+      "prior_shift_l2": 1.766281444816014,
+      "reduced_chi2": 0.03864384463402289,
+      "status": "non_identifiable"
+    }
+  }
+}

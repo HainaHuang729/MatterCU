@@ -1214,3 +1214,25 @@ Sealed archive: [issue25_sis_pilot_summary.json](../benchmarks/results/issue25_s
 ![MatterCU Issue #26 CU-Transfer Pilot](../benchmarks/results/fig24_issue26_cu_transfer_summary.png)
 
 Sealed archive: [issue26_cu_transfer_pilot_summary.json](../benchmarks/results/issue26_cu_transfer_pilot_summary.json) (`37,119` bytes, file SHA-256 `096d2c69f062e3526c245b2dc3a8fe3f16be312d51896b738cd169522f900859`, `scientific_payload_sha256 = 57a1a4da8d2490cbe17343b49cdb210e954d05cc0f6daf451bfccf4885defa0d`). [Pilot script](../benchmarks/run_issue26_cu_transfer_pilot.py) · [CU-Transfer tests](../tests/test_issue26_cu_transfer_autonomous_sc.py)
+
+---
+
+<a id="issue27-epistemic-physics-inference"></a>
+## 33. Issue #27 · Epistemic Physics Inference (`mattercu.epi`)
+
+- **Goal & Guardrails**: Implement **MatterCU-EPI (`EPI0`–`EPI5`)** as an uncertainty-aware discrepancy attribution, evidence-DAG, and falsification layer across computational models, upstream archives, and experimental inversions — without claiming experiment is unconditional ground truth, equating algorithmic parity with physical correctness, double-counting shared evidence, or declaring new physics from unexplained residuals alone.
+
+| Stage | Core Module | Primary Quantitative Metric | Outcome & Honest Guard |
+| --- | --- | --- | --- |
+| **EPI0 Estimands, Budgets & Evidence DAG** | [`contracts/epi.py`](../src/mattercu/contracts/epi.py), [`epi/evidence_dag.py`](../src/mattercu/epi/evidence_dag.py) | `5` versioned `EstimandSpec`s; `6`-node SECNO DAG reduces $N_{\mathrm{raw}} = 6 \to N_{\mathrm{eff}} = 2.57$ (`57.1%` shared redundancy) | Blocks unit/convention/intrinsic-vs-fitted mismatches, Gaussian magnitudes on `unknown_unquantified`, and blind quadrature |
+| **EPI1 `PhysicsConsistencySuite` & Registry** | [`epi/consistency.py`](../src/mattercu/epi/consistency.py) | `7/7` solver checks pass (`0.00e+00` to `1.28e-5`) and catch `7/7` injected bugs/out-of-regime counterexamples (`2.73e-3` to `1.180`); `8` methods | Explicit guardrail `establishes_physical_truth=False`; prohibits averaging incompatible approximations |
+| **EPI2 & EPI3 `DiscrepancyInferenceEngine`** | [`epi/inference.py`](../src/mattercu/epi/inference.py) | Single pair rank `1/2` (`non_identifiable`); multi-modality `3/3` (`RMSE=0.382`); shared-source var inflation `61.65x`; Student-$t$ IRLS `1.843 -> 0.309` | Returns explicit null direction `[-0.707, +0.707]` for collinear model-vs-exp blame; BH FDR + null rejection ($\Delta\log Z=-3.67$) |
+| **EPI4 `DiagnosticAcquisition` & Gate** | [`epi/decisions.py`](../src/mattercu/epi/decisions.py) | Ranks `diag_2_strain_only_p0_supercell` first (`0.621 bits/cost`) vs neutral supercell (`0.104`) and cRPA+DMFT+BSE (`0.045`) | Selects discriminating checks per cost (never target proximity); New-Physics gate rejects uncorroborated residuals (`accepted=False`) |
+| **EPI5 Pilot A (`SECNO`)** | [`epi/pilots.py`](../src/mattercu/epi/pilots.py) | Archived `J1 = [62.7514, 81.455, 47.1+/-4.7, 42.620] meV` (gap `34.355 meV`); `-8x` convention & `0.083 meV` $k$-mesh `ruled_out` | Flags charged $p=0.18$ `Jc = -80.585 meV` double-exchange artifact (`compatible`), target `0.71` proxy & missing `~0.7 eV` honestly |
+| **EPI5 Pilot B (`Pairing & EPC`)** | [`epi/pilots.py`](../src/mattercu/epi/pilots.py) | Separable BCS `7.81e-11`, `La3Ni2O7` `B1g` $\lambda=1.0000$ ($T_{\mathrm{pair}}=65.71\text{ K}$), `NdNiO2` $T_{\mathrm{BKT}}^{\mathrm{RG}}=83.71\text{ K}$, ED `comparable=False` | Holds target $T_c$ out strictly (`blind_mode=True`); retains `MgB2` `#18 SC3` EPW/Eliashberg cleanly as `insufficient_data` |
+
+- **Telemetry & Determinism**: Full cold diagnostic run completes in `2.63 s` (`peak_traced_memory_mb = 62.47 MB`), with `TaskStore` warm checkpointing hitting `5/5` stages and preserving identical `scientific_payload_sha256`.
+
+![MatterCU Issue #27 EPI Pilot](../benchmarks/results/fig25_issue27_epi_summary.png)
+
+Sealed archive: [issue27_epi_pilot_summary.json](../benchmarks/results/issue27_epi_pilot_summary.json) (`50,526` bytes, file SHA-256 `d68e4ebaef41393e08516938bcb0c7101f656617a39467d6dfbe9f061ab2ee50`, `scientific_payload_sha256 = 2e586e8ee7f9650a38dc64deec7aba327c4f189de8810ef10cdeb6aac0caa518`). [Pilot script](../benchmarks/run_issue27_epi_pilot.py) · [EPI tests](../tests/test_issue27_epistemic_physics_inference.py)

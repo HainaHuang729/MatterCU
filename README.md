@@ -65,6 +65,9 @@ mattercu sc explore --budget 8 --out-json cu_transfer_out.json
 mattercu mpf audit --json
 mattercu mpf identifiability --level H2 --json
 mattercu mpf evaluate --json
+mattercu epi audit --json
+mattercu epi compare --json
+mattercu epi diagnose --dry-run
 ```
 
 ## Implemented Capabilities (`v0.6.0`) vs Remaining Work
@@ -193,6 +196,16 @@ The zero-target-fit Hubbard + ring model misses the two measured magnetic poles 
   - **M3 `QuantumZoom` & M4 `ActiveMatterDiscovery`**: Retarded Feshbach–Schur ($P=336, Q=384$) matches the full resolvent to `1.70e-15` vs `0.3668` error for naive static O $2p$ truncation; CRN LF$\to$HF GP discrepancy lowers held-out RMSE (`0.1415 -> 0.0360` Sobol, `0.1084` active EIG; ESS `0.633`, OOD rejected) under `TaskStore` warm checkpointing (`6.17 s` cold run, [Validation §32](docs/validation_report.md#issue26-cu-transfer-autonomous-sc) · [CU-Transfer archive](benchmarks/results/issue26_cu_transfer_pilot_summary.json) · [Figure 24](benchmarks/results/fig24_issue26_cu_transfer_summary.png)).
 
 **Explicitly Remaining / Unverified (`#26`)**: Pilot B conventional (`MgB2`/hydride) workflows remain strictly `deferred_epc_interface_pending` pending `#18 SC3` full DFPT/EPW/anisotropic Eliashberg integration, and live HPC cRPA/cluster-DMFT `SlurmConfig` executions remain gated dry-runs until explicitly authorized.
+
+## Issue #27 · Epistemic Physics Inference (`mattercu.epi`)
+
+- **Non-ground-truth scientific error attribution, evidence DAG & falsification (`EPI0`–`EPI5`, `mattercu epi audit|compare|diagnose`)**:
+  - **EPI0 Contracts & DAG (`contracts.epi`, `EvidenceDependencyDAG`)**: Enforces convention/unit/origin comparability on versioned `EstimandSpec`s, 6+-class `ErrorBudgetRecord`s blocking blind quadrature on correlated or `unknown_unquantified` terms, and an acyclic SECNO provenance DAG quantifying shared-specimen redundancy (`N_raw = 6 -> N_eff = 2.57`).
+  - **EPI1 `PhysicsConsistencySuite` & Registry**: Runs `7/7` native checks (Hermiticity `0.0`, 2-site Hubbard exact limit `6.66e-16`, $D_{4h}$ projector `0.0`, retarded Feshbach–Schur causality `6.33e-17`, equilibrium Raman detailed balance `7.38e-6`, Ward/twist stiffness `1.28e-5`, separable BCS AD `7.81e-11`) paired with `7/7` injected-bug/out-of-regime counterexamples (`establishes_physical_truth=False`), plus an 8-method comparison registry.
+  - **EPI3/EPI4 Inference, Controls & Discrimination Acquisition**: Verifies single-pair collinear `non_identifiable` rank `1/2`, multi-modality `3/3` recovery (`RMSE=0.382`), shared-source DAG covariance inflation (`61.65x`), Student-$t$ IRLS robustness (`1.843 -> 0.309`), Benjamini–Hochberg null rejection, and a strict conjunctive New-Physics gate (`accepted=False` for uncorroborated residuals).
+  - **EPI5 SECNO & Pairing Pilots (`2.63 s` cold run, `TaskStore` deterministic SHA)**: Audits archived SECNO `J1 = [62.7514, 81.455, 47.1+/-4.7, 42.620] meV` (`34.355 meV` raw gap; `-8x` convention & `k`-mesh ruled out; charged `Jc=-80.59 meV` double-exchange proxy flagged; `diag_2_strain_only_p0_supercell` top-ranked at `0.621 bits/cost`) alongside `blind_mode=True` pairing comparability and deferred `MgB2` EPC (`insufficient_data`) ([Validation §33](docs/validation_report.md#issue27-epistemic-physics-inference) · [EPI archive](benchmarks/results/issue27_epi_pilot_summary.json) · [Figure 25](benchmarks/results/fig25_issue27_epi_summary.png)).
+
+**Explicitly Remaining / Unverified (`#27`)**: Executing `diag_2_strain_only_p0_supercell` (strain-only $p=0$ NGO), neutral dopant supercells, live cRPA+DMFT+BSE (`#11/#16`), and `#18 SC3` EPW/Eliashberg on CHPC remains planned future work (`MATTERCU_LIVE_HPC=1` gated); MatterCU-EPI claims zero fitted $T_c$ reconciliation and declares no new physics from unexplained residuals.
 
 ## License
 
