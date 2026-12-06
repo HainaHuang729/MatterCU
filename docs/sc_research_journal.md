@@ -63,3 +63,18 @@
 | `H-DSL-3_bilayer_tperp_competition` | `DSL1` | `ambiguous` | Turning on interlayer hopping t_perp/t=0 -> 1.0 in 8-site bilayer_2x2 attractive Hubbard weakens on-site pair binding E_bind (less negative) at |U|/t=4 due to kinetic delocalization. |
 | `H-DSL-4_half_filling_pseudospin_cdw_degeneracy` | `DSL1` | `supported_in_domain` | At bipartite half-filling (n=1.0), Shiba pseudospin SU(2) locks s-wave SC and staggered CDW equally (preventing BKT Tc), whereas doping to n=0.5 breaks degeneracy in favor of pairing. |
 | `H-DSL-5_real_material_constraint_guardrail` | `DSL5` | `supported_in_domain` | Virtual Hubbard/BCS energy scales (kB*T/t or model lambda) must be bounded by real-material Wannier bandwidths, structural stability, and #18 SC3 EPW/Eliashberg before claiming ambient RT candidates. |
+
+---
+
+# MatterCU GQMC — Pilot 1 (Issue #30, GQ0–GQ6)
+
+> **Experiment ID**: `issue30_gqmc_bounded_pilot_v1` · **Input Spec SHA-256**: `0d69e1be3581a42d...` · **Sealed Scientific SHA-256**: `441d4afb369f478679b0079f08499c7e657f898ebf6cf15d19129c2679ea0672`
+> **Epistemic Bounds**: `claims_fmm_or_gpu_eliminates_sign_problem = False`, `claims_imaginary_or_hmc_time_is_real_dynamics = False`, `claims_toy_model_solves_real_material_tc = False`.
+
+## Key Quantitative Findings (`GQ0`–`GQ6`)
+- **GQ0 Exact Reference**: $U=0, \beta t=20$ equal/unequal-time UDT errors `7.77e-16` / `2.22e-16`; `t=0, beta=1` atomic double occupancy `0.4361 +/- 0.0231` vs exact `0.4404` (`err = 0.0043`); `2x2` DQMC (`dtau=0.05`) matches exact finite-T ED on all 7 observables (`ED` & `DQMC` half-filling Shiba `|P_s - S_CDW|` diff `6.66e-16` / `0.0763 +/- 0.0450`).
+- **GQ1 Incremental Green Updates**: Exact RNG parity `full vs rank-1` `0.00e+00`, `full vs delayed(k=4)` `0.00e+00`; `4x4` `woodbury_delayed_gemm_k8` achieves `238.9 sweeps/s` (`78.6 ESS/s`) and `sherman_morrison_rank1` `288.9 sweeps/s` (`95.0 ESS/s`) vs `full_recompute` `5.1 sweeps/s`; `8x8` `k=8`/`k=16` achieve `46.2`/`46.7` vs `rank-1` `37.3 sweeps/s` (UDT drift `<= 3.53e-13`).
+- **GQ2 Continuous HMC**: Force vs FD error `1.28e-09`, Leapfrog/Omelyan reversibility `2.71e-16` / `2.64e-16` (tagged `research_hypothesis`).
+- **GQ3 & GQ4 Operators**: Screened Coulomb 2D `rfft2` vs direct parity `1.22e-15` (`2.59x` speedup at `32x32`); `8x8` off-diagonal SVD confirms metallic `U=0` retains high rank (`16/16` at `1e-4`), rejecting unconditional H-matrix compression.
+- **GQ6 Sign-Free Pairing vs Repulsive Sign Control**: Sign-free `4x4` (`U=-4, mu=-2.5, beta=4`) gives `mean_sign=1.0000`, $P_s = 1.1205 \pm 0.0477$, $\chi_{\mathrm{pair}} = 2.1483$ (and `8x8` `beta=4` gives $P_s = 1.5124 \pm 0.2598$, `mean_sign=1.0000`); doped repulsive `4x4` (`U=+8, mu=+2.0`) exhibits honest sign decay from `1.0000` (`beta=1`) to `<sign> = 0.2714 +/- 0.0821` (`beta=4`).
+- **Sealed Artifacts**: [issue30_gqmc_pilot_summary.json](../benchmarks/results/issue30_gqmc_pilot_summary.json) · [Figure 28](../benchmarks/results/fig28_issue30_gqmc_pilot.png) · [Validation §36](validation_report.md#issue30-gqmc-solver)

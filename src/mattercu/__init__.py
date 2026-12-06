@@ -541,6 +541,17 @@ _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
         )
     },
     "run_issue29_dsl_pilot": ("mattercu.dsl.pilot", "run_issue29_dsl_pilot"),
+    **{
+        name: ("mattercu.contracts.gqmc", name)
+        for name in (
+            "GQMCPilotReport",
+            "GQMCStageCheck",
+            "QMCBackendSpec",
+            "QMCChainResult",
+            "QMCObservableEstimate",
+        )
+    },
+    "run_issue30_gqmc_pilot": ("mattercu.gqmc.pilot", "run_issue30_gqmc_pilot"),
 }
 
 _SUBMODULES = frozenset(
@@ -557,6 +568,7 @@ _SUBMODULES = frozenset(
         "electronic",
         "emulator",
         "epi",
+        "gqmc",
         "hamiltonian",
         "inference",
         "montecarlo",
@@ -585,7 +597,7 @@ __all__ = [
     "MU_B_MEV_PER_T",
     "DEFAULT_G_FACTOR",
     "VALID_DATA_CATEGORIES",
-] + ["aac", "cu_transfer", "dsl", "epi", "mpf", "research", "sis", *_LAZY_SYMBOLS]
+] + ["aac", "cu_transfer", "dsl", "epi", "gqmc", "mpf", "research", "sis", *_LAZY_SYMBOLS]
 
 
 def __getattr__(name: str) -> Any:

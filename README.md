@@ -227,6 +227,16 @@ The zero-target-fit Hubbard + ring model misses the two measured magnetic poles 
 
 **Explicitly Remaining / Unverified (`#29`)**: Larger-lattice sign-free fermionic DQMC (`pending_external_solver`), Track A `#18 SC3` live DFPT/EPW/anisotropic Eliashberg, real-material CHPC cRPA $U(\omega)$, and non-equilibrium Keldysh transport remain open next-stage work.
 
+## Issue #30 · Gravity-Inspired Quantum Many-Body Solver (`mattercu.gqmc`)
+
+- **Reproducible CPU FP64 BSS-DQMC, HMC & Kernel Audits (`GQ0–GQ6`, `mattercu gqmc audit|run`)**:
+  - **GQ0 Exact Benchmarks (`gqmc.stabilization`, `gqmc.dqmc`)**: Two-sided column-pivoted QR UDT stabilization & $2N\times 2N$ block-preconditioned unequal-time Green's matrices (`U=0, beta=20` equal/unequal-time errors `7.77e-16` / `2.22e-16`; `t=0, beta=1` atomic `0.4361 +/- 0.0231` vs `0.4404`; `2x2` `dtau=0.05` 4-chain DQMC agrees with exact grand-canonical ED across all 7 observables plus half-filling Shiba `SC = CDW` control).
+  - **GQ1 Fast Incremental Kernels (`validated_optimization`)**: RNG-locked `0.00e+00` parity between full UDT rebuild, Sherman–Morrison rank-1, and Woodbury delayed GEMM (`k=4, 8, 16`) with `<= 3.53e-13` UDT drift, reaching `288.9 sweeps/s` (`95.0 ESS/s`) on `4x4` and `46.7 sweeps/s` (`32.7 ESS/s`, `k=16`) on `8x8` vs `5.1 sweeps/s` full recompute.
+  - **GQ2–GQ4 Explorations (`research_hypothesis` / `validated_optimization`)**: Continuous HS HMC analytical force vs FD `1.28e-09` & Leapfrog/Omelyan reversibility `2.71e-16`/`2.64e-16`; 2D periodic screened Yukawa `rfft2` vs $O(N^2)$ direct parity `1.22e-15` (`2.59x` at `32x32`); `8x8` off-diagonal Green SVD honestly confirms metallic `U=0` keeps `16/16` rank at `1e-4`.
+  - **GQ6 Sign-Free Pairing vs Repulsive Sign Control**: Balanced attractive `4x4`/`8x8` (`U=-4, mu=-2.5`) maintains exact `<sign>=1.0000` with $P_s$ growing across $\beta t = 2 \to 4$, whereas doped repulsive `4x4` (`U=+8, mu=+2.0`) honestly decays to `<sign> = 0.2714 +/- 0.0821` at $\beta t=4$ (`7/7` checks in `40.29 s`, zero overclaim flags; [Validation §36](docs/validation_report.md#issue30-gqmc-solver) · [GQMC archive](benchmarks/results/issue30_gqmc_pilot_summary.json) · [Figure 28](benchmarks/results/fig28_issue30_gqmc_pilot.png)).
+
+**Explicitly Remaining / Unverified (`#30`)**: External `SmoQyDQMC.jl` runtime, CUDA/JAX GPU tensor-core kernels, and cluster-scale production DQMC production runs remain open/external.
+
 ## License
 
 BSD-3-Clause (see [LICENSE](LICENSE)). External GPL tools (Quantum ESPRESSO, Wannier90, EDRIXS) are interfaced strictly via subprocess and file I/O in Phase 3 without vendoring or linking.

@@ -677,6 +677,94 @@ def _run_sc(args):
     return 0
 
 
+def _gqmc_parser(sub):
+    gqmc_p = sub.add_parser(
+        "gqmc",
+        help="Gravity-inspired quantum many-body solver: incremental DQMC, continuous HMC, FFT & SVD kernels.",
+    )
+    actions = gqmc_p.add_subparsers(dest="gqmc_action", required=True)
+
+    audit_p = actions.add_parser(
+        "audit",
+        help="Audit MatterCU GQMC native capabilities vs unavailable external solvers/GPUs.",
+    )
+    audit_p.add_argument("--json", action="store_true", help="Print complete JSON output.")
+
+    run_p = actions.add_parser(
+        "run",
+        help="Run the bounded Issue #30 MatterCU GQMC pilot (GQ0-GQ6) with optional cache, HDF5, and replay check.",
+    )
+    run_p.add_argument(
+        "--dry-run", action="store_true", help="Validate spec & audit capabilities without running QMC."
+    )
+    run_p.add_argument("--checkpoint-dir", type=Path, help="Optional TaskStore cache directory.")
+    run_p.add_argument("--out-json", type=Path, help="Optional path to write full GQMC report JSON.")
+    run_p.add_argument("--out-h5", type=Path, help="Optional path to export selected GQMC arrays to HDF5.")
+    run_p.add_argument("--out-note", type=Path, help="Optional Markdown summary output path.")
+    run_p.add_argument(
+        "--compare-scientific",
+        type=Path,
+        help="Optional frozen GQMC summary JSON to verify scientific_payload_sha256 replay.",
+    )
+    run_p.add_argument("--json", action="store_true", help="Print complete JSON output.")
+
+
+def _run_gqmc(args):
+    from mattercu.gqmc import (
+        audit_gqmc_capabilities,
+        default_gqmc_pilot_spec,
+        render_gqmc_journal_section,
+        run_issue30_gqmc_pilot,
+    )
+
+    exit_code = 0
+    if args.gqmc_action == "audit":
+        payload = audit_gqmc_capabilities()
+        n_native = len(payload.get("native_reused_components", {}))
+        ext_missing = [k for k, v in payload.get("external_solvers", {}).items() if not v.get("installed")]
+        gpu_mode = payload.get("gpu_status", {}).get("mode", "cpu")
+        summary = f"GQMC audit | native_reused={n_native} | external_missing={ext_missing} | mode={gpu_mode}"
+    else:
+        if args.dry_run:
+            spec = default_gqmc_pilot_spec()
+            audit = audit_gqmc_capabilities()
+            payload = {
+                "mode": "dry_run",
+                "experiment_id": spec.run_id,
+                "input_spec_sha256": spec.spec_sha256(),
+                "spec": spec.to_dict(),
+                "audit_gq0": audit,
+            }
+            summary = (
+                f"GQMC dry-run | exp={spec.run_id} | lattice={spec.lattice_shape[0]}x{spec.lattice_shape[1]} | "
+                f"spec_sha256={spec.spec_sha256()}"
+            )
+        else:
+            report = run_issue30_gqmc_pilot(cache_dir=args.checkpoint_dir, out_h5=args.out_h5)
+            payload = report.to_dict()
+            n_ok = sum(1 for c in report.checks if c.passed)
+            summary = (
+                f"GQMC pilot | exp={report.experiment_id} | checks={n_ok}/{len(report.checks)} | "
+                f"wall_s={report.runtime_telemetry.get('wall_time_s', 0.0):.2f} | "
+                f"scientific_sha256={report.scientific_payload_sha256}"
+            )
+            if args.compare_scientific is not None:
+                ref = json.loads(args.compare_scientific.read_text(encoding="utf-8"))
+                matched = ref.get("scientific_payload_sha256", "") == report.scientific_payload_sha256
+                summary += f" | replay_match={matched}"
+                if not matched:
+                    exit_code = 1
+            if args.out_note is not None:
+                args.out_note.parent.mkdir(parents=True, exist_ok=True)
+                args.out_note.write_text(render_gqmc_journal_section(report), encoding="utf-8")
+
+    if getattr(args, "out_json", None) is not None:
+        args.out_json.parent.mkdir(parents=True, exist_ok=True)
+        args.out_json.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    print(json.dumps(payload, indent=2, allow_nan=False) if args.json else summary)
+    return exit_code
+
+
 def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     parser = argparse.ArgumentParser(
         prog=prog,
@@ -749,11 +837,15 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     )
 
     _sc_parser(sub)
+    _gqmc_parser(sub)
     _mpf_parser(sub)
     _aac_parser(sub)
     _sis_parser(sub)
     _epi_parser(sub)
     args = parser.parse_args(argv)
+
+    if args.command == "gqmc":
+        return _run_gqmc(args)
 
     if args.command == "epi":
         return _run_epi(args)

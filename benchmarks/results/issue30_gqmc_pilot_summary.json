@@ -1,0 +1,2469 @@
+{
+  "audit_gq0": {
+    "audit_version": "gq0_v1",
+    "external_solvers": {
+      "SmoQyDQMC.jl": {
+        "alternative_delivered": "Native FP64 Loh-UDT BSS-DQMC cross-verified against exact finite-T ED and U=0 free-fermion limits.",
+        "installed": false,
+        "license": "MIT",
+        "reference_url": "https://github.com/SmoQySuite/SmoQyDQMC.jl",
+        "status": "unsupported_locally_julia_not_bundled"
+      }
+    },
+    "gpu_status": {
+      "local_gpu_available": false,
+      "mode": "cpu_fp64_deterministic_baseline",
+      "note": "No CUDA GPU / JAX GPU backend locally; Slurm dry-run + dense CPU BLAS-3 GEMM baseline active."
+    },
+    "native_reused_components": {
+      "checkpoint_store": "mattercu.workflows.checkpoint.TaskStore",
+      "exact_finite_t_ed": "mattercu.dsl.hubbard_lab.ExactFermionCluster",
+      "frozen_cluster_ed": "mattercu.hamiltonian.hubbard.HubbardModel (kept hash-locked untouched)",
+      "mc_statistics": "mattercu.montecarlo.analysis (jackknife_error, integrated_autocorrelation_time)",
+      "uncertainty_and_gates": "mattercu.epi (error budgets) & mattercu.cu_transfer.QuantumZoom"
+    },
+    "packages": {
+      "cupy": {
+        "installed": false,
+        "version": null
+      },
+      "h5py": {
+        "installed": true,
+        "version": "3.9.0"
+      },
+      "jax": {
+        "installed": false,
+        "version": null
+      },
+      "matplotlib": {
+        "installed": true,
+        "version": "3.8.0"
+      },
+      "mpi4py": {
+        "installed": false,
+        "version": null
+      },
+      "numba": {
+        "installed": true,
+        "version": "0.59.0"
+      },
+      "numpy": {
+        "installed": true,
+        "version": "1.26.4"
+      },
+      "scipy": {
+        "installed": true,
+        "version": "1.11.4"
+      },
+      "torch": {
+        "installed": false,
+        "version": null
+      }
+    }
+  },
+  "checks": [
+    {
+      "category": "baseline",
+      "check_id": "gq0_free_fermion_udt_beta20",
+      "description": "U=0 free-fermion beta=20 equal-time Green matrix & unequal-time pair susceptibility match exact eigh reference",
+      "notes": "",
+      "passed": true,
+      "residual": 7.771561172376096e-16,
+      "stage_id": "GQ0",
+      "tolerance": 1e-12
+    },
+    {
+      "category": "baseline",
+      "check_id": "gq0_atomic_limit_and_2x2_ed_parity",
+      "description": "t=0 atomic limit & 2x2 finite-T grand-canonical ED match 4-chain DQMC (dtau=0.05) within 3*MCSE + Trotter budget",
+      "notes": "",
+      "passed": true,
+      "residual": 0.052225361600491294,
+      "stage_id": "GQ0",
+      "tolerance": 0.12
+    },
+    {
+      "category": "validated_optimization",
+      "check_id": "gq1_update_strategy_parity_and_drift",
+      "description": "Sherman-Morrison rank-1 and Woodbury delayed GEMM match full UDT recomputation on identical RNG stream with drift < 1e-9",
+      "notes": "",
+      "passed": true,
+      "residual": 3.5349501104064984e-13,
+      "stage_id": "GQ1",
+      "tolerance": 1e-09
+    },
+    {
+      "category": "research_hypothesis",
+      "check_id": "gq2_hmc_force_reversibility_and_ed_check",
+      "description": "Continuous HS HMC analytical gradient matches central FD and Leapfrog/Omelyan preserve exact time-reversibility",
+      "notes": "",
+      "passed": true,
+      "residual": 1.2792957942986405e-09,
+      "stage_id": "GQ2",
+      "tolerance": 1e-07
+    },
+    {
+      "category": "validated_optimization",
+      "check_id": "gq3_fft_poisson_vs_direct_parity",
+      "description": "2D periodic screened Coulomb FFT convolution matches exact O(N^2) direct summation",
+      "notes": "",
+      "passed": true,
+      "residual": 1.2212453270876722e-15,
+      "stage_id": "GQ3",
+      "tolerance": 1e-12
+    },
+    {
+      "category": "research_hypothesis",
+      "check_id": "gq4_low_rank_audit_honesty",
+      "description": "8x8 off-diagonal Green SVD audit completed and honestly confirms metallic regime stays high-rank",
+      "notes": "",
+      "passed": true,
+      "residual": 0.0,
+      "stage_id": "GQ4",
+      "tolerance": 0.0
+    },
+    {
+      "category": "baseline",
+      "check_id": "gq6_sign_free_vs_repulsive_sign_decay",
+      "description": "Attractive balanced 4x4/8x8 Hubbard maintains exact <sign>=1.0 while doped repulsive U=+8, mu=+2 exhibits honest <sign> decay by beta=4",
+      "notes": "",
+      "passed": true,
+      "residual": 0.0,
+      "stage_id": "GQ6",
+      "tolerance": 0.01
+    }
+  ],
+  "claims_fmm_or_gpu_eliminates_sign_problem": false,
+  "claims_imaginary_or_hmc_time_is_real_dynamics": false,
+  "claims_toy_model_solves_real_material_tc": false,
+  "code_commit": "2f398adf4820",
+  "ed_vs_dqmc_gq0": {
+    "checks": {
+      "atomic_t0_docc_dqmc": 0.4361071066477066,
+      "atomic_t0_docc_err": 0.00429143234123458,
+      "atomic_t0_docc_exact": 0.44039853898894116,
+      "atomic_t0_docc_mcse": 0.023125476200458493,
+      "dqmc_half_combined_mcse": 0.044958678053890325,
+      "dqmc_half_ps_minus_cdw": 0.07631648755450005,
+      "ed_half_shiba_diff": 6.661338147750939e-16,
+      "free_fermion_u0_beta20_chi_err": 2.220446049250313e-16,
+      "free_fermion_u0_beta20_equal_err": 7.771561172376096e-16
+    },
+    "dtau_ladder": [
+      {
+        "dtau": 0.1,
+        "n_slices": 20,
+        "result": {
+          "acceptance_rate": 0.5427455357142856,
+          "chains": [
+            {
+              "acceptance_rate": 0.5388392857142857,
+              "max_green_drift": 5.511147094239277e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.05492345362003119,
+                "cdw_staggered_sf": 0.3463606265823451,
+                "density": 0.4815557422927479,
+                "double_occupancy": 0.16809364921458989,
+                "energy_per_site": -1.2184510647681237,
+                "grand_energy_per_site": 0.033593865193021204,
+                "pair_dag_d_sf": 0.3706872030565236,
+                "pair_structure_factor": 0.6299093319101495,
+                "pair_susceptibility": 0.8173581951778689
+              },
+              "seed": 101,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 326.285,
+              "wall_time_s": 0.42907
+            },
+            {
+              "acceptance_rate": 0.5404464285714285,
+              "max_green_drift": 3.5069724901859445e-12,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.05428357179582217,
+                "cdw_staggered_sf": 0.3825583820778899,
+                "density": 0.4496263034024246,
+                "double_occupancy": 0.15202046181827028,
+                "energy_per_site": -1.1558457801256845,
+                "grand_energy_per_site": 0.013182608720619805,
+                "pair_dag_d_sf": 0.33408627820492315,
+                "pair_structure_factor": 0.6092731265037107,
+                "pair_susceptibility": 0.8490196667585876
+              },
+              "seed": 202,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 325.988,
+              "wall_time_s": 0.42946
+            },
+            {
+              "acceptance_rate": 0.5376785714285715,
+              "max_green_drift": 1.4273027204581012e-12,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.055383791134749484,
+                "cdw_staggered_sf": 0.4307133449977653,
+                "density": 0.5270549440195703,
+                "double_occupancy": 0.19120849859898872,
+                "energy_per_site": -1.35313868012957,
+                "grand_energy_per_site": 0.01720417432131289,
+                "pair_dag_d_sf": 0.4051274748914929,
+                "pair_structure_factor": 0.6416000028817078,
+                "pair_susceptibility": 1.2258827380149795
+              },
+              "seed": 303,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 326.777,
+              "wall_time_s": 0.42843
+            },
+            {
+              "acceptance_rate": 0.5540178571428571,
+              "max_green_drift": 1.098676705169055e-12,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.0596383566008364,
+                "cdw_staggered_sf": 0.5418560644495408,
+                "density": 0.5748423453610167,
+                "double_occupancy": 0.2100955447007609,
+                "energy_per_site": -1.475580966007053,
+                "grand_energy_per_site": 0.019009131931590484,
+                "pair_dag_d_sf": 0.44124811479050297,
+                "pair_structure_factor": 0.6538269421099946,
+                "pair_susceptibility": 0.6867709342543791
+              },
+              "seed": 404,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 326.49,
+              "wall_time_s": 0.4288
+            }
+          ],
+          "ess_pair_sf_per_second": 203.335,
+          "max_green_drift": 3.5069724901859445e-12,
+          "mean_sign": 1.0,
+          "observables": {
+            "af_spin_sf": {
+              "ed_reference": null,
+              "ess": 193.2306485574519,
+              "mcse": 0.0018381033485443908,
+              "mean": 0.05605729328785981,
+              "n_chains": 4,
+              "n_samples_per_chain": 100,
+              "name": "af_spin_sf",
+              "tau_int": 1.0350324935153101,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "cdw_staggered_sf": {
+              "ed_reference": 0.40732162075285944,
+              "ess": 128.5680185660896,
+              "mcse": 0.04249791195454074,
+              "mean": 0.42537210452688534,
+              "n_chains": 4,
+              "n_samples_per_chain": 100,
+              "name": "cdw_staggered_sf",
+              "tau_int": 1.5555968135045284,
+              "trotter_budget": 0.24,
+              "units": "dimensionless",
+              "within_budget": true
+            },
+            "density": {
+              "ed_reference": 0.510730798226169,
+              "ess": 119.26228614716292,
+              "mcse": 0.02729085012119798,
+              "mean": 0.50826983376894,
+              "n_chains": 4,
+              "n_samples_per_chain": 100,
+              "name": "density",
+              "tau_int": 1.6769760706516332,
+              "trotter_budget": 0.16,
+              "units": "dimensionless",
+              "within_budget": true
+            },
+            "double_occupancy": {
+              "ed_reference": 0.1805403314943667,
+              "ess": 123.22092522489996,
+              "mcse": 0.01276546515388087,
+              "mean": 0.18035453858315242,
+              "n_chains": 4,
+              "n_samples_per_chain": 100,
+              "name": "double_occupancy",
+              "tau_int": 1.6231009435691597,
+              "trotter_budget": 0.12,
+              "units": "dimensionless",
+              "within_budget": true
+            },
+            "energy_per_site": {
+              "ed_reference": -1.3141505085826208,
+              "ess": 119.06106450662556,
+              "mcse": 0.07134469618827884,
+              "mean": -1.3007541227576078,
+              "n_chains": 4,
+              "n_samples_per_chain": 100,
+              "name": "energy_per_site",
+              "tau_int": 1.6798102791099296,
+              "trotter_budget": 0.48,
+              "units": "t",
+              "within_budget": true
+            },
+            "grand_energy_per_site": {
+              "ed_reference": 0.013749566805418547,
+              "ess": 270.89651982968473,
+              "mcse": 0.009115905926612464,
+              "mean": 0.020747445041636094,
+              "n_chains": 4,
+              "n_samples_per_chain": 100,
+              "name": "grand_energy_per_site",
+              "tau_int": 0.7382892926263576,
+              "trotter_budget": 0.16,
+              "units": "t",
+              "within_budget": true
+            },
+            "pair_dag_d_sf": {
+              "ed_reference": null,
+              "ess": 214.160142207514,
+              "mcse": 0.02297635277236045,
+              "mean": 0.38778726773586064,
+              "n_chains": 4,
+              "n_samples_per_chain": 100,
+              "name": "pair_dag_d_sf",
+              "tau_int": 0.9338805901903384,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "pair_structure_factor": {
+              "ed_reference": 0.6659941579687617,
+              "ess": 348.8742246701171,
+              "mcse": 0.011953967092774265,
+              "mean": 0.6336523508513906,
+              "n_chains": 4,
+              "n_samples_per_chain": 100,
+              "name": "pair_structure_factor",
+              "tau_int": 0.5732725029747119,
+              "trotter_budget": 0.24,
+              "units": "dimensionless",
+              "within_budget": true
+            },
+            "pair_susceptibility": {
+              "ed_reference": 0.940165319278022,
+              "ess": 382.20290423409136,
+              "mcse": 0.1510711151593427,
+              "mean": 0.8947578835514538,
+              "n_chains": 4,
+              "n_samples_per_chain": 100,
+              "name": "pair_susceptibility",
+              "tau_int": 0.5232822612920391,
+              "trotter_budget": 0.48,
+              "units": "inv_t",
+              "within_budget": true
+            }
+          },
+          "pair_corr_by_r": {
+            "0.000": {
+              "mcse": 0.01276546515388087,
+              "mean": 0.18035453858315242
+            },
+            "1.000": {
+              "mcse": 0.006134551167978191,
+              "mean": 0.082325711879898
+            },
+            "1.414": {
+              "mcse": 0.0033388816418499423,
+              "mean": 0.042781305392912125
+            }
+          },
+          "sign_mcse": 0.0,
+          "sweep_rate_per_s": 326.386,
+          "wall_time_s": 1.71576
+        }
+      },
+      {
+        "dtau": 0.05,
+        "n_slices": 40,
+        "result": {
+          "acceptance_rate": 0.6572949218749999,
+          "chains": [
+            {
+              "acceptance_rate": 0.648359375,
+              "max_green_drift": 1.199040866595169e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.05343505449104892,
+                "cdw_staggered_sf": 0.45460752747108607,
+                "density": 0.5246616074987582,
+                "double_occupancy": 0.1935865010930495,
+                "energy_per_site": -1.3375586237631978,
+                "grand_energy_per_site": 0.02656155573357372,
+                "pair_dag_d_sf": 0.39340639605778605,
+                "pair_structure_factor": 0.631075592308407,
+                "pair_susceptibility": 0.7124268974348382
+              },
+              "seed": 101,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 142.729,
+              "wall_time_s": 1.121
+            },
+            {
+              "acceptance_rate": 0.6551953125,
+              "max_green_drift": 9.325873406851315e-14,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.05915079599944903,
+                "cdw_staggered_sf": 0.4371806003102589,
+                "density": 0.5332744552598564,
+                "double_occupancy": 0.1904056566413865,
+                "energy_per_site": -1.3994209096730963,
+                "grand_energy_per_site": -0.01290732599746968,
+                "pair_dag_d_sf": 0.47521327496846744,
+                "pair_structure_factor": 0.7085760473385393,
+                "pair_susceptibility": 0.7927311198667619
+              },
+              "seed": 202,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 142.968,
+              "wall_time_s": 1.11914
+            },
+            {
+              "acceptance_rate": 0.660625,
+              "max_green_drift": 5.878630915390204e-14,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.05689520436153471,
+                "cdw_staggered_sf": 0.3745521013360704,
+                "density": 0.4723389202267349,
+                "double_occupancy": 0.16004348356970155,
+                "energy_per_site": -1.2196441019331061,
+                "grand_energy_per_site": 0.008437090656404798,
+                "pair_dag_d_sf": 0.37942066543171143,
+                "pair_structure_factor": 0.643251205318344,
+                "pair_susceptibility": 0.7271530556793766
+              },
+              "seed": 303,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 135.778,
+              "wall_time_s": 1.17839
+            },
+            {
+              "acceptance_rate": 0.665,
+              "max_green_drift": 1.2523315717771766e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.06079586421474639,
+                "cdw_staggered_sf": 0.5087982086806678,
+                "density": 0.578259755240182,
+                "double_occupancy": 0.21148288867578585,
+                "energy_per_site": -1.508879845363048,
+                "grand_energy_per_site": -0.005404481738574648,
+                "pair_dag_d_sf": 0.5078006667604775,
+                "pair_structure_factor": 0.7186707891403865,
+                "pair_susceptibility": 1.4547848150441165
+              },
+              "seed": 404,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 142.569,
+              "wall_time_s": 1.12226
+            }
+          ],
+          "ess_pair_sf_per_second": 77.639,
+          "max_green_drift": 1.2523315717771766e-13,
+          "mean_sign": 1.0,
+          "observables": {
+            "af_spin_sf": {
+              "ed_reference": null,
+              "ess": 218.71886797436147,
+              "mcse": 0.001593168673495908,
+              "mean": 0.05756922976669476,
+              "n_chains": 4,
+              "n_samples_per_chain": 120,
+              "name": "af_spin_sf",
+              "tau_int": 1.097299022360216,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "cdw_staggered_sf": {
+              "ed_reference": 0.40732162075285944,
+              "ess": 139.25599196172098,
+              "mcse": 0.02765962273164042,
+              "mean": 0.4437846094495208,
+              "n_chains": 4,
+              "n_samples_per_chain": 120,
+              "name": "cdw_staggered_sf",
+              "tau_int": 1.72344469073885,
+              "trotter_budget": 0.06,
+              "units": "dimensionless",
+              "within_budget": true
+            },
+            "density": {
+              "ed_reference": 0.510730798226169,
+              "ess": 141.215903101585,
+              "mcse": 0.021718198074652285,
+              "mean": 0.5271336845563829,
+              "n_chains": 4,
+              "n_samples_per_chain": 120,
+              "name": "density",
+              "tau_int": 1.699525299408762,
+              "trotter_budget": 0.04,
+              "units": "dimensionless",
+              "within_budget": true
+            },
+            "double_occupancy": {
+              "ed_reference": 0.1805403314943667,
+              "ess": 144.401934160132,
+              "mcse": 0.010672839502333654,
+              "mean": 0.18887963249498085,
+              "n_chains": 4,
+              "n_samples_per_chain": 120,
+              "name": "double_occupancy",
+              "tau_int": 1.6620275995324012,
+              "trotter_budget": 0.03,
+              "units": "dimensionless",
+              "within_budget": true
+            },
+            "energy_per_site": {
+              "ed_reference": -1.3141505085826208,
+              "ess": 150.93162718829277,
+              "mcse": 0.06038763883029509,
+              "mean": -1.3663758701831121,
+              "n_chains": 4,
+              "n_samples_per_chain": 120,
+              "name": "energy_per_site",
+              "tau_int": 1.5901239817721646,
+              "trotter_budget": 0.12,
+              "units": "t",
+              "within_budget": true
+            },
+            "grand_energy_per_site": {
+              "ed_reference": 0.013749566805418547,
+              "ess": 224.16672812655477,
+              "mcse": 0.010431997592359214,
+              "mean": 0.004171709663483547,
+              "n_chains": 4,
+              "n_samples_per_chain": 120,
+              "name": "grand_energy_per_site",
+              "tau_int": 1.070631676724596,
+              "trotter_budget": 0.04,
+              "units": "t",
+              "within_budget": true
+            },
+            "pair_dag_d_sf": {
+              "ed_reference": null,
+              "ess": 278.18593258455616,
+              "mcse": 0.031189475440006876,
+              "mean": 0.4389602508046106,
+              "n_chains": 4,
+              "n_samples_per_chain": 120,
+              "name": "pair_dag_d_sf",
+              "tau_int": 0.8627323379375076,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "pair_structure_factor": {
+              "ed_reference": 0.6659941579687617,
+              "ess": 352.5435315841997,
+              "mcse": 0.022306966872751723,
+              "mean": 0.6753934085264193,
+              "n_chains": 4,
+              "n_samples_per_chain": 120,
+              "name": "pair_structure_factor",
+              "tau_int": 0.6807669932888263,
+              "trotter_budget": 0.06,
+              "units": "dimensionless",
+              "within_budget": true
+            },
+            "pair_susceptibility": {
+              "ed_reference": 0.940165319278022,
+              "ess": 464.15076335053294,
+              "mcse": 0.1785254685816917,
+              "mean": 0.9217739720062734,
+              "n_chains": 4,
+              "n_samples_per_chain": 120,
+              "name": "pair_susceptibility",
+              "tau_int": 0.5170733713061865,
+              "trotter_budget": 0.12,
+              "units": "inv_t",
+              "within_budget": true
+            }
+          },
+          "pair_corr_by_r": {
+            "0.000": {
+              "mcse": 0.010672839502333652,
+              "mean": 0.18887963249498085
+            },
+            "1.000": {
+              "mcse": 0.009609564336375465,
+              "mean": 0.10237026165060152
+            },
+            "1.414": {
+              "mcse": 0.004684323455816144,
+              "mean": 0.04534009500842673
+            }
+          },
+          "sign_mcse": 0.0,
+          "sweep_rate_per_s": 140.945,
+          "wall_time_s": 4.54079
+        }
+      },
+      {
+        "dtau": 0.025,
+        "n_slices": 80,
+        "result": {
+          "acceptance_rate": 0.7587713068181818,
+          "chains": [
+            {
+              "acceptance_rate": 0.7520170454545455,
+              "max_green_drift": 5.995204332975845e-14,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.05910677395994387,
+                "cdw_staggered_sf": 0.35877787960175267,
+                "density": 0.5347441139262086,
+                "double_occupancy": 0.18936114612868998,
+                "energy_per_site": -1.3644399835188907,
+                "grand_energy_per_site": 0.025894712689251975,
+                "pair_dag_d_sf": 0.4409766402062118,
+                "pair_structure_factor": 0.6736045832431075
+              },
+              "seed": 101,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 254.893,
+              "wall_time_s": 0.43155
+            },
+            {
+              "acceptance_rate": 0.7524431818181818,
+              "max_green_drift": 2.886579864025407e-14,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.05767817953956035,
+                "cdw_staggered_sf": 0.5307645245914434,
+                "density": 0.6025008011030278,
+                "double_occupancy": 0.22542547457116408,
+                "energy_per_site": -1.4983786840702216,
+                "grand_energy_per_site": 0.0681233987976507,
+                "pair_dag_d_sf": 0.42445758880873435,
+                "pair_structure_factor": 0.6232071882572204
+              },
+              "seed": 202,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 255.249,
+              "wall_time_s": 0.43095
+            },
+            {
+              "acceptance_rate": 0.7727556818181818,
+              "max_green_drift": 2.4868995751603507e-14,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.06736292081362293,
+                "cdw_staggered_sf": 0.4525188122035934,
+                "density": 0.5965774397160167,
+                "double_occupancy": 0.20747934526865972,
+                "energy_per_site": -1.5189135832109453,
+                "grand_energy_per_site": 0.03218776005069855,
+                "pair_dag_d_sf": 0.47147494739316453,
+                "pair_structure_factor": 0.6731862275351562
+              },
+              "seed": 303,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 252.913,
+              "wall_time_s": 0.43493
+            },
+            {
+              "acceptance_rate": 0.7578693181818181,
+              "max_green_drift": 6.661338147750939e-14,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.06344872657461602,
+                "cdw_staggered_sf": 0.57136728782984,
+                "density": 0.6198871009282134,
+                "double_occupancy": 0.22721360483501893,
+                "energy_per_site": -1.5630112774532243,
+                "grand_energy_per_site": 0.048695184960130776,
+                "pair_dag_d_sf": 0.45745797611399597,
+                "pair_structure_factor": 0.6475144256498891
+              },
+              "seed": 404,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 246.055,
+              "wall_time_s": 0.44706
+            }
+          ],
+          "ess_pair_sf_per_second": 126.716,
+          "max_green_drift": 6.661338147750939e-14,
+          "mean_sign": 1.0,
+          "observables": {
+            "af_spin_sf": {
+              "ed_reference": null,
+              "ess": 149.25044279836447,
+              "mcse": 0.0021959799377001734,
+              "mean": 0.06189915022193579,
+              "n_chains": 4,
+              "n_samples_per_chain": 80,
+              "name": "af_spin_sf",
+              "tau_int": 1.072023620165456,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "cdw_staggered_sf": {
+              "ed_reference": 0.40732162075285944,
+              "ess": 101.36612215009502,
+              "mcse": 0.04687238015767724,
+              "mean": 0.47835712605665737,
+              "n_chains": 4,
+              "n_samples_per_chain": 80,
+              "name": "cdw_staggered_sf",
+              "tau_int": 1.578436627605074,
+              "trotter_budget": 0.06,
+              "units": "dimensionless",
+              "within_budget": true
+            },
+            "density": {
+              "ed_reference": 0.510730798226169,
+              "ess": 99.69937834430463,
+              "mcse": 0.024345105665466667,
+              "mean": 0.5884273639183666,
+              "n_chains": 4,
+              "n_samples_per_chain": 80,
+              "name": "density",
+              "tau_int": 1.6048244498320892,
+              "trotter_budget": 0.04,
+              "units": "dimensionless",
+              "within_budget": true
+            },
+            "double_occupancy": {
+              "ed_reference": 0.1805403314943667,
+              "ess": 102.68742579596687,
+              "mcse": 0.011300688559549812,
+              "mean": 0.2123698927008832,
+              "n_chains": 4,
+              "n_samples_per_chain": 80,
+              "name": "double_occupancy",
+              "tau_int": 1.558126506334957,
+              "trotter_budget": 0.03,
+              "units": "dimensionless",
+              "within_budget": true
+            },
+            "energy_per_site": {
+              "ed_reference": -1.3141505085826208,
+              "ess": 98.8918028921774,
+              "mcse": 0.056900958916404495,
+              "mean": -1.4861858820633205,
+              "n_chains": 4,
+              "n_samples_per_chain": 80,
+              "name": "energy_per_site",
+              "tau_int": 1.6179298518245178,
+              "trotter_budget": 0.12,
+              "units": "t",
+              "within_budget": true
+            },
+            "grand_energy_per_site": {
+              "ed_reference": 0.013749566805418547,
+              "ess": 136.9267684877646,
+              "mcse": 0.01149875841070114,
+              "mean": 0.043725264124433,
+              "n_chains": 4,
+              "n_samples_per_chain": 80,
+              "name": "grand_energy_per_site",
+              "tau_int": 1.168507821860246,
+              "trotter_budget": 0.04,
+              "units": "t",
+              "within_budget": true
+            },
+            "pair_dag_d_sf": {
+              "ed_reference": null,
+              "ess": 144.17880600106412,
+              "mcse": 0.019602268543737242,
+              "mean": 0.4485917881305267,
+              "n_chains": 4,
+              "n_samples_per_chain": 80,
+              "name": "pair_dag_d_sf",
+              "tau_int": 1.1097331462074884,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "pair_structure_factor": {
+              "ed_reference": 0.6659941579687617,
+              "ess": 221.05479137658935,
+              "mcse": 0.013260544689079239,
+              "mean": 0.6543781061713434,
+              "n_chains": 4,
+              "n_samples_per_chain": 80,
+              "name": "pair_structure_factor",
+              "tau_int": 0.7238024518881552,
+              "trotter_budget": 0.06,
+              "units": "dimensionless",
+              "within_budget": true
+            }
+          },
+          "pair_corr_by_r": {
+            "0.000": {
+              "mcse": 0.008869911127434028,
+              "mean": 0.2123698927008832
+            },
+            "1.000": {
+              "mcse": 0.005907549642580416,
+              "mean": 0.09034357350810542
+            },
+            "1.414": {
+              "mcse": 0.003002650494079692,
+              "mean": 0.055534748413432665
+            }
+          },
+          "sign_mcse": 0.0,
+          "sweep_rate_per_s": 252.223,
+          "wall_time_s": 1.74449
+        }
+      }
+    ],
+    "ed_doped_reference": {
+      "cdw_staggered_sf": 0.40732162075285944,
+      "density": 0.510730798226169,
+      "double_occupancy": 0.1805403314943667,
+      "energy_per_site": -1.3141505085826208,
+      "grand_energy_per_site": 0.013749566805418547,
+      "pair_structure_factor": 0.6659941579687617,
+      "pair_susceptibility": 0.940165319278022
+    },
+    "ed_half_reference": {
+      "cdw_staggered_sf": 0.6951736618300226,
+      "density": 1.0000000000000002,
+      "double_occupancy": 0.4126840185803722,
+      "energy_per_site": -2.368154991809497,
+      "grand_energy_per_site": -0.36815499180949635,
+      "pair_structure_factor": 0.6951736618300233,
+      "pair_susceptibility": 1.0743933306304443
+    },
+    "half_filling_control": {
+      "acceptance_rate": 0.6825142045454545,
+      "chains": [
+        {
+          "acceptance_rate": 0.6783522727272727,
+          "max_green_drift": 3.1441516057384433e-13,
+          "mean_sign": 1.0,
+          "observables": {
+            "af_spin_sf": 0.06720483151722419,
+            "cdw_staggered_sf": 0.7408468723603908,
+            "density": 1.005388849688494,
+            "double_occupancy": 0.41603728661444894,
+            "energy_per_site": -2.3704921638199807,
+            "grand_energy_per_site": -0.35971446444299254,
+            "pair_dag_d_sf": 0.6685506886110435,
+            "pair_structure_factor": 0.6658562637667965
+          },
+          "seed": 101,
+          "sign_mcse": 0.0,
+          "sweep_rate_per_s": 472.719,
+          "wall_time_s": 0.2327
+        },
+        {
+          "acceptance_rate": 0.6752272727272727,
+          "max_green_drift": 1.3855583347321954e-13,
+          "mean_sign": 1.0,
+          "observables": {
+            "af_spin_sf": 0.07096247561575915,
+            "cdw_staggered_sf": 0.8027602817676757,
+            "density": 0.9927424810863833,
+            "double_occupancy": 0.4070208056763738,
+            "energy_per_site": -2.3838616581745122,
+            "grand_energy_per_site": -0.39837669600174547,
+            "pair_dag_d_sf": 0.714742761078176,
+            "pair_structure_factor": 0.7183715205349844
+          },
+          "seed": 202,
+          "sign_mcse": 0.0,
+          "sweep_rate_per_s": 489.432,
+          "wall_time_s": 0.22475
+        },
+        {
+          "acceptance_rate": 0.6932386363636364,
+          "max_green_drift": 2.0117241206207837e-13,
+          "mean_sign": 1.0,
+          "observables": {
+            "af_spin_sf": 0.07175844836696701,
+            "cdw_staggered_sf": 0.7185923706832893,
+            "density": 1.14585794750192,
+            "double_occupancy": 0.4789164062376243,
+            "energy_per_site": -2.6573400217764256,
+            "grand_energy_per_site": -0.3656241267725857,
+            "pair_dag_d_sf": 0.7530651077495697,
+            "pair_structure_factor": 0.6801361339986096
+          },
+          "seed": 303,
+          "sign_mcse": 0.0,
+          "sweep_rate_per_s": 490.968,
+          "wall_time_s": 0.22405
+        },
+        {
+          "acceptance_rate": 0.6832386363636364,
+          "max_green_drift": 3.019806626980426e-13,
+          "mean_sign": 1.0,
+          "observables": {
+            "af_spin_sf": 0.06882292445467178,
+            "cdw_staggered_sf": 0.8216660637076592,
+            "density": 1.061663068116319,
+            "double_occupancy": 0.4445080173866316,
+            "energy_per_site": -2.5258576525781904,
+            "grand_energy_per_site": -0.402531516345552,
+            "pair_dag_d_sf": 0.7450672540587842,
+            "pair_structure_factor": 0.7142357200006245
+          },
+          "seed": 404,
+          "sign_mcse": 0.0,
+          "sweep_rate_per_s": 516.797,
+          "wall_time_s": 0.21285
+        }
+      ],
+      "ess_pair_sf_per_second": 235.221,
+      "max_green_drift": 3.1441516057384433e-13,
+      "mean_sign": 1.0,
+      "observables": {
+        "af_spin_sf": {
+          "ed_reference": null,
+          "ess": 241.13080206130618,
+          "mcse": 0.0010823712333631432,
+          "mean": 0.06968716998865554,
+          "n_chains": 4,
+          "n_samples_per_chain": 80,
+          "name": "af_spin_sf",
+          "tau_int": 0.6635402803467675,
+          "trotter_budget": null,
+          "units": "dimensionless",
+          "within_budget": null
+        },
+        "cdw_staggered_sf": {
+          "ed_reference": 0.6951736618300226,
+          "ess": 96.10563178386597,
+          "mcse": 0.039309320505805545,
+          "mean": 0.7709663971297538,
+          "n_chains": 4,
+          "n_samples_per_chain": 80,
+          "name": "cdw_staggered_sf",
+          "tau_int": 1.6648347971930246,
+          "trotter_budget": 0.06,
+          "units": "dimensionless",
+          "within_budget": true
+        },
+        "density": {
+          "ed_reference": 1.0000000000000002,
+          "ess": 101.83090772813105,
+          "mcse": 0.0348632617121146,
+          "mean": 1.051413086598279,
+          "n_chains": 4,
+          "n_samples_per_chain": 80,
+          "name": "density",
+          "tau_int": 1.5712321884350597,
+          "trotter_budget": 0.04,
+          "units": "dimensionless",
+          "within_budget": true
+        },
+        "double_occupancy": {
+          "ed_reference": 0.4126840185803722,
+          "ess": 101.00522906668398,
+          "mcse": 0.016204338905179635,
+          "mean": 0.43662062897876963,
+          "n_chains": 4,
+          "n_samples_per_chain": 80,
+          "name": "double_occupancy",
+          "tau_int": 1.584076403553003,
+          "trotter_budget": 0.03,
+          "units": "dimensionless",
+          "within_budget": true
+        },
+        "energy_per_site": {
+          "ed_reference": -2.368154991809497,
+          "ess": 104.99764524848199,
+          "mcse": 0.06752156496347803,
+          "mean": -2.484387874087277,
+          "n_chains": 4,
+          "n_samples_per_chain": 80,
+          "name": "energy_per_site",
+          "tau_int": 1.523843697840578,
+          "trotter_budget": 0.12,
+          "units": "t",
+          "within_budget": true
+        },
+        "grand_energy_per_site": {
+          "ed_reference": -0.36815499180949635,
+          "ess": 228.48764611694094,
+          "mcse": 0.011006760157464808,
+          "mean": -0.38156170089071895,
+          "n_chains": 4,
+          "n_samples_per_chain": 80,
+          "name": "grand_energy_per_site",
+          "tau_int": 0.7002566778516828,
+          "trotter_budget": 0.04,
+          "units": "t",
+          "within_budget": true
+        },
+        "pair_dag_d_sf": {
+          "ed_reference": null,
+          "ess": 182.87080147606028,
+          "mcse": 0.0252816372641653,
+          "mean": 0.7203564528743933,
+          "n_chains": 4,
+          "n_samples_per_chain": 80,
+          "name": "pair_dag_d_sf",
+          "tau_int": 0.8749346462559563,
+          "trotter_budget": null,
+          "units": "dimensionless",
+          "within_budget": null
+        },
+        "pair_structure_factor": {
+          "ed_reference": 0.6951736618300233,
+          "ess": 210.36959256092743,
+          "mcse": 0.02181880046485634,
+          "mean": 0.6946499095752537,
+          "n_chains": 4,
+          "n_samples_per_chain": 80,
+          "name": "pair_structure_factor",
+          "tau_int": 0.7605661923486431,
+          "trotter_budget": 0.06,
+          "units": "dimensionless",
+          "within_budget": true
+        }
+      },
+      "pair_corr_by_r": {
+        "0.000": {
+          "mcse": 0.016204338905179635,
+          "mean": 0.43662062897876963
+        },
+        "1.000": {
+          "mcse": 0.005864228384152505,
+          "mean": 0.12139539991995249
+        },
+        "1.414": {
+          "mcse": 0.001117378618632794,
+          "mean": 0.040945024055718635
+        }
+      },
+      "sign_mcse": 0.0,
+      "sweep_rate_per_s": 491.977,
+      "wall_time_s": 0.89435
+    }
+  },
+  "experiment_id": "issue30_gqmc_bounded_pilot_v1",
+  "hmc_gq2": {
+    "ed_reference_2x2": {
+      "cdw_staggered_sf": 0.40732162075285944,
+      "density": 0.510730798226169,
+      "double_occupancy": 0.1805403314943667,
+      "energy_per_site": -1.3141505085826208,
+      "grand_energy_per_site": 0.013749566805418547,
+      "pair_structure_factor": 0.6659941579687617,
+      "pair_susceptibility": 0.940165319278022
+    },
+    "force_vs_fd_max_err": 1.2792957942986405e-09,
+    "leapfrog": {
+      "acceptance_rate": 1.0,
+      "density_mcse": 0.006267193271377581,
+      "density_mean": 0.46047894073256196,
+      "ess_pair_sf": 9.026097386825708,
+      "ess_per_second": 19.024,
+      "integrator": "leapfrog",
+      "mean_abs_delta_h": 0.005712333278458854,
+      "n_steps": 8,
+      "pair_sf_mcse": 0.031348492818876666,
+      "pair_sf_mean": 0.6273124405864295,
+      "reversibility_max_mom_err": 3.3306690738754696e-16,
+      "reversibility_max_phi_err": 2.706168622523819e-16,
+      "step_size": 0.08,
+      "tau_int_pair_sf": 4.985543371787791,
+      "wall_time_s": 0.47445
+    },
+    "note": "HMC fictitious trajectory time is a statistical sampler ONLY, not real electron dynamics; continuous HMC is NOT unconditionally faster than discrete HS-DQMC on 2x2.",
+    "omelyan": {
+      "acceptance_rate": 1.0,
+      "density_mcse": 0.005853481721503438,
+      "density_mean": 0.46205762970258946,
+      "ess_pair_sf": 9.203169939211413,
+      "ess_per_second": 14.841,
+      "integrator": "omelyan",
+      "mean_abs_delta_h": 0.00024373465433116494,
+      "n_steps": 5,
+      "pair_sf_mcse": 0.03518163156494234,
+      "pair_sf_mean": 0.6312798242703798,
+      "reversibility_max_mom_err": 4.440892098500626e-16,
+      "reversibility_max_phi_err": 2.636779683484747e-16,
+      "step_size": 0.12,
+      "tau_int_pair_sf": 4.889619587297971,
+      "wall_time_s": 0.62013
+    }
+  },
+  "incremental_updates_gq1": {
+    "bench_4x4": [
+      {
+        "delay_k": 1,
+        "ess_pair_sf_per_second": 3.418,
+        "lattice": "4x4",
+        "max_green_drift": 0.0,
+        "mean_acceptance": 0.7381076388888889,
+        "n_sweeps_total": 18,
+        "pair_sf": 0.7114956215012758,
+        "pair_sf_mcse": 0.03636749785861897,
+        "strategy": "full_recompute",
+        "sweep_rate_per_s": 5.128,
+        "update_strategy": "full_recompute",
+        "wall_time_s": 3.51038
+      },
+      {
+        "delay_k": 1,
+        "ess_pair_sf_per_second": 95.004,
+        "lattice": "4x4",
+        "max_green_drift": 3.526068326209497e-13,
+        "mean_acceptance": 0.728015625,
+        "n_sweeps_total": 100,
+        "pair_sf": 0.7664801238354317,
+        "pair_sf_mcse": 0.022162620616033475,
+        "strategy": "sherman_morrison_rank1",
+        "sweep_rate_per_s": 288.875,
+        "update_strategy": "sherman_morrison_rank1",
+        "wall_time_s": 0.34617
+      },
+      {
+        "delay_k": 4,
+        "ess_pair_sf_per_second": 78.992,
+        "lattice": "4x4",
+        "max_green_drift": 3.530509218307998e-13,
+        "mean_acceptance": 0.728015625,
+        "n_sweeps_total": 100,
+        "pair_sf": 0.7664801238354317,
+        "pair_sf_mcse": 0.022162620616033475,
+        "strategy": "woodbury_delayed_gemm_k4",
+        "sweep_rate_per_s": 240.188,
+        "update_strategy": "woodbury_delayed_gemm",
+        "wall_time_s": 0.41634
+      },
+      {
+        "delay_k": 8,
+        "ess_pair_sf_per_second": 78.564,
+        "lattice": "4x4",
+        "max_green_drift": 3.5349501104064984e-13,
+        "mean_acceptance": 0.728015625,
+        "n_sweeps_total": 100,
+        "pair_sf": 0.7664801238354317,
+        "pair_sf_mcse": 0.022162620616033475,
+        "strategy": "woodbury_delayed_gemm_k8",
+        "sweep_rate_per_s": 238.886,
+        "update_strategy": "woodbury_delayed_gemm",
+        "wall_time_s": 0.41861
+      }
+    ],
+    "bench_8x8": [
+      {
+        "delay_k": 1,
+        "ess_pair_sf_per_second": 26.11,
+        "lattice": "8x8",
+        "max_green_drift": 1.3011813848606835e-13,
+        "mean_acceptance": 0.7282421875,
+        "n_sweeps_total": 40,
+        "pair_sf": 0.7339844213725786,
+        "pair_sf_mcse": 0.00992204298267536,
+        "strategy": "sherman_morrison_rank1",
+        "sweep_rate_per_s": 37.3,
+        "update_strategy": "sherman_morrison_rank1",
+        "wall_time_s": 1.07238
+      },
+      {
+        "delay_k": 8,
+        "ess_pair_sf_per_second": 32.368,
+        "lattice": "8x8",
+        "max_green_drift": 1.4832579608992091e-13,
+        "mean_acceptance": 0.7282421875,
+        "n_sweeps_total": 40,
+        "pair_sf": 0.7339844213725786,
+        "pair_sf_mcse": 0.00992204298267536,
+        "strategy": "woodbury_delayed_gemm_k8",
+        "sweep_rate_per_s": 46.241,
+        "update_strategy": "woodbury_delayed_gemm",
+        "wall_time_s": 0.86504
+      },
+      {
+        "delay_k": 16,
+        "ess_pair_sf_per_second": 32.68,
+        "lattice": "8x8",
+        "max_green_drift": 1.341149413747189e-13,
+        "mean_acceptance": 0.7282421875,
+        "n_sweeps_total": 40,
+        "pair_sf": 0.7339844213725786,
+        "pair_sf_mcse": 0.00992204298267536,
+        "strategy": "woodbury_delayed_gemm_k16",
+        "sweep_rate_per_s": 46.686,
+        "update_strategy": "woodbury_delayed_gemm",
+        "wall_time_s": 0.85679
+      }
+    ],
+    "parity": {
+      "fields_bit_identical": true,
+      "max_drift_delayed": 8.060219158778636e-14,
+      "max_drift_rank1": 8.193445921733655e-14,
+      "max_green_diff_full_vs_delayed": 0.0,
+      "max_green_diff_full_vs_rank1": 0.0
+    }
+  },
+  "input_spec_sha256": "0d69e1be3581a42d00b01d4f71caac3eda85105af2f5d2a503dfbe47484cbba2",
+  "long_range_fft_gq3": {
+    "max_parity_err": 1.2212453270876722e-15,
+    "scaling_table": [
+      {
+        "direct_energy": -3.2665283084414645,
+        "direct_wall_s": 7e-06,
+        "fft_energy": -3.2665283084414654,
+        "fft_faster_than_direct": false,
+        "fft_wall_s": 4.8e-05,
+        "hartree_energy_rel_err": 2.7190286929547396e-16,
+        "l_side": 8,
+        "n_sites": 64,
+        "potential_max_abs_err": 4.440892098500626e-16
+      },
+      {
+        "direct_energy": 4.488806039191379,
+        "direct_wall_s": 1.9e-05,
+        "fft_energy": 4.4888060391913776,
+        "fft_faster_than_direct": false,
+        "fft_wall_s": 3.3e-05,
+        "hartree_energy_rel_err": 3.9573036212548095e-16,
+        "l_side": 16,
+        "n_sites": 256,
+        "potential_max_abs_err": 5.551115123125783e-16
+      },
+      {
+        "direct_energy": -7.776162374119038,
+        "direct_wall_s": 0.000212,
+        "fft_energy": -7.7761623741190435,
+        "fft_faster_than_direct": true,
+        "fft_wall_s": 8.2e-05,
+        "hartree_energy_rel_err": 6.853085444739677e-16,
+        "l_side": 32,
+        "n_sites": 1024,
+        "potential_max_abs_err": 1.2212453270876722e-15
+      }
+    ],
+    "scope_note": "Applies ONLY when explicit long-range screened interactions are added; standard onsite Hubbard (U<0 or U>0) is short-ranged and has no long-range Coulomb term needing FMM/FFT. Does NOT bypass exchange or sign problems.",
+    "status": "validated_optimization"
+  },
+  "low_rank_audit_gq4": {
+    "honest_finding": "Metallic (U=0) off-diagonal Green blocks retain high effective rank at tol=1e-4, confirming that unconditional H-matrix compression is NOT universally beneficial and dense BLAS-3 Woodbury delayed updates remain safer until cluster/pairing correlation length warrants controlled reversible proposals.",
+    "regimes": [
+      {
+        "U_over_t": 0.0,
+        "assessment": "Fails strong low-rank compression: slow algebraic metallic tail.",
+        "beta_t": 4.0,
+        "kept_ratio_tol_1e2": 1.53125,
+        "kept_ratio_tol_1e4": 1.75,
+        "mu_over_t": -0.5,
+        "offdiag_16x16_rank_1e2": 15,
+        "offdiag_16x16_rank_1e4": 16,
+        "offdiag_16x16_sigma_max": 0.13688930859189366,
+        "offdiag_svd_spectrum": [
+          0.13688930859189366,
+          0.13688930859189363,
+          0.12282648122912838,
+          0.12282648122912782,
+          0.09548360725847563,
+          0.0954836072584753,
+          0.0582401873209379,
+          0.05824018732093789,
+          0.04368502742033082,
+          0.0417703138202802,
+          0.041770313820280146,
+          0.029776337979701632,
+          0.024337008005319433,
+          0.008610954900069388,
+          0.008610954900069056,
+          0.0009280862609826259
+        ],
+        "ps_err_tol_1e2": 2.105247095929297e-06,
+        "ps_err_tol_1e4": 0.0,
+        "ps_exact": 0.45777852573237066,
+        "regime_id": "metallic_u0_mu-0p5"
+      },
+      {
+        "U_over_t": -4.0,
+        "assessment": "Moderate pairing gap at beta=4; check rank vs P_s fidelity.",
+        "beta_t": 4.0,
+        "kept_ratio_tol_1e2": 0.9765625,
+        "kept_ratio_tol_1e4": 1.5703125,
+        "mu_over_t": -2.5,
+        "offdiag_16x16_rank_1e2": 7,
+        "offdiag_16x16_rank_1e4": 13,
+        "offdiag_16x16_sigma_max": 2.6833051124162974,
+        "offdiag_svd_spectrum": [
+          2.6833051124162974,
+          1.3254777097662978,
+          0.17574576973020603,
+          0.08694804315496543,
+          0.062467308407972676,
+          0.0583019966167284,
+          0.03050812067667074,
+          0.012451748593794672,
+          0.007497306406220484,
+          0.005769786025837755,
+          0.003171803232375389,
+          0.0011230411043248658,
+          0.0005317274750284361,
+          0.000260708029050282,
+          4.819813694020971e-05,
+          9.234371024629387e-06
+        ],
+        "ps_err_tol_1e2": 6.569811356227362e-05,
+        "ps_err_tol_1e4": 5.830231852854695e-09,
+        "ps_exact": 2.596257779204771,
+        "regime_id": "intermediate_u-4_mu-2p5"
+      },
+      {
+        "U_over_t": -6.0,
+        "assessment": "Localized tight pairs show stronger SVD decay off-diagonal.",
+        "beta_t": 4.0,
+        "kept_ratio_tol_1e2": 0.875,
+        "kept_ratio_tol_1e4": 1.3203125,
+        "mu_over_t": -3.8,
+        "offdiag_16x16_rank_1e2": 6,
+        "offdiag_16x16_rank_1e4": 13,
+        "offdiag_16x16_sigma_max": 0.2695162610457062,
+        "offdiag_svd_spectrum": [
+          0.2695162610457062,
+          0.16488471039662023,
+          0.08589116200397431,
+          0.03746699478950674,
+          0.005296286448496513,
+          0.0034689170577592,
+          0.0025539367895507006,
+          0.0011661668501071758,
+          0.0007905268110641213,
+          0.0005238884418454034,
+          0.0003510437753905276,
+          0.00029792303208070204,
+          4.21162559158006e-05,
+          6.4876488151391956e-06,
+          3.136613217699356e-07,
+          1.4938543262744186e-08
+        ],
+        "ps_err_tol_1e2": 3.651140099369954e-06,
+        "ps_err_tol_1e4": 1.2203507093744292e-09,
+        "ps_exact": 1.0392300240681032,
+        "regime_id": "gapped_strong_u-6_mu-3p8"
+      }
+    ],
+    "status": "research_hypothesis"
+  },
+  "runtime_telemetry": {
+    "all_stages_cached": false,
+    "cache_hits": {
+      "gq0_audit": false,
+      "gq0_ed_vs_dqmc": false,
+      "gq1_incremental": false,
+      "gq2_hmc": false,
+      "gq3_long_range": false,
+      "gq4_low_rank": false,
+      "gq5_gq6_scaling_and_sign": false
+    },
+    "peak_rss_mb": 220.438,
+    "wall_time_s": 40.2939
+  },
+  "scaling_and_sign_gq5_gq6": {
+    "attractive_sign_free_pairing": [
+      {
+        "beta_t": 2.0,
+        "lattice": "4x4",
+        "n_sites": 16,
+        "result": {
+          "acceptance_rate": 0.730625,
+          "chains": [
+            {
+              "acceptance_rate": 0.7264322916666667,
+              "max_green_drift": 3.5349501104064984e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.09260014260085292,
+                "cdw_staggered_sf": 0.5619156942676815,
+                "density": 0.6729187411399555,
+                "double_occupancy": 0.21177274175119,
+                "energy_per_site": -1.990611662816821,
+                "grand_energy_per_site": -0.3083148099669325,
+                "pair_dag_d_sf": 0.5784896317598678,
+                "pair_structure_factor": 0.7420302611898901,
+                "pair_susceptibility": 0.8895339095446582
+              },
+              "seed": 101,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 111.998,
+              "wall_time_s": 0.53572
+            },
+            {
+              "acceptance_rate": 0.729140625,
+              "max_green_drift": 1.7186252421197423e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.09714751067572916,
+                "cdw_staggered_sf": 0.5110063564281161,
+                "density": 0.7126573295307791,
+                "double_occupancy": 0.22617649397965858,
+                "energy_per_site": -2.1074582751721067,
+                "grand_energy_per_site": -0.32581495134515864,
+                "pair_dag_d_sf": 0.643811852131881,
+                "pair_structure_factor": 0.7874831873664914,
+                "pair_susceptibility": 1.1062704935039034
+              },
+              "seed": 202,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 112.818,
+              "wall_time_s": 0.53183
+            },
+            {
+              "acceptance_rate": 0.7368229166666667,
+              "max_green_drift": 9.636735853746359e-14,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.09535933065319788,
+                "cdw_staggered_sf": 0.46946657496355365,
+                "density": 0.6608924436147012,
+                "double_occupancy": 0.20092267375243714,
+                "energy_per_site": -1.964841843526644,
+                "grand_energy_per_site": -0.3126107344898908,
+                "pair_dag_d_sf": 0.5541080824375382,
+                "pair_structure_factor": 0.7236618606301876,
+                "pair_susceptibility": 0.9372616173199978
+              },
+              "seed": 303,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 112.527,
+              "wall_time_s": 0.53321
+            },
+            {
+              "acceptance_rate": 0.7301041666666667,
+              "max_green_drift": 1.3322676295501878e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.09677617243150304,
+                "cdw_staggered_sf": 0.5895448726466469,
+                "density": 0.7247683245358728,
+                "double_occupancy": 0.23299344047847786,
+                "energy_per_site": -2.1457362040396366,
+                "grand_energy_per_site": -0.33381539269995425,
+                "pair_dag_d_sf": 0.6724881747136767,
+                "pair_structure_factor": 0.8101040124457402,
+                "pair_susceptibility": 1.052054620180236
+              },
+              "seed": 404,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 112.604,
+              "wall_time_s": 0.53284
+            }
+          ],
+          "ess_pair_sf_per_second": 36.832,
+          "max_green_drift": 3.5349501104064984e-13,
+          "mean_sign": 1.0,
+          "observables": {
+            "af_spin_sf": {
+              "ed_reference": null,
+              "ess": 109.99462403037805,
+              "mcse": 0.0010315221436107004,
+              "mean": 0.09547078909032075,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "af_spin_sf",
+              "tau_int": 0.7273082726107214,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "cdw_staggered_sf": {
+              "ed_reference": null,
+              "ess": 109.3858252862935,
+              "mcse": 0.026698400929671077,
+              "mean": 0.5329833745764995,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "cdw_staggered_sf",
+              "tau_int": 0.7313561861476794,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "density": {
+              "ed_reference": null,
+              "ess": 61.399514501522304,
+              "mcse": 0.01535589891754758,
+              "mean": 0.6928092097053271,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "density",
+              "tau_int": 1.3029418986369432,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "double_occupancy": {
+              "ed_reference": null,
+              "ess": 60.73626545150691,
+              "mcse": 0.007199928214838463,
+              "mean": 0.21796633749044092,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "double_occupancy",
+              "tau_int": 1.3171702179132772,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "energy_per_site": {
+              "ed_reference": null,
+              "ess": 53.86190075527097,
+              "mcse": 0.04399532498218349,
+              "mean": -2.052161996388802,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "energy_per_site",
+              "tau_int": 1.4852799265939594,
+              "trotter_budget": null,
+              "units": "t",
+              "within_budget": null
+            },
+            "grand_energy_per_site": {
+              "ed_reference": null,
+              "ess": 145.91219890305373,
+              "mcse": 0.005886045591634893,
+              "mean": -0.32013897212548403,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "grand_energy_per_site",
+              "tau_int": 0.5482749256157342,
+              "trotter_budget": null,
+              "units": "t",
+              "within_budget": null
+            },
+            "pair_dag_d_sf": {
+              "ed_reference": null,
+              "ess": 68.0509352075695,
+              "mcse": 0.027605903097821943,
+              "mean": 0.6122244352607409,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "pair_dag_d_sf",
+              "tau_int": 1.1755900158606694,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "pair_structure_factor": {
+              "ed_reference": null,
+              "ess": 78.58500946717709,
+              "mcse": 0.01994498231141714,
+              "mean": 0.7658198304080772,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "pair_structure_factor",
+              "tau_int": 1.0180058581454254,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "pair_susceptibility": {
+              "ed_reference": null,
+              "ess": 160.0,
+              "mcse": 0.05007212651020063,
+              "mean": 0.9962801601371989,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "pair_susceptibility",
+              "tau_int": 0.5,
+              "trotter_budget": null,
+              "units": "inv_t",
+              "within_budget": null
+            }
+          },
+          "pair_corr_by_r": {
+            "0.000": {
+              "mcse": 0.007199928214838463,
+              "mean": 0.21796633749044092
+            },
+            "1.000": {
+              "mcse": 0.0031501027072131237,
+              "mean": 0.059680330513685
+            },
+            "1.414": {
+              "mcse": 0.001019603942427409,
+              "mean": 0.013649685685095819
+            },
+            "2.000": {
+              "mcse": 0.0005559653709719503,
+              "mean": 0.013473652185117608
+            },
+            "2.236": {
+              "mcse": 0.0011094483059878072,
+              "mean": 0.013213469904980436
+            },
+            "2.828": {
+              "mcse": 0.0013874548911180218,
+              "mean": 0.02113684898501975
+            }
+          },
+          "sign_mcse": 0.0,
+          "sweep_rate_per_s": 112.486,
+          "wall_time_s": 2.1336
+        }
+      },
+      {
+        "beta_t": 4.0,
+        "lattice": "4x4",
+        "n_sites": 16,
+        "result": {
+          "acceptance_rate": 0.7358854166666667,
+          "chains": [
+            {
+              "acceptance_rate": 0.7399739583333333,
+              "max_green_drift": 2.753353101070388e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.10137245122546053,
+                "cdw_staggered_sf": 0.46338494948929176,
+                "density": 0.6431764058540712,
+                "double_occupancy": 0.1885628158870101,
+                "energy_per_site": -2.075682295408301,
+                "grand_energy_per_site": -0.4677412807731228,
+                "pair_dag_d_sf": 0.9752792075303665,
+                "pair_structure_factor": 1.1536910046033308,
+                "pair_susceptibility": 1.9202194091532299
+              },
+              "seed": 101,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 54.491,
+              "wall_time_s": 1.10111
+            },
+            {
+              "acceptance_rate": 0.7355859375,
+              "max_green_drift": 7.851497230149107e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.10189932556407473,
+                "cdw_staggered_sf": 0.5525124478922043,
+                "density": 0.6585547272912178,
+                "double_occupancy": 0.19560733191611443,
+                "energy_per_site": -2.12253959037016,
+                "grand_energy_per_site": -0.4761527721421154,
+                "pair_dag_d_sf": 1.034827570659711,
+                "pair_structure_factor": 1.205550207014102,
+                "pair_susceptibility": 2.634997663024324
+              },
+              "seed": 202,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 54.542,
+              "wall_time_s": 1.10007
+            },
+            {
+              "acceptance_rate": 0.7391145833333334,
+              "max_green_drift": 2.8954616482224083e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.09949349587404314,
+                "cdw_staggered_sf": 0.4755146468893815,
+                "density": 0.628116915379183,
+                "double_occupancy": 0.18275427201887312,
+                "energy_per_site": -2.0368816643867147,
+                "grand_energy_per_site": -0.46658937593875693,
+                "pair_dag_d_sf": 0.9530169440037323,
+                "pair_structure_factor": 1.138958486314141,
+                "pair_susceptibility": 1.8124161411904551
+              },
+              "seed": 303,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 53.647,
+              "wall_time_s": 1.11843
+            },
+            {
+              "acceptance_rate": 0.7288671875,
+              "max_green_drift": 1.2218004385999848e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.09496567001303735,
+                "cdw_staggered_sf": 0.545844637997671,
+                "density": 0.6193891853663555,
+                "double_occupancy": 0.18466521636377492,
+                "energy_per_site": -1.972660259801313,
+                "grand_energy_per_site": -0.4241872963854242,
+                "pair_dag_d_sf": 0.7935023589902372,
+                "pair_structure_factor": 0.9838077663070596,
+                "pair_susceptibility": 2.2256929592768966
+              },
+              "seed": 404,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 51.872,
+              "wall_time_s": 1.15669
+            }
+          ],
+          "ess_pair_sf_per_second": 26.741,
+          "max_green_drift": 7.851497230149107e-13,
+          "mean_sign": 1.0,
+          "observables": {
+            "af_spin_sf": {
+              "ed_reference": null,
+              "ess": 102.35342657566196,
+              "mcse": 0.0015759898880718759,
+              "mean": 0.09943273566915393,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "af_spin_sf",
+              "tau_int": 0.7816054887118234,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "cdw_staggered_sf": {
+              "ed_reference": null,
+              "ess": 87.26690251034184,
+              "mcse": 0.02318848019349168,
+              "mean": 0.5093141705671371,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "cdw_staggered_sf",
+              "tau_int": 0.9167278509801507,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "density": {
+              "ed_reference": null,
+              "ess": 66.96707627126455,
+              "mcse": 0.008618882155810602,
+              "mean": 0.6373093084727068,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "density",
+              "tau_int": 1.1946168842125164,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "double_occupancy": {
+              "ed_reference": null,
+              "ess": 62.56219466280755,
+              "mcse": 0.002839961926710894,
+              "mean": 0.18789740904644314,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "double_occupancy",
+              "tau_int": 1.2787275195695622,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "energy_per_site": {
+              "ed_reference": null,
+              "ess": 72.81565205736759,
+              "mcse": 0.03170177364317086,
+              "mean": -2.051940952491622,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "energy_per_site",
+              "tau_int": 1.0986648850850398,
+              "trotter_budget": null,
+              "units": "t",
+              "within_budget": null
+            },
+            "grand_energy_per_site": {
+              "ed_reference": null,
+              "ess": 127.76656478155557,
+              "mcse": 0.011689414010700378,
+              "mean": -0.4586676813098548,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "grand_energy_per_site",
+              "tau_int": 0.6261419029053275,
+              "trotter_budget": null,
+              "units": "t",
+              "within_budget": null
+            },
+            "pair_dag_d_sf": {
+              "ed_reference": null,
+              "ess": 115.51977797634873,
+              "mcse": 0.051530771116044996,
+              "mean": 0.9391565202960117,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "pair_dag_d_sf",
+              "tau_int": 0.6925221066160552,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "pair_structure_factor": {
+              "ed_reference": null,
+              "ess": 119.69881387328623,
+              "mcse": 0.04774992404423801,
+              "mean": 1.1205018660596584,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "pair_structure_factor",
+              "tau_int": 0.6683441331731859,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "pair_susceptibility": {
+              "ed_reference": null,
+              "ess": 154.93026694214996,
+              "mcse": 0.184323764946559,
+              "mean": 2.1483315431612264,
+              "n_chains": 4,
+              "n_samples_per_chain": 40,
+              "name": "pair_susceptibility",
+              "tau_int": 0.516361338419894,
+              "trotter_budget": null,
+              "units": "inv_t",
+              "within_budget": null
+            }
+          },
+          "pair_corr_by_r": {
+            "0.000": {
+              "mcse": 0.002839961926710897,
+              "mean": 0.18789740904644311
+            },
+            "1.000": {
+              "mcse": 0.0044420812538597315,
+              "mean": 0.08040570495237172
+            },
+            "1.414": {
+              "mcse": 0.003514053114254571,
+              "mean": 0.033698147232388606
+            },
+            "2.000": {
+              "mcse": 0.0022025124058128558,
+              "mean": 0.03322372589380797
+            },
+            "2.236": {
+              "mcse": 0.0034369929583370137,
+              "mean": 0.03646766995215916
+            },
+            "2.828": {
+              "mcse": 0.002930070490189252,
+              "mean": 0.08252557091427476
+            }
+          },
+          "sign_mcse": 0.0,
+          "sweep_rate_per_s": 53.616,
+          "wall_time_s": 4.4763
+        }
+      },
+      {
+        "beta_t": 2.0,
+        "lattice": "8x8",
+        "n_sites": 64,
+        "result": {
+          "acceptance_rate": 0.7305460611979167,
+          "chains": [
+            {
+              "acceptance_rate": 0.7317545572916667,
+              "max_green_drift": 1.1324274851176597e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.094217413936751,
+                "cdw_staggered_sf": 0.45958974467983,
+                "density": 0.6761082990494457,
+                "double_occupancy": 0.21109414314282232,
+                "energy_per_site": -2.0127971844557377,
+                "grand_energy_per_site": -0.32252643683212345,
+                "pair_dag_d_sf": 0.6143366580595451,
+                "pair_structure_factor": 0.7762825085348222
+              },
+              "seed": 101,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 45.687,
+              "wall_time_s": 0.52532
+            },
+            {
+              "acceptance_rate": 0.727392578125,
+              "max_green_drift": 1.4832579608992091e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.09416081957808405,
+                "cdw_staggered_sf": 0.8008294235046669,
+                "density": 0.6798832954591894,
+                "double_occupancy": 0.21266488614807877,
+                "energy_per_site": -2.009511215553867,
+                "grand_energy_per_site": -0.3098029769058936,
+                "pair_dag_d_sf": 0.5887839946027704,
+                "pair_structure_factor": 0.7488423468731757
+              },
+              "seed": 202,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 46.294,
+              "wall_time_s": 0.51842
+            },
+            {
+              "acceptance_rate": 0.7317057291666667,
+              "max_green_drift": 2.0516921495072893e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.09414804254837834,
+                "cdw_staggered_sf": 0.3494140537093207,
+                "density": 0.6813953525640704,
+                "double_occupancy": 0.21416146739866143,
+                "energy_per_site": -2.0163009586450342,
+                "grand_energy_per_site": -0.31281257723485845,
+                "pair_dag_d_sf": 0.5817055531239008,
+                "pair_structure_factor": 0.7410078768418655
+              },
+              "seed": 303,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 45.747,
+              "wall_time_s": 0.52463
+            },
+            {
+              "acceptance_rate": 0.7313313802083333,
+              "max_green_drift": 1.0014211682118912e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.09547314755514875,
+                "cdw_staggered_sf": 0.4997232435443368,
+                "density": 0.6859042417519979,
+                "double_occupancy": 0.21438190813783325,
+                "energy_per_site": -2.04052561758763,
+                "grand_energy_per_site": -0.3257650132076352,
+                "pair_dag_d_sf": 0.6018365285538133,
+                "pair_structure_factor": 0.7588844076778143
+              },
+              "seed": 404,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 40.706,
+              "wall_time_s": 0.5896
+            }
+          ],
+          "ess_pair_sf_per_second": 21.84,
+          "max_green_drift": 2.0516921495072893e-13,
+          "mean_sign": 1.0,
+          "observables": {
+            "af_spin_sf": {
+              "ed_reference": null,
+              "ess": 30.553227111155106,
+              "mcse": 0.0008025382744627345,
+              "mean": 0.09449985590459054,
+              "n_chains": 4,
+              "n_samples_per_chain": 16,
+              "name": "af_spin_sf",
+              "tau_int": 1.0473525393432719,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "cdw_staggered_sf": {
+              "ed_reference": null,
+              "ess": 40.35611631848505,
+              "mcse": 0.09652585138006696,
+              "mean": 0.5273891163595386,
+              "n_chains": 4,
+              "n_samples_per_chain": 16,
+              "name": "cdw_staggered_sf",
+              "tau_int": 0.7929405234998407,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "density": {
+              "ed_reference": null,
+              "ess": 36.69363717523269,
+              "mcse": 0.008115056936800273,
+              "mean": 0.6808227972061758,
+              "n_chains": 4,
+              "n_samples_per_chain": 16,
+              "name": "density",
+              "tau_int": 0.8720858018839087,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "double_occupancy": {
+              "ed_reference": null,
+              "ess": 39.626395208172696,
+              "mcse": 0.003569928315242335,
+              "mean": 0.21307560120684893,
+              "n_chains": 4,
+              "n_samples_per_chain": 16,
+              "name": "double_occupancy",
+              "tau_int": 0.8075425441020232,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "energy_per_site": {
+              "ed_reference": null,
+              "ess": 33.58775594033384,
+              "mcse": 0.021889883157896004,
+              "mean": -2.0197837440605673,
+              "n_chains": 4,
+              "n_samples_per_chain": 16,
+              "name": "energy_per_site",
+              "tau_int": 0.952728132741158,
+              "trotter_budget": null,
+              "units": "t",
+              "within_budget": null
+            },
+            "grand_energy_per_site": {
+              "ed_reference": null,
+              "ess": 56.884641313781145,
+              "mcse": 0.0038142926724603864,
+              "mean": -0.3177267510451277,
+              "n_chains": 4,
+              "n_samples_per_chain": 16,
+              "name": "grand_energy_per_site",
+              "tau_int": 0.5625420018645266,
+              "trotter_budget": null,
+              "units": "t",
+              "within_budget": null
+            },
+            "pair_dag_d_sf": {
+              "ed_reference": null,
+              "ess": 41.45739212637681,
+              "mcse": 0.015181375744172113,
+              "mean": 0.5966656835850074,
+              "n_chains": 4,
+              "n_samples_per_chain": 16,
+              "name": "pair_dag_d_sf",
+              "tau_int": 0.7718768199999815,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "pair_structure_factor": {
+              "ed_reference": null,
+              "ess": 47.129737996892146,
+              "mcse": 0.012302570271301407,
+              "mean": 0.7562542849819194,
+              "n_chains": 4,
+              "n_samples_per_chain": 16,
+              "name": "pair_structure_factor",
+              "tau_int": 0.6789768277962878,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            }
+          },
+          "pair_corr_by_r": {
+            "0.000": {
+              "mcse": 0.000762692932064609,
+              "mean": 0.21307560120684893
+            },
+            "1.000": {
+              "mcse": 0.001109786822169449,
+              "mean": 0.055505726022906404
+            },
+            "1.414": {
+              "mcse": 0.0005464993934557669,
+              "mean": 0.015380453428853807
+            },
+            "2.000": {
+              "mcse": 0.0003583087481767925,
+              "mean": 0.004933339144386071
+            },
+            "2.236": {
+              "mcse": 0.00022879809277485431,
+              "mean": 0.004864201217786893
+            },
+            "2.828": {
+              "mcse": 0.0001468978116154284,
+              "mean": 0.0027748965347161583
+            },
+            "3.000": {
+              "mcse": 9.55920357234238e-05,
+              "mean": 0.0012002870845099708
+            },
+            "3.162": {
+              "mcse": 7.197967137656476e-05,
+              "mean": 0.0011640032859410203
+            },
+            "3.606": {
+              "mcse": 5.157000592993274e-05,
+              "mean": 0.0008258313394481325
+            },
+            "4.000": {
+              "mcse": 4.41941827869428e-05,
+              "mean": 0.0005897936466745824
+            },
+            "4.123": {
+              "mcse": 4.2966589439155934e-05,
+              "mean": 0.0006560403615747531
+            },
+            "4.243": {
+              "mcse": 1.3124673286013647e-05,
+              "mean": 0.0004214309717538832
+            },
+            "4.472": {
+              "mcse": 2.8781024520593443e-05,
+              "mean": 0.0006052035446831117
+            },
+            "5.000": {
+              "mcse": 1.690668883251896e-05,
+              "mean": 0.00033149003811661104
+            },
+            "5.657": {
+              "mcse": 2.2523853369934922e-05,
+              "mean": 0.00034273981339784897
+            }
+          },
+          "sign_mcse": 0.0,
+          "sweep_rate_per_s": 44.486,
+          "wall_time_s": 2.15797
+        }
+      },
+      {
+        "beta_t": 4.0,
+        "lattice": "8x8",
+        "n_sites": 64,
+        "result": {
+          "acceptance_rate": 0.7365869140625,
+          "chains": [
+            {
+              "acceptance_rate": 0.731611328125,
+              "max_green_drift": 7.94031507211912e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.09736812245683048,
+                "cdw_staggered_sf": 0.5527942678808306,
+                "density": 0.6578688636130622,
+                "double_occupancy": 0.20172476888703872,
+                "energy_per_site": -2.050762731103719,
+                "grand_energy_per_site": -0.40609057207106397,
+                "pair_dag_d_sf": 1.0230053189983204,
+                "pair_structure_factor": 1.1940708871917896
+              },
+              "seed": 101,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 22.945,
+              "wall_time_s": 0.87164
+            },
+            {
+              "acceptance_rate": 0.736494140625,
+              "max_green_drift": 6.417089082333405e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.09921633285742255,
+                "cdw_staggered_sf": 0.5526218758451718,
+                "density": 0.6541241491749986,
+                "double_occupancy": 0.19690860313314876,
+                "energy_per_site": -2.0574145979385428,
+                "grand_energy_per_site": -0.42210422500104683,
+                "pair_dag_d_sf": 1.2044334750224368,
+                "pair_structure_factor": 1.377371400434937
+              },
+              "seed": 202,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 23.135,
+              "wall_time_s": 0.8645
+            },
+            {
+              "acceptance_rate": 0.73556640625,
+              "max_green_drift": 8.895995051716454e-12,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.09786018926790951,
+                "cdw_staggered_sf": 0.48235025321338104,
+                "density": 0.650396566980161,
+                "double_occupancy": 0.19811038749872067,
+                "energy_per_site": -2.046778059096412,
+                "grand_energy_per_site": -0.4207866416460096,
+                "pair_dag_d_sf": 2.1063212205744817,
+                "pair_structure_factor": 2.2811229370844015
+              },
+              "seed": 303,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 22.988,
+              "wall_time_s": 0.87002
+            },
+            {
+              "acceptance_rate": 0.74267578125,
+              "max_green_drift": 2.1005419625907962e-13,
+              "mean_sign": 1.0,
+              "observables": {
+                "af_spin_sf": 0.09923612602938506,
+                "cdw_staggered_sf": 0.44206231307418825,
+                "density": 0.6362305818068152,
+                "double_occupancy": 0.18592738986562027,
+                "energy_per_site": -1.9869348115467245,
+                "grand_energy_per_site": -0.39635835702968647,
+                "pair_dag_d_sf": 1.0153498646517356,
+                "pair_structure_factor": 1.197234573748328
+              },
+              "seed": 404,
+              "sign_mcse": 0.0,
+              "sweep_rate_per_s": 23.08,
+              "wall_time_s": 0.86657
+            }
+          ],
+          "ess_pair_sf_per_second": 10.311,
+          "max_green_drift": 8.895995051716454e-12,
+          "mean_sign": 1.0,
+          "observables": {
+            "af_spin_sf": {
+              "ed_reference": null,
+              "ess": 29.093221560566235,
+              "mcse": 0.0007195016669136486,
+              "mean": 0.0984201926528869,
+              "n_chains": 4,
+              "n_samples_per_chain": 14,
+              "name": "af_spin_sf",
+              "tau_int": 0.9624234958548551,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "cdw_staggered_sf": {
+              "ed_reference": null,
+              "ess": 38.43419120892338,
+              "mcse": 0.039434204941110225,
+              "mean": 0.5074571775033929,
+              "n_chains": 4,
+              "n_samples_per_chain": 14,
+              "name": "cdw_staggered_sf",
+              "tau_int": 0.7285179971082404,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "density": {
+              "ed_reference": null,
+              "ess": 38.69521740145061,
+              "mcse": 0.004727629561131616,
+              "mean": 0.6496550403937593,
+              "n_chains": 4,
+              "n_samples_per_chain": 14,
+              "name": "density",
+              "tau_int": 0.7236036358061742,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "double_occupancy": {
+              "ed_reference": null,
+              "ess": 40.84617485822694,
+              "mcse": 0.00340426555696404,
+              "mean": 0.1956677873461321,
+              "n_chains": 4,
+              "n_samples_per_chain": 14,
+              "name": "double_occupancy",
+              "tau_int": 0.6854987057462603,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "energy_per_site": {
+              "ed_reference": null,
+              "ess": 37.14166908378412,
+              "mcse": 0.016327302532898366,
+              "mean": -2.0354725499213493,
+              "n_chains": 4,
+              "n_samples_per_chain": 14,
+              "name": "energy_per_site",
+              "tau_int": 0.7538702672956792,
+              "trotter_budget": null,
+              "units": "t",
+              "within_budget": null
+            },
+            "grand_energy_per_site": {
+              "ed_reference": null,
+              "ess": 56.0,
+              "mcse": 0.006171936459217178,
+              "mean": -0.4113349489369517,
+              "n_chains": 4,
+              "n_samples_per_chain": 14,
+              "name": "grand_energy_per_site",
+              "tau_int": 0.5,
+              "trotter_budget": null,
+              "units": "t",
+              "within_budget": null
+            },
+            "pair_dag_d_sf": {
+              "ed_reference": null,
+              "ess": 36.21725019087009,
+              "mcse": 0.2600448976106105,
+              "mean": 1.3372774698117436,
+              "n_chains": 4,
+              "n_samples_per_chain": 14,
+              "name": "pair_dag_d_sf",
+              "tau_int": 0.7731122559674186,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            },
+            "pair_structure_factor": {
+              "ed_reference": null,
+              "ess": 35.80815712740054,
+              "mcse": 0.25978040994366364,
+              "mean": 1.512449949614864,
+              "n_chains": 4,
+              "n_samples_per_chain": 14,
+              "name": "pair_structure_factor",
+              "tau_int": 0.7819447367922291,
+              "trotter_budget": null,
+              "units": "dimensionless",
+              "within_budget": null
+            }
+          },
+          "pair_corr_by_r": {
+            "0.000": {
+              "mcse": 0.00340426555696404,
+              "mean": 0.1956677873461321
+            },
+            "1.000": {
+              "mcse": 0.0038751131752498636,
+              "mean": 0.07279489366735128
+            },
+            "1.414": {
+              "mcse": 0.008366774779193108,
+              "mean": 0.03632787651092637
+            },
+            "2.000": {
+              "mcse": 0.0027443600390371623,
+              "mean": 0.015900527768976026
+            },
+            "2.236": {
+              "mcse": 0.003248600266905781,
+              "mean": 0.017617251533283498
+            },
+            "2.828": {
+              "mcse": 0.0031518605118669146,
+              "mean": 0.01475978898544957
+            },
+            "3.000": {
+              "mcse": 0.007380640810281538,
+              "mean": 0.015028330849573049
+            },
+            "3.162": {
+              "mcse": 0.005852249544801051,
+              "mean": 0.013715357589115903
+            },
+            "3.606": {
+              "mcse": 0.0038337505609679517,
+              "mean": 0.010522147318295979
+            },
+            "4.000": {
+              "mcse": 0.0038999916081297117,
+              "mean": 0.010094330149339878
+            },
+            "4.123": {
+              "mcse": 0.0027108438840024065,
+              "mean": 0.00996432409496805
+            },
+            "4.243": {
+              "mcse": 0.002882958243676514,
+              "mean": 0.009007062136170077
+            },
+            "4.472": {
+              "mcse": 0.0015578167128642453,
+              "mean": 0.008878341792897395
+            },
+            "5.000": {
+              "mcse": 0.0038285411070500047,
+              "mean": 0.010835607939780164
+            },
+            "5.657": {
+              "mcse": 0.0053990974152630326,
+              "mean": 0.012595955657000968
+            }
+          },
+          "sign_mcse": 0.0,
+          "sweep_rate_per_s": 23.037,
+          "wall_time_s": 3.47273
+        }
+      }
+    ],
+    "physical_scope_guardrail": "Growing pair_structure_factor and pair_susceptibility from beta=2 -> 4 in 4x4/8x8 attractive Hubbard demonstrates finite-cluster pairing correlations in a sign-free model Hamiltonian; finite-size results connect to #29 DSL2 and do NOT establish macroscopic Tc or real-material high-Tc mechanism.",
+    "repulsive_doped_sign_decay": [
+      {
+        "U_over_t": 8.0,
+        "af_spin_sf_mcse": 0.026013210460461667,
+        "af_spin_sf_mean": 0.22644575746838042,
+        "beta_t": 1.0,
+        "density_mcse": 0.003641367814025434,
+        "density_mean": 0.8877656119042906,
+        "lattice": "4x4",
+        "max_green_drift": 1.6715517858756357e-12,
+        "mean_sign": 1.0,
+        "mu_over_t": 2.0,
+        "sign_mcse": 0.0
+      },
+      {
+        "U_over_t": 8.0,
+        "af_spin_sf_mcse": 0.03920037007895663,
+        "af_spin_sf_mean": 0.35178317038090257,
+        "beta_t": 2.0,
+        "density_mcse": 0.003823840479466479,
+        "density_mean": 0.8981696864339586,
+        "lattice": "4x4",
+        "max_green_drift": 8.093081760307541e-12,
+        "mean_sign": 0.9428571428571428,
+        "mu_over_t": 2.0,
+        "sign_mcse": 0.040406101782088415
+      },
+      {
+        "U_over_t": 8.0,
+        "af_spin_sf_mcse": 0.1268810709882568,
+        "af_spin_sf_mean": 0.5565195481222636,
+        "beta_t": 3.0,
+        "density_mcse": 0.005610666232469936,
+        "density_mean": 0.9121558256506108,
+        "lattice": "4x4",
+        "max_green_drift": 9.369216513732681e-11,
+        "mean_sign": 0.7857142857142857,
+        "mu_over_t": 2.0,
+        "sign_mcse": 0.03595159254890832
+      },
+      {
+        "U_over_t": 8.0,
+        "af_spin_sf_mcse": 0.12664277958460443,
+        "af_spin_sf_mean": 0.3742332053191378,
+        "beta_t": 4.0,
+        "density_mcse": 0.044819801814615354,
+        "density_mean": 0.9230891240868659,
+        "lattice": "4x4",
+        "max_green_drift": 1.533408067189157e-09,
+        "mean_sign": 0.2714285714285714,
+        "mu_over_t": 2.0,
+        "sign_mcse": 0.08206518066482898
+      }
+    ]
+  },
+  "schema_version": "gqmc_v1",
+  "scientific_payload_sha256": "441d4afb369f478679b0079f08499c7e657f898ebf6cf15d19129c2679ea0672",
+  "spec": {
+    "U": -4.0,
+    "beta": 4.0,
+    "boundary_condition": "pbc",
+    "data_category": "synthetic",
+    "delay_k": 8,
+    "double_bond_convention": "pbc_unique_edges",
+    "dtau": 0.05,
+    "hamiltonian_family": "single_band_2d_attractive_hubbard_plus_repulsive_sign_control",
+    "lattice_shape": [
+      4,
+      4
+    ],
+    "mu": -2.5,
+    "n_chains": 4,
+    "n_meas_sweeps": 120,
+    "n_slices": 80,
+    "n_warmup_sweeps": 40,
+    "n_wrap": 5,
+    "precision": "fp64",
+    "run_id": "issue30_gqmc_bounded_pilot_v1",
+    "seeds": [
+      101,
+      202,
+      303,
+      404
+    ],
+    "sign_regime": "sign_free_attractive_balanced",
+    "t": 1.0,
+    "update_strategy": "woodbury_delayed_gemm"
+  },
+  "stage_labels": {
+    "GQ0_ed_and_dqmc_reference": "baseline",
+    "GQ1_woodbury_delayed_gemm": "validated_optimization",
+    "GQ2_continuous_hmc": "research_hypothesis",
+    "GQ3_fft_poisson_screened_kernel": "validated_optimization",
+    "GQ4_block_low_rank_compression": "research_hypothesis",
+    "GQ6_attractive_sign_free_and_repulsive_sign": "baseline",
+    "external_smoqydqmc_jl_and_cuda_gpu": "unsupported"
+  }
+}

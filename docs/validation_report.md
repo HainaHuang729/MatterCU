@@ -1279,3 +1279,26 @@ Sealed archive: [issue28_sc_research_cycle1_summary.json](../benchmarks/results/
 ![MatterCU Issue #29 Digital Superconductor Lab](../benchmarks/results/fig27_issue29_dsl_pilot.png)
 
 Sealed archive: [issue29_dsl_pilot_summary.json](../benchmarks/results/issue29_dsl_pilot_summary.json) (`483,193` bytes, file SHA-256 `c8b4a5bc67947d7f6c053425a931ee8e5095cfba8b588ed552c97ccf3c1d80b1`, `scientific_payload_sha256 = 603b1b520d3f6e97fad2f616372f6eae4e8b6e09de8a21a0a2b828b207704942`). [Pilot script](../benchmarks/run_issue29_dsl_pilot.py) · [Research journal](sc_research_journal.md) · [Issue #29 tests](../tests/test_issue29_digital_superconductor_lab.py)
+
+---
+
+<a id="issue30-gqmc-solver"></a>
+## 36. Issue #30 · Gravity-Inspired Quantum Many-Body Solver (`mattercu.gqmc`)
+
+Bounded implementation and reproducible validation of [Issue #30](https://github.com/HainaHuang729/NickelSim/issues/30) across Layer-0 contracts ([contracts/gqmc.py](../src/mattercu/contracts/gqmc.py)), two-sided column-pivoted QR UDT stabilization & $2N \times 2N$ block-preconditioned unequal-time Green's matrices ([stabilization.py](../src/mattercu/gqmc/stabilization.py)), `HubbardDQMCSolver` ([dqmc.py](../src/mattercu/gqmc/dqmc.py)), `ContinuousHubbardHMC` ([hmc.py](../src/mattercu/gqmc/hmc.py)), 2D FFT / off-diagonal SVD kernels ([kernels.py](../src/mattercu/gqmc/kernels.py)), CLI (`mattercu gqmc audit|run`), and pilot orchestration ([pilot.py](../src/mattercu/gqmc/pilot.py)).
+
+![MatterCU Issue #30 GQMC Pilot](../benchmarks/results/fig28_issue30_gqmc_pilot.png)
+
+### Epistemic Status & Explicit Guardrails (`GQ0–GQ6`)
+
+| Stage / Capability | Epistemic Label | Observed Verification / Guardrail |
+| --- | --- | --- |
+| `GQ0_ed_and_dqmc_reference` | `baseline` | Exact $U=0,\beta t=20$ equal/unequal-time UDT errors `7.77e-16` / `2.22e-16`; $t=0,\beta=1$ atomic $\langle n_\uparrow n_\downarrow\rangle = 0.4361 \pm 0.0231$ vs `0.4404`; `2x2` 4-chain DQMC (`dtau=0.05`) agrees with exact grand-canonical `ExactFermionCluster` ED across all 7 observables (`P_s = 0.6754 +/- 0.0223` vs ED `0.6660`, `<n> = 0.5271 +/- 0.0217` vs ED `0.5107`, $\chi_{\mathrm{pair}} = 0.9218 \pm 0.1785$ vs ED `0.9402`); half-filling Shiba `|P_s - S_CDW|` = `6.66e-16` (ED) / `0.0763 +/- 0.0450` (DQMC). |
+| `GQ1_woodbury_delayed_gemm` | `validated_optimization` | RNG-locked `2x2` parity: bit-identical HS fields, `0.00e+00` Green's diff across `full_recompute`, `sherman_morrison_rank1`, and `woodbury_delayed_gemm` (`k=4`), UDT drift `<= 8.19e-14`. On `4x4` ($\beta t=2$): `288.9 sweeps/s` (`95.0 ESS/s`, rank-1) and `238.9 sweeps/s` (`78.6 ESS/s`, delayed `k=8`) vs `5.1 sweeps/s` (`full_recompute`); on `8x8`: `46.2`/`46.7 sweeps/s` (`k=8`/`k=16`, `32.4`/`32.7 ESS/s`) vs `37.3 sweeps/s` (`rank-1`). |
+| `GQ2_continuous_hmc` | `research_hypothesis` | Analytical gradient vs central FD max error `1.28e-09`; Leapfrog/Omelyan time-reversibility `2.71e-16` / `2.64e-16` (`acc=1.000`, `2x2` $P_s = 0.6273 \pm 0.0313$ / $0.6313 \pm 0.0352$ vs ED `0.6660`). Fictitious HMC time is strictly a sampling coordinate, not physical dynamics. |
+| `GQ3_fft_poisson_screened_kernel` | `validated_optimization` | 2D periodic screened Yukawa `rfft2` vs $O(N^2)$ direct max parity error `1.22e-15`; `2.59x` speedup at `32x32` (`N=1024`, `0.212 ms -> 0.082 ms`). Applies only when explicit long-range screened terms are present. |
+| `GQ4_block_low_rank_compression` | `research_hypothesis` | `8x8` off-diagonal `16x16` SVD ranks at `tol=1e-4` (`1e-2`): metallic $U=0$ `16/16` (`15/16`), intermediate $U=-4$ `13/16` (`7/16`), gapped $U=-6$ `13/16` (`6/16`). Honestly rejects unconditional $\mathcal{H}$-matrix compression in metallic regimes. |
+| `GQ6_attractive_sign_free_and_repulsive_sign` | `baseline` | Sign-free balanced attractive `4x4` (`U=-4, mu=-2.5`): `<sign> = 1.0000`, $P_s = 0.7658 \pm 0.0199 \to 1.1205 \pm 0.0477$ and $\chi_{\mathrm{pair}} = 0.9963 \to 2.1483$ ($\beta t = 2 \to 4$), `8x8`: $P_s = 0.7563 \pm 0.0123 \to 1.5124 \pm 0.2598$. Repulsive doped `4x4` (`U=+8, mu=+2.0`): `<sign>` decays from `1.0000` ($\beta t=1$) $\to 0.9429 \pm 0.0404$ ($\beta t=2$) $\to 0.7857 \pm 0.0360$ ($\beta t=3$) $\to 0.2714 \pm 0.0821$ ($\beta t=4$). |
+| `external_smoqydqmc_jl_and_cuda_gpu` | `unsupported` | Local environment has no Julia / `SmoQyDQMC.jl` or CUDA/JAX GPU backend; anti-overclaim flags (`claims_fmm_or_gpu_eliminates_sign_problem`, `claims_imaginary_or_hmc_time_is_real_dynamics`, `claims_toy_model_solves_real_material_tc`) all enforced `False`. |
+
+Sealed archive (`7/7` checks passed in `40.29 s`, peak RSS `220.4 MiB`, deterministic same-OS replay `replay_match=True`): [issue30_gqmc_pilot_summary.json](../benchmarks/results/issue30_gqmc_pilot_summary.json) (`89,665` bytes, file SHA-256 `64e064a4b0e75bc267e73a6bd123ee5463fcb33c32a7999e9edcc5c2acd4cbcd`, `scientific_payload_sha256 = 441d4afb369f478679b0079f08499c7e657f898ebf6cf15d19129c2679ea0672`). [Pilot script](../benchmarks/run_issue30_gqmc_pilot.py) · [Research journal](sc_research_journal.md) · [Issue #30 tests](../tests/test_issue30_gqmc_solver.py)

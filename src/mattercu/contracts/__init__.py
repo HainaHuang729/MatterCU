@@ -238,6 +238,20 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
             "compute_dsl_scientific_hash",
         )
     },
+    **{
+        name: ("mattercu.contracts.gqmc", name)
+        for name in (
+            "GQMCPilotReport",
+            "GQMCStageCheck",
+            "QMCBackendSpec",
+            "QMCChainResult",
+            "QMCObservableEstimate",
+            "QMCStatus",
+            "SignRegime",
+            "UpdateStrategy",
+            "compute_gqmc_scientific_hash",
+        )
+    },
 }
 
 _SUBMODULES = frozenset(
@@ -248,6 +262,7 @@ _SUBMODULES = frozenset(
         "dsl",
         "epi",
         "geometry",
+        "gqmc",
         "mpf",
         "prediction_config",
         "quantum_solver",
