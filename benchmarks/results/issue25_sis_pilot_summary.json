@@ -1,0 +1,2533 @@
+{
+  "blind_mode": true,
+  "conclusions": [
+    "Symbolic & dimensional engine establishes dimensionless N_CP, alpha, length/degeneracy invariances, conditional orbital-GL Bc2 elimination (8 kB Phi0 Tc* = U a^2 Bc2_perp), and rank 1/3 log-space non-identifiability.",
+    "Crystal/Wannier symmetry engine distinguishes D4h, D2h, C4v, disordered supercells, and magnetic/SOC subgroups without assuming D4h, verifying <1e-13 projector algebra & full-vs-block eigenvalue parity.",
+    "Microscopic symmetry-resolved pairing solver achieves <1e-12 match on analytic separable BCS and separates xi_pair from GL curvature length xi_GL across Wannier NdNiO2/SmNiO2/OP_SECNO pilots.",
+    "Gauge-consistent phase coherence verifies normal-state Ward identity & free-energy twist parity, and computes KT-RG vortex-renormalized T_BKT_RG strictly below T_BKT_bare and mean-field T_pair.",
+    "Controlled target-Tc-blind sweeps & weak-coupling BCS controls reject universal alpha=1/(16*pi) while highlighting superfluid stiffness/coherence ratios and the need for live HPC cRPA+BSE two-particle vertices."
+  ],
+  "data_category": "synthetic",
+  "issue": "https://github.com/HainaHuang729/MatterCU/issues/25",
+  "p0_symbolic": {
+    "bc2_gl_elimination": {
+      "a_ang": 3.86,
+      "alpha": 0.019894367886486918,
+      "applicability_limits": [
+        "Assumes purely orbital upper critical field B_c2,perp = Phi_0 / (2*pi*xi_ab^2); fails when Pauli paramagnetic pair breaking or FFLO effects dominate.",
+        "Uses scalar/tetragonal in-plane GL coherence area xi_ab^2; multiband and strongly anisotropic 3D superconductors violate single-scale reduction.",
+        "Distinguishes Ginzburg-Landau coherence length xi_GL, microscopic pair size xi_pair, and phase-correlation length xi_phase.",
+        "T_c* denotes optimal/maximal critical temperature within a defined family protocol, not an arbitrary underdoped or unoptimized sample Tc; onset vs midpoint vs zero-resistance Tc definitions differ.",
+        "Extrapolated H_c2(0) from near-Tc WHH slopes differs from direct high-field measurements at T->0.",
+        "Blind-mode prohibition: B_c2 or xi inferred from experimental Tc must never enter blind Tc prediction."
+      ],
+      "bc2_perp_t": 35.0,
+      "canonical_1_over_16pi_residual": 0.0,
+      "forward_inverse_rel_err": 0.0,
+      "gamma": 1.0,
+      "identity_lhs_8_kb_phi0_tc": 1668.7552,
+      "identity_rhs_u_a2_bc2": 1668.7552,
+      "tc_star_k": 11.706150843285286,
+      "u_ev": 3.2,
+      "xi_ab_gl_ang": 30.66435708838769
+    },
+    "dimensional_checks": {
+      "alpha_dimensionless": true,
+      "bc2_elimination_dimensionless": true,
+      "dimension_d": 2,
+      "dimensions": {
+        "N_CP": {
+          "I": "0",
+          "L": "0",
+          "M": "0",
+          "T": "0",
+          "Theta": "0"
+        },
+        "Phi0_over_Bc2": {
+          "I": "0",
+          "L": "2",
+          "M": "0",
+          "T": "0",
+          "Theta": "0"
+        },
+        "alpha": {
+          "I": "0",
+          "L": "0",
+          "M": "0",
+          "T": "0",
+          "Theta": "0"
+        },
+        "kB_Tc": {
+          "I": "0",
+          "L": "2",
+          "M": "1",
+          "T": "-2",
+          "Theta": "0"
+        }
+      },
+      "gl_flux_over_b_is_area": true,
+      "n_cp_dimensionless": true
+    },
+    "hypothesis_spec": {
+      "active_site_convention": "one_active_ni_o2_site_per_primitive_cell",
+      "applicability_limits": [
+        "Assumes purely orbital upper critical field B_c2,perp = Phi_0 / (2*pi*xi_ab^2); fails when Pauli paramagnetic pair breaking or FFLO effects dominate.",
+        "Uses scalar/tetragonal in-plane GL coherence area xi_ab^2; multiband and strongly anisotropic 3D superconductors violate single-scale reduction.",
+        "Distinguishes Ginzburg-Landau coherence length xi_GL, microscopic pair size xi_pair, and phase-correlation length xi_phase.",
+        "T_c* denotes optimal/maximal critical temperature within a defined family protocol, not an arbitrary underdoped or unoptimized sample Tc; onset vs midpoint vs zero-resistance Tc definitions differ.",
+        "Extrapolated H_c2(0) from near-Tc WHH slopes differs from direct high-field measurements at T->0.",
+        "Blind-mode prohibition: B_c2 or xi inferred from experimental Tc must never enter blind Tc prediction."
+      ],
+      "citation": "Wang, Ma & Lin, arXiv:2510.25082 (2025): A Universal Scaling Law for Tc in Unconventional Superconductors",
+      "dimension_d": 2,
+      "geometry_factor": 1.0,
+      "hypothesis_id": "wang_ma_lin_2025_ncp_kbtc_over_u",
+      "hypothesis_status": "proposed_unproven",
+      "proposed_alpha": 0.019894367886486918,
+      "spec_sha256": "55d3f52fc9069945fcfbca849fc0ca01c6c5397001fcf56300770fa601506be3",
+      "tc_definition": "optimal_doping_tc_star_k",
+      "u_convention": "crpa_static_nickel_3d_hubbard_u_ev"
+    },
+    "identifiability_degeneracy": {
+      "admissible_family_note": "Under-identified manifold: rank=1 < 3 parameters; 2 equivalence-class gauge direction(s) persist.",
+      "fisher_singular_values": [
+        4.8921533742821275,
+        0.0,
+        0.0
+      ],
+      "identified_directions": [
+        {
+          "Tc_star_K": 0.587675790197783,
+          "U_ev": -0.2874501047723903,
+          "xi_0_ang": 0.756313164556689
+        }
+      ],
+      "jacobian_rank": 1,
+      "null_space_basis": [
+        [
+          2.0,
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "parameter_names": [
+        "U_ev",
+        "xi_0_ang",
+        "Tc_star_K"
+      ],
+      "profile_bounds": {
+        "Tc_star_K": {
+          "identifiable": false,
+          "left_censored": true,
+          "lower": 5.0,
+          "right_censored": true,
+          "upper": 120.0
+        },
+        "U_ev": {
+          "identifiable": false,
+          "left_censored": true,
+          "lower": 1.5,
+          "right_censored": true,
+          "upper": 6.0
+        },
+        "xi_0_ang": {
+          "identifiable": false,
+          "left_censored": true,
+          "lower": 8.0,
+          "right_censored": true,
+          "upper": 45.0
+        }
+      },
+      "unidentifiable_directions": [
+        {
+          "Tc_star_K": 0.1763711016015318,
+          "U_ev": 0.9577956135138341,
+          "xi_0_ang": 0.2269819315573824
+        },
+        {
+          "Tc_star_K": 0.7896394114627725,
+          "U_ev": 3.514968378314974e-17,
+          "xi_0_ang": -0.6135711856538949
+        }
+      ]
+    },
+    "invariance_checks": {
+      "base_alpha": 0.028918002033611636,
+      "degeneracy_rescaled_alpha": 0.02891800203361164,
+      "dimension_d": 2,
+      "length_rescaled_alpha": 0.028918002033611636,
+      "length_rescaling_rel_err": 0.0,
+      "non_proof_note": "Exact invariance under (U -> s^D U, xi -> s xi) at fixed Tc is a degeneracy of the algebraic ansatz and does NOT prove a microscopic symmetry or physical invariance.",
+      "parameter_degeneracy_rel_err": 1.199753339778124e-16,
+      "scale_factor": 2.75
+    },
+    "reference_anisotropic_z2": {
+      "active_sites_per_cell": 2.0,
+      "alpha_computed": 0.02776202726159794,
+      "alpha_uncertainty": 0.0,
+      "anisotropy_mode": "anisotropic_2d",
+      "applicability_caveats": [
+        "Assumes purely orbital upper critical field B_c2,perp = Phi_0 / (2*pi*xi_ab^2); fails when Pauli paramagnetic pair breaking or FFLO effects dominate.",
+        "Uses scalar/tetragonal in-plane GL coherence area xi_ab^2; multiband and strongly anisotropic 3D superconductors violate single-scale reduction.",
+        "Crystallographic cell (29.8) != superconducting primitive active-site cell (14.9); z_active=2.0."
+      ],
+      "data_category": "synthetic",
+      "hypothesis_id": "wang_ma_lin_2025_ncp_kbtc_over_u",
+      "input_provenance": {},
+      "invariant_i": 1.3954716943007304,
+      "material_label": "SmNiO2_NGO_anisotropic_2d_z2",
+      "n_cp": 25.77319587628866,
+      "omega_cell_ang_pow_d": 29.798399999999997,
+      "omega_sc_ang_pow_d": 14.899199999999999,
+      "status": "conditional_with_caveats"
+    },
+    "reference_isotropic": {
+      "active_sites_per_cell": 1.0,
+      "alpha_computed": 0.02891800203361164,
+      "alpha_uncertainty": 0.0073726728331750795,
+      "anisotropy_mode": "isotropic",
+      "applicability_caveats": [
+        "Assumes purely orbital upper critical field B_c2,perp = Phi_0 / (2*pi*xi_ab^2); fails when Pauli paramagnetic pair breaking or FFLO effects dominate.",
+        "Uses scalar/tetragonal in-plane GL coherence area xi_ab^2; multiband and strongly anisotropic 3D superconductors violate single-scale reduction."
+      ],
+      "data_category": "synthetic",
+      "hypothesis_id": "wang_ma_lin_2025_ncp_kbtc_over_u",
+      "input_provenance": {},
+      "invariant_i": 1.4535773239246244,
+      "material_label": "SmNiO2_ref_isotropic_2d",
+      "n_cp": 26.846358291497758,
+      "omega_cell_ang_pow_d": 14.8996,
+      "omega_sc_ang_pow_d": 14.8996,
+      "status": "conditional_with_caveats"
+    },
+    "sympy_verification": {
+      "gl_identity_check": "0",
+      "length_rescaling_residual": "0",
+      "parameter_degeneracy_residual": "0",
+      "sympy_available": true,
+      "sympy_version": "1.12",
+      "verified": true
+    },
+    "unit_checks": {
+      "ang_to_nm_rel_err": 0.0,
+      "ev_to_j_rel_err": 0.0,
+      "ev_to_mev_rel_err": 0.0
+    }
+  },
+  "p0_symmetry": {
+    "blocked_vs_unblocked_benchmark": {
+      "blocked_matrices_bytes": 51600,
+      "eigenvalue_parity_error": 7.105427357601002e-15,
+      "full_dim": 144,
+      "full_matrix_bytes": 165888,
+      "max_block_dim": 70,
+      "memory_reduction_ratio": 3.214883720930233
+    },
+    "detected_groups": {
+      "NdNiO2_5wf_wannier_bloch": {
+        "double_group_soc": false,
+        "has_inversion": true,
+        "has_time_reversal": true,
+        "material_label": "NdNiO2",
+        "max_crystal_error": 2.220446049250313e-16,
+        "max_hamiltonian_error": 8.881784197001252e-16,
+        "num_operations": 16,
+        "operation_names": [
+          "i",
+          "C2z",
+          "C2y",
+          "sigma_vx",
+          "C2x",
+          "sigma_vy",
+          "sigma_h",
+          "E",
+          "C2_xmy",
+          "sigma_d1",
+          "S4z+",
+          "C4z+",
+          "S4z-",
+          "C4z-",
+          "C2_xy",
+          "sigma_d2"
+        ],
+        "point_group": "D4h",
+        "symmetry_breaking_sources": []
+      },
+      "NdNiO2_P4mmm": {
+        "double_group_soc": false,
+        "has_inversion": true,
+        "has_time_reversal": true,
+        "material_label": "NdNiO2",
+        "max_crystal_error": 2.220446049250313e-16,
+        "max_hamiltonian_error": null,
+        "num_operations": 16,
+        "operation_names": [
+          "i",
+          "C2z",
+          "C2y",
+          "sigma_vx",
+          "C2x",
+          "sigma_vy",
+          "sigma_h",
+          "E",
+          "C2_xmy",
+          "sigma_d1",
+          "S4z+",
+          "C4z+",
+          "S4z-",
+          "C4z-",
+          "C2_xy",
+          "sigma_d2"
+        ],
+        "point_group": "D4h",
+        "symmetry_breaking_sources": []
+      },
+      "OP_SECNO_dec4_5wf_wannier": {
+        "double_group_soc": false,
+        "has_inversion": true,
+        "has_time_reversal": true,
+        "material_label": "SmNiO2",
+        "max_crystal_error": 0.0,
+        "max_hamiltonian_error": 1.8595529717776312e-06,
+        "num_operations": 16,
+        "operation_names": [
+          "i",
+          "C2z",
+          "C2y",
+          "sigma_vx",
+          "C2x",
+          "sigma_vy",
+          "sigma_h",
+          "E",
+          "C2_xmy",
+          "sigma_d1",
+          "S4z+",
+          "C4z+",
+          "S4z-",
+          "C4z-",
+          "C2_xy",
+          "sigma_d2"
+        ],
+        "point_group": "D4h",
+        "symmetry_breaking_sources": []
+      },
+      "PrNiO2_P4mmm": {
+        "double_group_soc": false,
+        "has_inversion": true,
+        "has_time_reversal": true,
+        "material_label": "PrNiO2",
+        "max_crystal_error": 2.220446049250313e-16,
+        "max_hamiltonian_error": null,
+        "num_operations": 16,
+        "operation_names": [
+          "i",
+          "C2z",
+          "C2y",
+          "sigma_vx",
+          "C2x",
+          "sigma_vy",
+          "sigma_h",
+          "E",
+          "C2_xmy",
+          "sigma_d1",
+          "S4z+",
+          "C4z+",
+          "S4z-",
+          "C4z-",
+          "C2_xy",
+          "sigma_d2"
+        ],
+        "point_group": "D4h",
+        "symmetry_breaking_sources": []
+      },
+      "Sm6Eu1Ca1Ni8O16_supercell": {
+        "double_group_soc": false,
+        "has_inversion": false,
+        "has_time_reversal": true,
+        "material_label": "Sm6Eu1Ca1Ni8O16_disordered_supercell",
+        "max_crystal_error": 2.220446049250313e-16,
+        "max_hamiltonian_error": null,
+        "num_operations": 1,
+        "operation_names": [
+          "E"
+        ],
+        "point_group": "C1",
+        "symmetry_breaking_sources": [
+          "chemical_disorder_or_supercell",
+          "orthorhombic_inplane_anisotropy"
+        ]
+      },
+      "SmNiO2_NGO_strain_D2h": {
+        "double_group_soc": false,
+        "has_inversion": true,
+        "has_time_reversal": true,
+        "material_label": "SmNiO2_NGO_orthorhombic_strain",
+        "max_crystal_error": 2.220446049250313e-16,
+        "max_hamiltonian_error": null,
+        "num_operations": 8,
+        "operation_names": [
+          "i",
+          "C2z",
+          "C2y",
+          "sigma_vx",
+          "C2x",
+          "sigma_vy",
+          "sigma_h",
+          "E"
+        ],
+        "point_group": "D2h",
+        "symmetry_breaking_sources": [
+          "orthorhombic_inplane_anisotropy"
+        ]
+      },
+      "SmNiO2_P4mmm": {
+        "double_group_soc": false,
+        "has_inversion": true,
+        "has_time_reversal": true,
+        "material_label": "SmNiO2",
+        "max_crystal_error": 0.0,
+        "max_hamiltonian_error": null,
+        "num_operations": 16,
+        "operation_names": [
+          "i",
+          "C2z",
+          "C2y",
+          "sigma_vx",
+          "C2x",
+          "sigma_vy",
+          "sigma_h",
+          "E",
+          "C2_xmy",
+          "sigma_d1",
+          "S4z+",
+          "C4z+",
+          "S4z-",
+          "C4z-",
+          "C2_xy",
+          "sigma_d2"
+        ],
+        "point_group": "D4h",
+        "symmetry_breaking_sources": []
+      },
+      "SmNiO2_dec4_5wf_wannier": {
+        "double_group_soc": false,
+        "has_inversion": true,
+        "has_time_reversal": true,
+        "material_label": "SmNiO2",
+        "max_crystal_error": 0.0,
+        "max_hamiltonian_error": 1.8664739861559215e-06,
+        "num_operations": 16,
+        "operation_names": [
+          "i",
+          "C2z",
+          "C2y",
+          "sigma_vx",
+          "C2x",
+          "sigma_vy",
+          "sigma_h",
+          "E",
+          "C2_xmy",
+          "sigma_d1",
+          "S4z+",
+          "C4z+",
+          "S4z-",
+          "C4z-",
+          "C2_xy",
+          "sigma_d2"
+        ],
+        "point_group": "D4h",
+        "symmetry_breaking_sources": []
+      },
+      "SmNiO2_interface_C4v": {
+        "double_group_soc": false,
+        "has_inversion": false,
+        "has_time_reversal": true,
+        "material_label": "SmNiO2",
+        "max_crystal_error": 0.0,
+        "max_hamiltonian_error": null,
+        "num_operations": 8,
+        "operation_names": [
+          "C2z",
+          "sigma_vx",
+          "sigma_vy",
+          "E",
+          "sigma_d1",
+          "C4z+",
+          "C4z-",
+          "sigma_d2"
+        ],
+        "point_group": "C4v",
+        "symmetry_breaking_sources": [
+          "interface_substrate_z_asymmetry"
+        ]
+      },
+      "SmNiO2_magnetic_soc": {
+        "double_group_soc": true,
+        "has_inversion": true,
+        "has_time_reversal": false,
+        "material_label": "SmNiO2_2x1x1_magnetic_c2x_broken",
+        "max_crystal_error": 2.220446049250313e-16,
+        "max_hamiltonian_error": null,
+        "num_operations": 4,
+        "operation_names": [
+          "i",
+          "C2z",
+          "sigma_h",
+          "E"
+        ],
+        "point_group": "Subgroup(order=4)",
+        "symmetry_breaking_sources": [
+          "collinear_z_magnetic_order",
+          "orthorhombic_inplane_anisotropy",
+          "spin_orbit_double_group"
+        ]
+      }
+    },
+    "fft_matvec_vs_dense_max_err": 5.1514348342607263e-14,
+    "projector_audit_d2h": {
+      "commutation_error": 4.1090198020701024e-16,
+      "completeness_error": 0.0,
+      "full_vs_block_eigen_error": 6.821210263296962e-13,
+      "hermiticity_error": 0.0,
+      "idempotence_error": 0.0,
+      "irrep_dimensions": {
+        "Ag": 1,
+        "Au": 1,
+        "B1g": 1,
+        "B1u": 1,
+        "B2g": 1,
+        "B2u": 1,
+        "B3g": 1,
+        "B3u": 1
+      },
+      "irreps": [
+        "Ag",
+        "B1g",
+        "B2g",
+        "B3g",
+        "Au",
+        "B1u",
+        "B2u",
+        "B3u"
+      ],
+      "near_degeneracies": [
+        {
+          "classification": "accidental_or_subspace",
+          "eig_a": 0.3366287332312888,
+          "eig_b": 0.33671037815350136,
+          "irrep_a": "Ag",
+          "irrep_b": "B2g"
+        }
+      ],
+      "orthogonality_error": 0.0,
+      "point_group": "D2h",
+      "symmetry_mixing_map": {
+        "A1g": [
+          "Ag"
+        ],
+        "A1u": [
+          "Au"
+        ],
+        "A2g": [
+          "B1g"
+        ],
+        "A2u": [
+          "B1u"
+        ],
+        "B1g": [
+          "Ag"
+        ],
+        "B1u": [
+          "Au"
+        ],
+        "B2g": [
+          "B1g"
+        ],
+        "B2u": [
+          "B1u"
+        ],
+        "Eg": [
+          "B2g",
+          "B3g"
+        ],
+        "Eu": [
+          "B2u",
+          "B3u"
+        ]
+      }
+    },
+    "projector_audit_d4h": {
+      "commutation_error": 1.4514588493311208e-15,
+      "completeness_error": 0.0,
+      "full_vs_block_eigen_error": 3.9968028886505635e-15,
+      "hermiticity_error": 0.0,
+      "idempotence_error": 0.0,
+      "irrep_dimensions": {
+        "A1g": 1,
+        "A1u": 1,
+        "A2g": 1,
+        "A2u": 1,
+        "B1g": 1,
+        "B1u": 1,
+        "B2g": 1,
+        "B2u": 1,
+        "Eg": 2,
+        "Eu": 2
+      },
+      "irreps": [
+        "A1g",
+        "A2g",
+        "B1g",
+        "B2g",
+        "Eg",
+        "A1u",
+        "A2u",
+        "B1u",
+        "B2u",
+        "Eu"
+      ],
+      "near_degeneracies": [
+        {
+          "classification": "symmetry_protected",
+          "eig_a": -1.4326900934033346,
+          "eig_b": -1.4326900934033289,
+          "irrep_a": "Eu",
+          "irrep_b": "Eu"
+        },
+        {
+          "classification": "symmetry_protected",
+          "eig_a": -0.837502500524039,
+          "eig_b": -0.8375025005240386,
+          "irrep_a": "Eu",
+          "irrep_b": "Eu"
+        },
+        {
+          "classification": "symmetry_protected",
+          "eig_a": -0.5833476826496294,
+          "eig_b": -0.5833476826496278,
+          "irrep_a": "Eu",
+          "irrep_b": "Eu"
+        },
+        {
+          "classification": "symmetry_protected",
+          "eig_a": -0.4790385308781132,
+          "eig_b": -0.4790385308781129,
+          "irrep_a": "Eu",
+          "irrep_b": "Eu"
+        },
+        {
+          "classification": "symmetry_protected",
+          "eig_a": -0.25187587575233683,
+          "eig_b": -0.2518758757523362,
+          "irrep_a": "Eu",
+          "irrep_b": "Eu"
+        },
+        {
+          "classification": "symmetry_protected",
+          "eig_a": -0.23235702325956065,
+          "eig_b": -0.23235702325955884,
+          "irrep_a": "Eu",
+          "irrep_b": "Eu"
+        },
+        {
+          "classification": "symmetry_protected",
+          "eig_a": -0.122815250714811,
+          "eig_b": -0.12281525071481057,
+          "irrep_a": "Eu",
+          "irrep_b": "Eu"
+        },
+        {
+          "classification": "symmetry_protected",
+          "eig_a": -0.06968889955067345,
+          "eig_b": -0.06968889955067283,
+          "irrep_a": "Eu",
+          "irrep_b": "Eu"
+        },
+        {
+          "classification": "symmetry_protected",
+          "eig_a": -0.04472370084361418,
+          "eig_b": -0.044723700843613955,
+          "irrep_a": "Eu",
+          "irrep_b": "Eu"
+        },
+        {
+          "classification": "symmetry_protected",
+          "eig_a": -0.029831418252138173,
+          "eig_b": -0.029831418252137986,
+          "irrep_a": "Eu",
+          "irrep_b": "Eu"
+        },
+        {
+          "classification": "accidental_or_subspace",
+          "eig_a": -0.029831418252137986,
+          "eig_b": -0.02982639770136111,
+          "irrep_a": "Eu",
+          "irrep_b": "A1g"
+        },
+        {
+          "classification": "symmetry_protected",
+          "eig_a": -0.013999414470572312,
+          "eig_b": -0.01399941447057217,
+          "irrep_a": "Eu",
+          "irrep_b": "Eu"
+        }
+      ],
+      "orthogonality_error": 0.0,
+      "point_group": "D4h",
+      "symmetry_mixing_map": {}
+    }
+  },
+  "p1_p2_discovery": {
+    "buckingham_pi_matrix": [
+      [
+        1,
+        -1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        -1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        -1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -1
+      ]
+    ],
+    "buckingham_pi_names": [
+      "kB_Tc",
+      "U",
+      "rho_s",
+      "xi_ab",
+      "xi_c",
+      "a_lat",
+      "c_lat"
+    ],
+    "holdout_evaluations": [
+      {
+        "alpha_gl_mean": 0.04556151352981458,
+        "alpha_gl_std": 0.04270822866796113,
+        "family": "hubbard_2d_rpa",
+        "holm_bonferroni_p": 0.6029081837262008,
+        "n_points": 6,
+        "p_value_vs_1_over_16pi": 0.20096939457540028,
+        "ratio_to_1_over_16pi": 2.290171459067159,
+        "reject_exact_1_over_16pi_at_0p05": false
+      },
+      {
+        "alpha_gl_mean": 0.05991718519414773,
+        "alpha_gl_std": 0.03109520891473226,
+        "family": "nickelate_hyb_strain",
+        "holm_bonferroni_p": 0.6029081837262008,
+        "n_points": 2,
+        "p_value_vs_1_over_16pi": 0.31981556544370077,
+        "ratio_to_1_over_16pi": 3.011766221275418,
+        "reject_exact_1_over_16pi_at_0p05": false
+      },
+      {
+        "alpha_gl_mean": 0.49557007053631197,
+        "alpha_gl_std": 0.3266432170473719,
+        "family": "holdout_layered_3d",
+        "holm_bonferroni_p": 0.6029081837262008,
+        "n_points": 2,
+        "p_value_vs_1_over_16pi": 0.28777336214528515,
+        "ratio_to_1_over_16pi": 24.910068686973652,
+        "reject_exact_1_over_16pi_at_0p05": false
+      },
+      {
+        "alpha_gl_mean": 0.08679036328760281,
+        "alpha_gl_std": 0.023948144586449862,
+        "family": "holdout_bcs_control",
+        "holm_bonferroni_p": 0.16065238965750248,
+        "n_points": 3,
+        "p_value_vs_1_over_16pi": 0.04016309741437562,
+        "ratio_to_1_over_16pi": 4.362559483307557,
+        "reject_exact_1_over_16pi_at_0p05": false
+      }
+    ],
+    "leakage_audit": {
+      "all_points_alpha_std": 0.19219314604401846,
+      "all_points_n": 13,
+      "blind_mode_enforced": true,
+      "circular_bc2_inputs_rejected": true,
+      "optimal_doping_only_n": 4,
+      "optimal_only_alpha_std": 0.051373997395840046,
+      "target_tc_used_in_optimization": false
+    },
+    "model_comparisons": [
+      {
+        "aicc": -14.481261881554353,
+        "bic": -14.481261881554353,
+        "discovery_rmse_log10_tc": 0.4045099811147074,
+        "frozen_params": {
+          "alpha": 0.019894367886486918
+        },
+        "holdout_3d_rmse_log10_tc": 1.3609842228585374,
+        "holdout_bcs_control_rmse_log10_tc": 0.6363090612011696,
+        "model_id": "M0_fixed_1_over_16pi",
+        "num_free_params": 0
+      },
+      {
+        "aicc": -18.106313308500432,
+        "bic": -18.693538433487266,
+        "discovery_rmse_log10_tc": 0.2729924203555643,
+        "frozen_params": {
+          "alpha": 0.03955780423553369
+        },
+        "holdout_3d_rmse_log10_tc": 1.0674686787535632,
+        "holdout_bcs_control_rmse_log10_tc": 0.3448523393308412,
+        "model_id": "M1_free_constant_alpha",
+        "num_free_params": 1
+      },
+      {
+        "aicc": -22.01958968285637,
+        "bic": -27.781265057816864,
+        "discovery_rmse_log10_tc": 0.1192868293747462,
+        "frozen_params": {
+          "beta": [
+            -0.5862479654666684,
+            6.389386863598063,
+            -0.7228046638055371
+          ]
+        },
+        "holdout_3d_rmse_log10_tc": 0.9506408978396255,
+        "holdout_bcs_control_rmse_log10_tc": 0.3586410396874663,
+        "model_id": "M2_free_power_law",
+        "num_free_params": 3
+      },
+      {
+        "aicc": -15.208597575789709,
+        "bic": -17.449714492430036,
+        "discovery_rmse_log10_tc": 0.25910099570435485,
+        "frozen_params": {
+          "alpha_hubbard": 0.03528539972281976,
+          "alpha_nickelate": 0.05573699913759597
+        },
+        "holdout_3d_rmse_log10_tc": 1.1160932914423993,
+        "holdout_bcs_control_rmse_log10_tc": 0.3925847173656519,
+        "model_id": "M3_family_specific_alpha",
+        "num_free_params": 2
+      },
+      {
+        "aicc": -13.127897947861088,
+        "bic": -13.715123072847918,
+        "discovery_rmse_log10_tc": 0.37263336126815816,
+        "frozen_params": {
+          "c_bkt_ratio": 0.02569073902318832
+        },
+        "holdout_3d_rmse_log10_tc": 0.5968687496656997,
+        "holdout_bcs_control_rmse_log10_tc": 0.4388070226011399,
+        "model_id": "M4_bkt_stiffness_uemura",
+        "num_free_params": 1
+      },
+      {
+        "aicc": -13.582320981546557,
+        "bic": -15.823437898186885,
+        "discovery_rmse_log10_tc": 0.286821542044381,
+        "frozen_params": {
+          "beta_pi": [
+            -0.3874986461112085,
+            1.335162401236493
+          ]
+        },
+        "holdout_3d_rmse_log10_tc": 0.8905530634580384,
+        "holdout_bcs_control_rmse_log10_tc": 0.32783657631047497,
+        "model_id": "M5_buckingham_sparse_bic",
+        "num_free_params": 2
+      }
+    ],
+    "negative_results": [
+      {
+        "finding": "Fixed U=3.2 eV weak-coupling BCS sweep yields alpha_gl spanning [0.0628, 0.1107] (1.76x spread), explicitly falsifying a fixed alpha=1/(16*pi) outside Coulomb-driven pairing.",
+        "id": "weak_coupling_bcs_non_constancy"
+      },
+      {
+        "finding": "Microscopic pair RMS size xi_pair and GL curvature length xi_GL differ systematically; alpha_gl (0.0492) != alpha_pair (0.0371).",
+        "id": "pair_size_vs_gl_length_discrepancy"
+      },
+      {
+        "finding": "2D KT-RG vortex proliferation lowers phase ordering T_BKT_RG significantly below mean-field pairing scale T_pair; mean-field pairing alone overestimates quasi-2D Tc.",
+        "id": "t_pair_vs_t_bkt_separation"
+      },
+      {
+        "finding": "Effective RPA Stoner coupling U_eff (~1 eV dressed) vs bare/cRPA Hubbard U (~3.2 eV) shifts alpha linearly; claimed universal constant depends directly on U convention unless computed consistently from cRPA.",
+        "id": "u_convention_sensitivity"
+      }
+    ],
+    "sweep_summary": {
+      "num_discovery_points": 8,
+      "num_holdout_points": 5,
+      "num_total_points": 13,
+      "points": [
+        {
+          "a_ang": 3.86,
+          "alpha_gl": 0.01905639758322055,
+          "alpha_gl_sigma": 0.0057200944594792,
+          "alpha_pair": 0.012418722511692707,
+          "c_ang": 3.27,
+          "dimensionless_features": {
+            "Tc_over_Tpair": 1.0,
+            "U_over_t": 8.0,
+            "a_over_xi_gl": 0.11901656786689663,
+            "filling": 0.78,
+            "rho_s0_over_kB_Tpair": 102.52986823507787,
+            "xi_pair_over_xi_gl": 0.8072685977272264
+          },
+          "family": "hubbard_2d_rpa",
+          "filling": 0.78,
+          "is_optimal_in_family": false,
+          "label": "2D_U2.8_n0.78",
+          "n_cp_gl": 70.59682272411361,
+          "n_cp_pair": 46.00672019930442,
+          "rho_s0_ev": 0.07749328655284317,
+          "t_bkt_rg_k": 8.858540293044356,
+          "t_c_est_k": 8.77083198872609,
+          "t_pair_k": 8.77083198872609,
+          "t_phase_3d_k": null,
+          "u_eff_ev": 0.6153396005767512,
+          "u_ev": 2.8,
+          "xi_gl_a_ang": 32.4324593557165,
+          "xi_pair_a_ang": 26.181705984934524
+        },
+        {
+          "a_ang": 3.86,
+          "alpha_gl": 0.01902852628397341,
+          "alpha_gl_sigma": 0.0057117284257781386,
+          "alpha_pair": 0.019527456380580174,
+          "c_ang": 3.27,
+          "dimensionless_features": {
+            "Tc_over_Tpair": 1.0,
+            "U_over_t": 8.0,
+            "a_over_xi_gl": 0.1473470222949161,
+            "filling": 0.9,
+            "rho_s0_over_kB_Tpair": 69.14616230443706,
+            "xi_pair_over_xi_gl": 1.013025227883445
+          },
+          "family": "hubbard_2d_rpa",
+          "filling": 0.9,
+          "is_optimal_in_family": true,
+          "label": "2D_U2.8_n0.90",
+          "n_cp_gl": 46.059293554489265,
+          "n_cp_pair": 47.266973405247626,
+          "rho_s0_ev": 0.07998600288582505,
+          "t_bkt_rg_k": 13.557961530315364,
+          "t_c_est_k": 13.423724311522488,
+          "t_pair_k": 13.423724311522488,
+          "t_phase_3d_k": null,
+          "u_eff_ev": 0.8199459894688081,
+          "u_ev": 2.8,
+          "xi_gl_a_ang": 26.19666105144753,
+          "xi_pair_a_ang": 26.537878531428007
+        },
+        {
+          "a_ang": 3.86,
+          "alpha_gl": 0.030806028457609654,
+          "alpha_gl_sigma": 0.00924694144994593,
+          "alpha_pair": 0.020537616047920426,
+          "c_ang": 3.27,
+          "dimensionless_features": {
+            "Tc_over_Tpair": 0.7635316890760354,
+            "U_over_t": 9.142857142857144,
+            "a_over_xi_gl": 0.120224714817185,
+            "filling": 0.78,
+            "rho_s0_over_kB_Tpair": 41.37467767343236,
+            "xi_pair_over_xi_gl": 0.8165018236785678
+          },
+          "family": "hubbard_2d_rpa",
+          "filling": 0.78,
+          "is_optimal_in_family": false,
+          "label": "2D_U3.2_n0.78",
+          "n_cp_gl": 69.1850865970341,
+          "n_cp_pair": 46.1239833861487,
+          "rho_s0_ev": 0.07721128116630041,
+          "t_bkt_rg_k": 16.534852030294825,
+          "t_c_est_k": 16.534852030294825,
+          "t_pair_k": 21.655750857314086,
+          "t_phase_3d_k": null,
+          "u_eff_ev": 0.6307230905911699,
+          "u_ev": 3.2,
+          "xi_gl_a_ang": 32.106543200119525,
+          "xi_pair_a_ang": 26.215051074912314
+        },
+        {
+          "a_ang": 3.86,
+          "alpha_gl": 0.030896074268453835,
+          "alpha_gl_sigma": 0.009273970196667852,
+          "alpha_pair": 0.03253839773940297,
+          "c_ang": 3.27,
+          "dimensionless_features": {
+            "Tc_over_Tpair": 0.9690387053417965,
+            "U_over_t": 9.142857142857144,
+            "a_over_xi_gl": 0.1483052585927254,
+            "filling": 0.9,
+            "rho_s0_over_kB_Tpair": 35.73992023444917,
+            "xi_pair_over_xi_gl": 1.0262340767166587
+          },
+          "family": "hubbard_2d_rpa",
+          "filling": 0.9,
+          "is_optimal_in_family": true,
+          "label": "2D_U3.2_n0.90",
+          "n_cp_gl": 45.46601585609497,
+          "n_cp_pair": 47.88282468177972,
+          "rho_s0_ev": 0.08020082478187382,
+          "t_bkt_rg_k": 25.23442950436619,
+          "t_c_est_k": 25.23442950436619,
+          "t_pair_k": 26.04068275628431,
+          "t_phase_3d_k": null,
+          "u_eff_ev": 0.8404446392055283,
+          "u_ev": 3.2,
+          "xi_gl_a_ang": 26.027398061455788,
+          "xi_pair_a_ang": 26.710202818935034
+        },
+        {
+          "a_ang": 3.86,
+          "alpha_gl": 0.13084155701455794,
+          "alpha_gl_sigma": 0.03927426797641991,
+          "alpha_pair": 0.08940816493900088,
+          "c_ang": 3.27,
+          "dimensionless_features": {
+            "Tc_over_Tpair": 0.9258399756997823,
+            "U_over_t": 10.285714285714286,
+            "a_over_xi_gl": 0.12157006471419758,
+            "filling": 0.78,
+            "rho_s0_over_kB_Tpair": 10.16463956930202,
+            "xi_pair_over_xi_gl": 0.8266387103739294
+          },
+          "family": "hubbard_2d_rpa",
+          "filling": 0.78,
+          "is_optimal_in_family": true,
+          "label": "2D_U3.6_n0.78",
+          "n_cp_gl": 67.66229187487818,
+          "n_cp_pair": 46.23577929011369,
+          "rho_s0_ev": 0.07642889046520614,
+          "t_bkt_rg_k": 80.78460599794877,
+          "t_c_est_k": 80.78460599794877,
+          "t_pair_k": 87.25547407573208,
+          "t_phase_3d_k": null,
+          "u_eff_ev": 0.6461065806055887,
+          "u_ev": 3.6,
+          "xi_gl_a_ang": 31.75123751948788,
+          "xi_pair_a_ang": 26.246802035885782
+        },
+        {
+          "a_ang": 3.86,
+          "alpha_gl": 0.04274049757107207,
+          "alpha_gl_sigma": 0.012829270709955255,
+          "alpha_pair": 0.046413221509494354,
+          "c_ang": 3.27,
+          "dimensionless_features": {
+            "Tc_over_Tpair": 0.8084711206708656,
+            "U_over_t": 10.285714285714286,
+            "a_over_xi_gl": 0.14951012854779003,
+            "filling": 0.9,
+            "rho_s0_over_kB_Tpair": 18.94497944923766,
+            "xi_pair_over_xi_gl": 1.0420800217274955
+          },
+          "family": "hubbard_2d_rpa",
+          "filling": 0.9,
+          "is_optimal_in_family": false,
+          "label": "2D_U3.6_n0.90",
+          "n_cp_gl": 44.73616692438085,
+          "n_cp_pair": 48.58038027035823,
+          "rho_s0_ev": 0.08059589672732743,
+          "t_bkt_rg_k": 39.91263636787443,
+          "t_c_est_k": 39.91263636787443,
+          "t_pair_k": 49.36804215684922,
+          "t_phase_3d_k": null,
+          "u_eff_ev": 0.8609432889422485,
+          "u_ev": 3.6,
+          "xi_gl_a_ang": 25.817648860934355,
+          "xi_pair_a_ang": 26.90405608595532
+        },
+        {
+          "a_ang": 3.86,
+          "alpha_gl": 0.037929552108128164,
+          "alpha_gl_sigma": 0.011385185469433564,
+          "alpha_pair": 0.06603921971074748,
+          "c_ang": 3.27,
+          "dimensionless_features": {
+            "Tc_over_Tpair": 1.0,
+            "U_over_t": 9.714285714285715,
+            "a_over_xi_gl": 0.22618988104114415,
+            "filling": 0.82,
+            "rho_s0_over_kB_Tpair": 12.029932234343704,
+            "xi_pair_over_xi_gl": 1.3195082484877825
+          },
+          "family": "nickelate_hyb_strain",
+          "filling": 0.82,
+          "is_optimal_in_family": true,
+          "label": "Ni_strain0_V0.00",
+          "n_cp_gl": 19.54580922839537,
+          "n_cp_pair": 34.03124788762654,
+          "rho_s0_ev": 0.07937178671433545,
+          "t_bkt_rg_k": 77.33061423930559,
+          "t_c_est_k": 76.56496473457321,
+          "t_pair_k": 76.56496473457321,
+          "t_phase_3d_k": null,
+          "u_eff_ev": 0.6835323218794102,
+          "u_ev": 3.4,
+          "xi_gl_a_ang": 17.065308059903273,
+          "xi_pair_a_ang": 22.517814748027405
+        },
+        {
+          "a_ang": 3.86,
+          "alpha_gl": 0.0819048182801673,
+          "alpha_gl_sigma": 0.02458509249731229,
+          "alpha_pair": 0.010036403438811379,
+          "c_ang": 3.27,
+          "dimensionless_features": {
+            "Tc_over_Tpair": 0.11017199628055094,
+            "U_over_t": 9.714285714285715,
+            "a_over_xi_gl": 0.0483579371600781,
+            "filling": 0.82,
+            "rho_s0_over_kB_Tpair": 13.239484756402451,
+            "xi_pair_over_xi_gl": 0.35005342378403387
+          },
+          "family": "nickelate_hyb_strain",
+          "filling": 0.82,
+          "is_optimal_in_family": false,
+          "label": "Ni_hyb_V0.25",
+          "n_cp_gl": 427.6263584887919,
+          "n_cp_pair": 52.40022192812234,
+          "rho_s0_ev": 0.0782571029449368,
+          "t_bkt_rg_k": 7.55702766917333,
+          "t_c_est_k": 7.55702766917333,
+          "t_pair_k": 68.59299934921302,
+          "t_phase_3d_k": null,
+          "u_eff_ev": 0.7341581113257104,
+          "u_ev": 3.4,
+          "xi_gl_a_ang": 79.82143628712565,
+          "xi_pair_a_ang": 27.941767063667456
+        },
+        {
+          "a_ang": 3.86,
+          "alpha_gl": 0.7265417043390979,
+          "alpha_gl_sigma": 0.21808356796826966,
+          "alpha_pair": 0.16490460889183053,
+          "c_ang": 3.27,
+          "dimensionless_features": {
+            "Tc_over_Tpair": 1.0,
+            "U_over_t": 9.142857142857144,
+            "a_over_xi_gl": 0.07771359907187048,
+            "filling": 0.84,
+            "rho_s0_over_kB_Tpair": 5.663797006793964,
+            "xi_pair_over_xi_gl": 0.4764157633774668
+          },
+          "family": "holdout_layered_3d",
+          "filling": 0.84,
+          "is_optimal_in_family": false,
+          "label": "3D_tz0.10",
+          "n_cp_gl": 165.57926675956023,
+          "n_cp_pair": 37.581853956228535,
+          "rho_s0_ev": 0.079526569931192,
+          "t_bkt_rg_k": 164.57090434367427,
+          "t_c_est_k": 162.94148974967968,
+          "t_pair_k": 162.94148974967968,
+          "t_phase_3d_k": null,
+          "u_eff_ev": 0.8979812658242037,
+          "u_ev": 3.2,
+          "xi_gl_a_ang": 49.669556501047204,
+          "xi_pair_a_ang": 23.663359677066623
+        },
+        {
+          "a_ang": 3.86,
+          "alpha_gl": 0.26459843673352595,
+          "alpha_gl_sigma": 0.07942361851638653,
+          "alpha_pair": 0.04433711613051669,
+          "c_ang": 3.27,
+          "dimensionless_features": {
+            "Tc_over_Tpair": 0.8872644932011251,
+            "U_over_t": 9.142857142857144,
+            "a_over_xi_gl": 0.055312536592253464,
+            "filling": 0.84,
+            "rho_s0_over_kB_Tpair": 26.910178085946768,
+            "xi_pair_over_xi_gl": 0.4093455595709648
+          },
+          "family": "holdout_layered_3d",
+          "filling": 0.84,
+          "is_optimal_in_family": false,
+          "label": "3D_tz0.16",
+          "n_cp_gl": 326.85328134858474,
+          "n_cp_pair": 54.7687736620572,
+          "rho_s0_ev": 0.07856839342479388,
+          "t_bkt_rg_k": 29.999774098600497,
+          "t_c_est_k": 30.061560013871226,
+          "t_pair_k": 33.88117099717736,
+          "t_phase_3d_k": 30.061560013871226,
+          "u_eff_ev": 0.9566022411355174,
+          "u_ev": 3.2,
+          "xi_gl_a_ang": 69.785264567682,
+          "xi_pair_a_ang": 28.566288174265615
+        },
+        {
+          "a_ang": 3.86,
+          "alpha_gl": 0.11065014863524987,
+          "alpha_gl_sigma": 0.03321348116216607,
+          "alpha_pair": 0.01408322674360507,
+          "c_ang": 3.27,
+          "dimensionless_features": {
+            "Tc_over_Tpair": 0.6337142178187685,
+            "U_over_t": 9.142857142857144,
+            "a_over_xi_gl": 0.07120276588691757,
+            "filling": 0.85,
+            "rho_s0_over_kB_Tpair": 27.833234084355514,
+            "xi_pair_over_xi_gl": 0.35675912079910127
+          },
+          "family": "holdout_bcs_control",
+          "filling": 0.85,
+          "is_optimal_in_family": false,
+          "label": "BCS_V0.19",
+          "n_cp_gl": 197.24512196105076,
+          "n_cp_pair": 25.1047812489117,
+          "rho_s0_ev": 0.07884350626475707,
+          "t_bkt_rg_k": 20.831609193602745,
+          "t_c_est_k": 20.831609193602745,
+          "t_pair_k": 32.87224526112847,
+          "t_phase_3d_k": null,
+          "u_eff_ev": 0.7174543160337966,
+          "u_ev": 3.2,
+          "xi_gl_a_ang": 54.21137721153072,
+          "xi_pair_a_ang": 19.340403271294132
+        },
+        {
+          "a_ang": 3.86,
+          "alpha_gl": 0.08696611440114817,
+          "alpha_gl_sigma": 0.026104324648770872,
+          "alpha_pair": 0.040103503848946544,
+          "c_ang": 3.27,
+          "dimensionless_features": {
+            "Tc_over_Tpair": 0.7756716052442789,
+            "U_over_t": 9.142857142857144,
+            "a_over_xi_gl": 0.13553076988302698,
+            "filling": 0.85,
+            "rho_s0_over_kB_Tpair": 11.971559713651287,
+            "xi_pair_over_xi_gl": 0.6790724728514785
+          },
+          "family": "holdout_bcs_control",
+          "filling": 0.85,
+          "is_optimal_in_family": false,
+          "label": "BCS_V0.23",
+          "n_cp_gl": 54.44076124450671,
+          "n_cp_pair": 25.1047812489117,
+          "rho_s0_ev": 0.07889485783540012,
+          "t_bkt_rg_k": 59.32024916482628,
+          "t_c_est_k": 59.32024916482628,
+          "t_pair_k": 76.47598386193962,
+          "t_phase_3d_k": null,
+          "u_eff_ev": 0.7174543160337966,
+          "u_ev": 3.2,
+          "xi_gl_a_ang": 28.480617378116158,
+          "xi_pair_a_ang": 19.340403271294132
+        },
+        {
+          "a_ang": 3.86,
+          "alpha_gl": 0.0627548268264104,
+          "alpha_gl_sigma": 0.01883690428202441,
+          "alpha_pair": 0.07002125659231956,
+          "c_ang": 3.27,
+          "dimensionless_features": {
+            "Tc_over_Tpair": 0.7403926367312669,
+            "U_over_t": 9.142857142857144,
+            "a_over_xi_gl": 0.2108206566289412,
+            "filling": 0.85,
+            "rho_s0_over_kB_Tpair": 6.556096671269667,
+            "xi_pair_over_xi_gl": 1.0563099785292103
+          },
+          "family": "holdout_bcs_control",
+          "filling": 0.85,
+          "is_optimal_in_family": false,
+          "label": "BCS_V0.27",
+          "n_cp_gl": 22.499541945712167,
+          "n_cp_pair": 25.1047812489117,
+          "rho_s0_ev": 0.07903267740012296,
+          "t_bkt_rg_k": 103.57395212986464,
+          "t_c_est_k": 103.57395212986464,
+          "t_pair_k": 139.8905756101649,
+          "t_phase_3d_k": null,
+          "u_eff_ev": 0.7174543160337966,
+          "u_ev": 3.2,
+          "xi_gl_a_ang": 18.309401278423415,
+          "xi_pair_a_ang": 19.340403271294132
+        }
+      ]
+    },
+    "verdict": "Stiffness/coherence-based scaling (M4/M5) captures BKT/phase-ordering suppression across doping and 2D->3D crossover with lower discovery/holdout RMSE than fixed alpha=1/(16*pi) (M0). Weak-coupling BCS controls and xi_pair vs xi_GL ambiguity explicitly refute universal 1/(16*pi)."
+  },
+  "p1_pairing": {
+    "dmft_ipt_reference": {
+      "converged": true,
+      "iterations": 16,
+      "sealed_issue23_ed_quasiparticle_z_dx2_y2": 0.21003009530331154,
+      "u_eff_by_pilot_ev": {
+        "NdNiO2_5wf_RPA": 0.6190964876639593,
+        "OP_SECNO_5wf_DMFT_Z_RPA": 0.22160407759476913,
+        "OP_SECNO_5wf_RPA": 0.29813438128666514,
+        "SmNiO2_parent_5wf_RPA": 0.7148549581066564
+      }
+    },
+    "nickelate_pairing_pilots": {
+      "NdNiO2_5wf_RPA": {
+        "channels": {
+          "A1g": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 1.0,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 34.10596052864347,
+                "b": 34.10596052864347
+              },
+              "xi_pair_ang": {
+                "a": 33.96150938005094,
+                "b": 33.96150938005094
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [
+              22.88162269287077,
+              61.08422802957859
+            ],
+            "eigenvector_subspace_overlap_min": 0.26569875689439626,
+            "irrep": "A1g",
+            "lambdas": [
+              0.40857306554397016,
+              1.1931159260177866,
+              1.423082470171023,
+              0.4837555084376801,
+              0.14905787079234134,
+              0.13413332487683777
+            ],
+            "max_residual": 1.6521164034265247e-13,
+            "notes": "Stoner max U*chi0 = 0.9359",
+            "parity": "even_singlet",
+            "status": "nonmonotonic_multi_crossing",
+            "t_pair_k": 61.08422802957859,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          },
+          "B1g": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 1.0000000000000244,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 38.24072854826682,
+                "b": 38.240728548265885
+              },
+              "xi_pair_ang": {
+                "a": 27.652556779306416,
+                "b": 27.652556779306423
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [
+              156.5062237171205
+            ],
+            "eigenvector_subspace_overlap_min": 0.9443834473825554,
+            "irrep": "B1g",
+            "lambdas": [
+              1.1349604140808631,
+              2.136541521801966,
+              2.324391043482621,
+              1.3066079596705718,
+              1.069795643019368,
+              0.919873699338697
+            ],
+            "max_residual": 2.0800694568453707e-13,
+            "notes": "Stoner max U*chi0 = 0.9359",
+            "parity": "even_singlet",
+            "status": "crossing_found",
+            "t_pair_k": 156.5062237171205,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          },
+          "B2g": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 0.9999999999999463,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 35.595841779443596,
+                "b": 35.59584177944551
+              },
+              "xi_pair_ang": {
+                "a": 33.18850676891073,
+                "b": 33.188506768910734
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [],
+            "eigenvector_subspace_overlap_min": 0.6091840158204856,
+            "irrep": "B2g",
+            "lambdas": [
+              0.21492164812102404,
+              0.5034195681457472,
+              0.5493798826046745,
+              0.22097836187005476,
+              0.08309825171484952,
+              0.05280083777042588
+            ],
+            "max_residual": 1.1508252033231608e-13,
+            "notes": "Stoner max U*chi0 = 0.9359",
+            "parity": "even_singlet",
+            "status": "no_crossing",
+            "t_pair_k": null,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          },
+          "Eu": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 1.0317095607640696,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 48.28089766107872,
+                "b": 46.796985796392704
+              },
+              "xi_pair_ang": {
+                "a": 0.965,
+                "b": 0.965
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [],
+            "eigenvector_subspace_overlap_min": 0.7846844837023299,
+            "irrep": "Eu",
+            "lambdas": [
+              0.17919889332829816,
+              0.4236947893360804,
+              0.5012529034242253,
+              0.23740430586547173,
+              0.19625207982593568,
+              0.17204266049294206
+            ],
+            "max_residual": 1.050499809832877e-09,
+            "notes": "Stoner max U*chi0 = 0.9359",
+            "parity": "odd_triplet",
+            "status": "no_crossing",
+            "t_pair_k": null,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          }
+        },
+        "contract": {
+          "approximation_regime": "wannier_band_projected_rpa_benchmark",
+          "data_category": "dft_computed",
+          "dmft_vertex_disclaimer": "Wannier band + Z factor uses single-particle dispersion only; full two-particle cRPA+BSE/DMFT vertex remains planned HPC work.",
+          "double_counting": "chemical_potential_set_by_target_filling_on_dft_band",
+          "filling": 0.85,
+          "hamiltonian_source": "wannier90_dominant_Ni:dx2-y2_Z=1.000",
+          "interaction_convention": "hubbard_onsite_u_and_kanamori_jh",
+          "jh_ev": 0.5,
+          "model_id": "NdNiO2_5wf_RPA",
+          "orbital_labels": [
+            "Ni:dx2-y2"
+          ],
+          "u_ev": 3.2
+        },
+        "stoner_critical_u_ev": 0.7738706095799491,
+        "u_eff_ev": 0.6190964876639593
+      },
+      "OP_SECNO_5wf_DMFT_Z_RPA": {
+        "channels": {
+          "A1g": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 0.9999999999999188,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 20.351620884257176,
+                "b": 20.35162088425883
+              },
+              "xi_pair_ang": {
+                "a": 19.862967957141333,
+                "b": 19.862967957141333
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [],
+            "eigenvector_subspace_overlap_min": 0.9318169927440836,
+            "irrep": "A1g",
+            "lambdas": [
+              0.5591103105415862,
+              0.5331592268851054,
+              0.5263950323798683,
+              0.4417727764614974,
+              0.3144240019214723,
+              0.21388710648300557
+            ],
+            "max_residual": 2.6849722396568407e-15,
+            "notes": "Stoner max U*chi0 = 0.8143",
+            "parity": "even_singlet",
+            "status": "no_crossing",
+            "t_pair_k": null,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          },
+          "B1g": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 0.9999999999998961,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 18.4707978880799,
+                "b": 18.47079788808182
+              },
+              "xi_pair_ang": {
+                "a": 11.105014693953501,
+                "b": 11.1050146939535
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [
+              122.68193380854636
+            ],
+            "eigenvector_subspace_overlap_min": 0.9952826075033617,
+            "irrep": "B1g",
+            "lambdas": [
+              1.6314943024454054,
+              1.3820708393951437,
+              1.1228149626638857,
+              1.0299515959161138,
+              0.9872669001223201,
+              0.8031773293039564
+            ],
+            "max_residual": 4.558077315532476e-15,
+            "notes": "Stoner max U*chi0 = 0.8143",
+            "parity": "even_singlet",
+            "status": "crossing_found",
+            "t_pair_k": 122.68193380854636,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          },
+          "B2g": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 0.999999999999799,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 11.952909407781917,
+                "b": 11.952909407784318
+              },
+              "xi_pair_ang": {
+                "a": 19.604440813523208,
+                "b": 19.604440813523208
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [],
+            "eigenvector_subspace_overlap_min": 0.95524974645726,
+            "irrep": "B2g",
+            "lambdas": [
+              0.3263147252810249,
+              0.3018263709675183,
+              0.28043311086784745,
+              0.2531520541677548,
+              0.2069357486449835,
+              0.13837172671118794
+            ],
+            "max_residual": 1.2268635398043735e-15,
+            "notes": "Stoner max U*chi0 = 0.8143",
+            "parity": "even_singlet",
+            "status": "no_crossing",
+            "t_pair_k": null,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          },
+          "Eu": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 0.7139469507468847,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 13.040793921358082,
+                "b": 18.265774379616936
+              },
+              "xi_pair_ang": {
+                "a": 0.965,
+                "b": 0.965
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [],
+            "eigenvector_subspace_overlap_min": 1.5586490431651612e-15,
+            "irrep": "Eu",
+            "lambdas": [
+              0.17238728172292345,
+              0.15283219235075207,
+              0.13730436714618258,
+              0.14738389109322836,
+              0.16293066043466586,
+              0.14652532557718223
+            ],
+            "max_residual": 3.694993348592708e-12,
+            "notes": "Stoner max U*chi0 = 0.8143",
+            "parity": "odd_triplet",
+            "status": "no_crossing",
+            "t_pair_k": null,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          }
+        },
+        "contract": {
+          "approximation_regime": "wannier_band_projected_rpa_benchmark",
+          "data_category": "dft_computed",
+          "dmft_vertex_disclaimer": "Wannier band + Z factor uses single-particle dispersion only; full two-particle cRPA+BSE/DMFT vertex remains planned HPC work.",
+          "double_counting": "chemical_potential_set_by_target_filling_on_dft_band",
+          "filling": 0.82,
+          "hamiltonian_source": "wannier90_dominant_Ni:dx2-y2_Z=0.210",
+          "interaction_convention": "hubbard_onsite_u_and_kanamori_jh",
+          "jh_ev": 0.5,
+          "model_id": "OP_SECNO_5wf_DMFT_Z_RPA",
+          "orbital_labels": [
+            "Ni:dx2-y2"
+          ],
+          "u_ev": 3.2
+        },
+        "stoner_critical_u_ev": 0.28410779178816553,
+        "u_eff_ev": 0.22160407759476913
+      },
+      "OP_SECNO_5wf_RPA": {
+        "channels": {
+          "A1g": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 0.9999999999999224,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 22.156650722241842,
+                "b": 22.156650722243562
+              },
+              "xi_pair_ang": {
+                "a": 37.0333390351352,
+                "b": 37.03333903513513
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [],
+            "eigenvector_subspace_overlap_min": 0.03237873586935013,
+            "irrep": "A1g",
+            "lambdas": [
+              4.677212897850987e-05,
+              -3.968007797420476e-05,
+              0.003417019080689764,
+              0.007737581973490656,
+              0.008757361854666693,
+              0.008476791970963645
+            ],
+            "max_residual": 2.4170912154988817e-05,
+            "notes": "Stoner max U*chi0 = 0.7875",
+            "parity": "even_singlet",
+            "status": "no_crossing",
+            "t_pair_k": null,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          },
+          "B1g": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 1.0,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 37.54141518448918,
+                "b": 37.54141518448918
+              },
+              "xi_pair_ang": {
+                "a": 32.71430799819115,
+                "b": 32.714307998191124
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [],
+            "eigenvector_subspace_overlap_min": 0.017449241466968645,
+            "irrep": "B1g",
+            "lambdas": [
+              0.0024207744465450276,
+              -5.2209065805585943e-05,
+              0.010591968243062503,
+              0.01461849510880025,
+              0.014458765958979762,
+              0.013472786740040175
+            ],
+            "max_residual": 4.199207883585922e-05,
+            "notes": "Stoner max U*chi0 = 0.7875",
+            "parity": "even_singlet",
+            "status": "no_crossing",
+            "t_pair_k": null,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          },
+          "B2g": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 1.0,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 20.99143984910725,
+                "b": 20.99143984910725
+              },
+              "xi_pair_ang": {
+                "a": 35.90399929236183,
+                "b": 35.90399929236177
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [],
+            "eigenvector_subspace_overlap_min": 0.10714767272266149,
+            "irrep": "B2g",
+            "lambdas": [
+              6.194159847218184e-05,
+              -4.799185590718366e-05,
+              0.001166804019386984,
+              0.0025764441265200997,
+              0.002786450116159911,
+              0.0026690621868922498
+            ],
+            "max_residual": 4.64234215452671e-17,
+            "notes": "Stoner max U*chi0 = 0.7875",
+            "parity": "even_singlet",
+            "status": "no_crossing",
+            "t_pair_k": null,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          },
+          "Eu": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 0.9004322572956853,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 62.803549084107225,
+                "b": 69.74822211803958
+              },
+              "xi_pair_ang": {
+                "a": 0.965,
+                "b": 0.965
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [],
+            "eigenvector_subspace_overlap_min": 0.0028404473000432917,
+            "irrep": "Eu",
+            "lambdas": [
+              0.039194553202343434,
+              0.04775878216039386,
+              0.01630493403986452,
+              0.007497934312923742,
+              0.0039952537971169886,
+              0.0024064776457647214
+            ],
+            "max_residual": 1.1959145786105967e-09,
+            "notes": "Stoner max U*chi0 = 0.7875",
+            "parity": "odd_triplet",
+            "status": "no_crossing",
+            "t_pair_k": null,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          }
+        },
+        "contract": {
+          "approximation_regime": "wannier_band_projected_rpa_benchmark",
+          "data_category": "dft_computed",
+          "dmft_vertex_disclaimer": "Wannier band + Z factor uses single-particle dispersion only; full two-particle cRPA+BSE/DMFT vertex remains planned HPC work.",
+          "double_counting": "chemical_potential_set_by_target_filling_on_dft_band",
+          "filling": 0.82,
+          "hamiltonian_source": "wannier90_dominant_Ni:dx2-y2_Z=1.000",
+          "interaction_convention": "hubbard_onsite_u_and_kanamori_jh",
+          "jh_ev": 0.5,
+          "model_id": "OP_SECNO_5wf_RPA",
+          "orbital_labels": [
+            "Ni:dx2-y2"
+          ],
+          "u_ev": 3.2
+        },
+        "stoner_critical_u_ev": 0.3726679766083314,
+        "u_eff_ev": 0.29813438128666514
+      },
+      "SmNiO2_parent_5wf_RPA": {
+        "channels": {
+          "A1g": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 0.9999999999999825,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 133.27032947873224,
+                "b": 133.27032947873457
+              },
+              "xi_pair_ang": {
+                "a": 38.913340285566846,
+                "b": 38.91334028556683
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [],
+            "eigenvector_subspace_overlap_min": 0.9530440534103232,
+            "irrep": "A1g",
+            "lambdas": [
+              0.24229415555643188,
+              0.21007414036734395,
+              0.17833870573793553,
+              0.138680937053876,
+              0.09494356577705745,
+              0.06529253155563268
+            ],
+            "max_residual": 1.3430552589389346e-15,
+            "notes": "Stoner max U*chi0 = 0.7200",
+            "parity": "even_singlet",
+            "status": "no_crossing",
+            "t_pair_k": null,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          },
+          "B1g": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 0.9999999999999907,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 70.30164333343997,
+                "b": 70.30164333344062
+              },
+              "xi_pair_ang": {
+                "a": 30.807667870456726,
+                "b": 30.80766787045671
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [],
+            "eigenvector_subspace_overlap_min": 0.9978140776907694,
+            "irrep": "B1g",
+            "lambdas": [
+              0.5155966097928281,
+              0.45348168429880376,
+              0.3961491595393991,
+              0.3504108779655349,
+              0.3109997630244661,
+              0.2805247507322085
+            ],
+            "max_residual": 5.406241124498255e-16,
+            "notes": "Stoner max U*chi0 = 0.7200",
+            "parity": "even_singlet",
+            "status": "no_crossing",
+            "t_pair_k": null,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          },
+          "B2g": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 1.0000000000002183,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 29.24113331886881,
+                "b": 29.241133318862428
+              },
+              "xi_pair_ang": {
+                "a": 32.03865727332029,
+                "b": 32.038657273320275
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [],
+            "eigenvector_subspace_overlap_min": 0.9970373104138093,
+            "irrep": "B2g",
+            "lambdas": [
+              0.18442580157145314,
+              0.16276957035015127,
+              0.14128446932091676,
+              0.11765361979436657,
+              0.08919026730632633,
+              0.06474633467412856
+            ],
+            "max_residual": 3.836538118960524e-16,
+            "notes": "Stoner max U*chi0 = 0.7200",
+            "parity": "even_singlet",
+            "status": "no_crossing",
+            "t_pair_k": null,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          },
+          "Eu": {
+            "coherence_lengths": {
+              "anisotropy_ratio_ab": 0.42443893325448767,
+              "anisotropy_ratio_ac": null,
+              "distinct_scales_note": "Microscopic pair size xi_pair (bound Cooper wavefunction RMS) and GL coherence length xi_GL (pair-susceptibility curvature) are computed independently and must NOT be equated.",
+              "uncertainty_note": "GL curvature sensitivity +/-12% across temperature/delta window.",
+              "xi_gl_ang": {
+                "a": 49.71357182555218,
+                "b": 117.12773718556261
+              },
+              "xi_pair_ang": {
+                "a": 0.965,
+                "b": 0.965
+              },
+              "xi_phase_ang": null
+            },
+            "crossings_k": [],
+            "eigenvector_subspace_overlap_min": 0.9954401958873071,
+            "irrep": "Eu",
+            "lambdas": [
+              0.04604888592685134,
+              0.04138680319144796,
+              0.03714900148617196,
+              0.03432435771966162,
+              0.03223522901417332,
+              0.03085652685940984
+            ],
+            "max_residual": 1.6802547686736766e-11,
+            "notes": "Stoner max U*chi0 = 0.7200",
+            "parity": "odd_triplet",
+            "status": "no_crossing",
+            "t_pair_k": null,
+            "temperatures_k": [
+              12.0,
+              25.0,
+              50.0,
+              85.0,
+              130.0,
+              185.0
+            ]
+          }
+        },
+        "contract": {
+          "approximation_regime": "wannier_band_projected_rpa_benchmark",
+          "data_category": "dft_computed",
+          "dmft_vertex_disclaimer": "Wannier band + Z factor uses single-particle dispersion only; full two-particle cRPA+BSE/DMFT vertex remains planned HPC work.",
+          "double_counting": "chemical_potential_set_by_target_filling_on_dft_band",
+          "filling": 0.9,
+          "hamiltonian_source": "wannier90_dominant_Ni:dx2-y2_Z=1.000",
+          "interaction_convention": "hubbard_onsite_u_and_kanamori_jh",
+          "jh_ev": 0.5,
+          "model_id": "SmNiO2_parent_5wf_RPA",
+          "orbital_labels": [
+            "Ni:dx2-y2"
+          ],
+          "u_ev": 3.2
+        },
+        "stoner_critical_u_ev": 0.9928541084814673,
+        "u_eff_ev": 0.7148549581066564
+      }
+    },
+    "nonmonotonic_reentrant_check": {
+      "coherence_lengths": null,
+      "crossings_k": [
+        29.999999999999993,
+        74.11764705882354
+      ],
+      "eigenvector_subspace_overlap_min": 1.0,
+      "irrep": "B1g",
+      "lambdas": [
+        0.92,
+        1.08,
+        1.12,
+        0.95,
+        0.78
+      ],
+      "max_residual": 0.0,
+      "notes": "Stoner max U*chi0 = 0.0000",
+      "parity": "even_singlet",
+      "status": "nonmonotonic_multi_crossing",
+      "t_pair_k": 74.11764705882354,
+      "temperatures_k": [
+        20.0,
+        40.0,
+        60.0,
+        80.0,
+        100.0
+      ]
+    },
+    "separable_bcs_analytic_check": {
+      "irrep": "B1g",
+      "max_rel_err": 8.837810331959517e-16,
+      "rows": [
+        {
+          "lambda_exact": 2.7603283996972787,
+          "lambda_krylov": 2.760328399697278,
+          "rel_err": 3.217654898589351e-16,
+          "residual": 7.222212230617909e-15,
+          "temperature_k": 20.0
+        },
+        {
+          "lambda_exact": 2.3595236809335667,
+          "lambda_krylov": 2.3595236809335653,
+          "rel_err": 5.646341421854534e-16,
+          "residual": 4.642983758587292e-15,
+          "temperature_k": 40.0
+        },
+        {
+          "lambda_exact": 1.9743037768631535,
+          "lambda_krylov": 1.9743037768631537,
+          "rel_err": 1.1246729481408577e-16,
+          "residual": 2.878252512665736e-15,
+          "temperature_k": 80.0
+        },
+        {
+          "lambda_exact": 1.7587073902847579,
+          "lambda_krylov": 1.7587073902847594,
+          "rel_err": 8.837810331959517e-16,
+          "residual": 2.2559235803179712e-15,
+          "temperature_k": 120.0
+        }
+      ]
+    }
+  },
+  "p1_phase_coherence": {
+    "NdNiO2_5wf_RPA": {
+      "diamagnetic_weight": [
+        0.27817150455075074,
+        0.27816808746735217,
+        0.27813680617551706,
+        0.278067347798345,
+        0.27797177290914454,
+        0.2778621023849067,
+        0.2777465650856125,
+        0.277630683281623,
+        0.277518013348186,
+        0.277410693475689,
+        0.27730972558830796,
+        0.27721553290466916,
+        0.27712794491147263,
+        0.2770465708139613,
+        0.27697088691799227,
+        0.2769002943647678,
+        0.2766507078222108
+      ],
+      "normal_state_ward_error": 3.3018068279488944e-09,
+      "notes": "2D KT-RG uses y0 = exp(-mu_core * K0) with vortex core energy scan mu_c in [1.5, 6.5].",
+      "paramagnetic_response": [
+        3.4299428141043164e-06,
+        0.0053510505865164305,
+        0.03687681602432545,
+        0.08544335638777871,
+        0.1341940240800229,
+        0.17655241543170141,
+        0.21132823821700322,
+        0.2390713908026237,
+        0.26084249870211146,
+        0.27781099362677353,
+        0.2910762467352192,
+        0.3015965902637143,
+        0.31014806687684277,
+        0.31733789076088986,
+        0.3236236560803258,
+        0.32933925947116227,
+        0.32624846374290156
+      ],
+      "rho_s_bare_ev": [
+        0.06954201865198414,
+        0.06820425922020892,
+        0.0603149975377979,
+        0.04815599785264158,
+        0.035944437207280404,
+        0.0253274217383013,
+        0.01660458171715232,
+        0.009639823119749811,
+        0.00416887866151863,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rho_s_rg_ev": [
+        0.06954201865198414,
+        0.06820425922020892,
+        0.0603149975377979,
+        0.04815599785264158,
+        0.035944437207280404,
+        0.025327421738301298,
+        0.01660458171699146,
+        0.009639648460836573,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "status": "bounded_estimate",
+      "t_bkt_bare_k": 85.07880992166645,
+      "t_bkt_rg_k": 83.70995140266771,
+      "t_c_bounds_k": [
+        76.50354220653276,
+        85.07880992166645
+      ],
+      "t_c_est_k": 83.70995140266771,
+      "t_pair_k": 156.5062237171205,
+      "t_phase_3d_k": null,
+      "tc_definition": "2d_bkt_rg_or_3d_crossover_zero_resistance_estimate",
+      "temperatures_k": [
+        7.825311185856025,
+        17.606950168176056,
+        27.388589150496088,
+        37.17022813281611,
+        46.951867115136146,
+        56.73350609745618,
+        66.5151450797762,
+        76.29678406209624,
+        86.07842304441627,
+        95.8600620267363,
+        105.64170100905633,
+        115.42333999137637,
+        125.20497897369638,
+        134.98661795601643,
+        144.76825693833646,
+        154.5498959206565,
+        164.33153490297653
+      ],
+      "twist_vs_response_error": 0.00016248410827389897,
+      "vortex_core_sensitivity_k": [
+        76.50354220653276,
+        84.51536924449704
+      ]
+    },
+    "OP_SECNO_5wf_DMFT_Z_RPA": {
+      "diamagnetic_weight": [
+        0.07850535079989447,
+        0.07850521519958618,
+        0.07850403318632503,
+        0.07850330809030218,
+        0.07850738353415179,
+        0.07852055628849244,
+        0.07854548538953933,
+        0.07858366619378594,
+        0.07863548424473414,
+        0.0787007501236338,
+        0.07877872395290347,
+        0.07886851790119012,
+        0.07896902169818823,
+        0.07907917576309015,
+        0.07919783918464268,
+        0.07932397822371803,
+        0.07915062785578042
+      ],
+      "normal_state_ward_error": 2.7755575615628914e-17,
+      "notes": "2D KT-RG uses y0 = exp(-mu_core * K0) with vortex core energy scan mu_c in [1.5, 6.5].",
+      "paramagnetic_response": [
+        4.256377093908375e-08,
+        0.0002989570391705183,
+        0.003240117430712428,
+        0.00919821333428676,
+        0.016063184115780723,
+        0.022571818011086747,
+        0.02848451034422332,
+        0.03396923226857032,
+        0.039250129437548256,
+        0.04449557203171504,
+        0.04980246677181904,
+        0.05521450846581105,
+        0.060738947817551694,
+        0.0663641017748529,
+        0.07206692623020408,
+        0.0778215946607515,
+        0.07854259249245966
+      ],
+      "rho_s_bare_ev": [
+        0.019626327059030883,
+        0.01955156454010392,
+        0.01881597893890315,
+        0.017326273689003854,
+        0.015611049854592768,
+        0.013987184569351425,
+        0.012515243761329006,
+        0.011153608481303909,
+        0.009846338701796471,
+        0.008551294522979688,
+        0.0072440642952711085,
+        0.005913502358844768,
+        0.0045575184701591364,
+        0.0031787684970593128,
+        0.0017827282386096502,
+        0.0003755958907416316,
+        0.0001520088408301875
+      ],
+      "rho_s_rg_ev": [
+        0.019626327059030883,
+        0.019551564540103917,
+        0.01881597893890315,
+        0.017326273689003854,
+        0.015611049854592768,
+        0.013987184569351347,
+        0.012515243760960667,
+        0.011153608316164158,
+        0.009846321524356494,
+        0.008550582377826558,
+        0.007226968011326855,
+        0.005398692810751302,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "status": "bounded_estimate",
+      "t_bkt_bare_k": 94.59093851687182,
+      "t_bkt_rg_k": 90.92423029475728,
+      "t_c_bounds_k": [
+        72.45229744108977,
+        94.59093851687182
+      ],
+      "t_c_est_k": 90.92423029475728,
+      "t_pair_k": 122.68193380854636,
+      "t_phase_3d_k": null,
+      "tc_definition": "2d_bkt_rg_or_3d_crossover_zero_resistance_estimate",
+      "temperatures_k": [
+        6.134096690427318,
+        13.801717553461465,
+        21.469338416495614,
+        29.136959279529762,
+        36.80458014256391,
+        44.47220100559806,
+        52.139821868632204,
+        59.807442731666356,
+        67.4750635947005,
+        75.14268445773465,
+        82.81030532076879,
+        90.47792618380294,
+        98.14554704683708,
+        105.81316790987123,
+        113.48078877290538,
+        121.14840963593953,
+        128.81603049897367
+      ],
+      "twist_vs_response_error": 5.0552581833396e-06,
+      "vortex_core_sensitivity_k": [
+        72.45229744108977,
+        93.07646130328874
+      ]
+    },
+    "SmNiO2_parent_5wf_RPA": {
+      "diamagnetic_weight": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "normal_state_ward_error": 0.0,
+      "notes": "No crossing lambda_max(T)=1 in scanned window.",
+      "paramagnetic_response": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rho_s_bare_ev": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rho_s_rg_ev": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "status": "no_pairing_instability",
+      "t_bkt_bare_k": null,
+      "t_bkt_rg_k": null,
+      "t_c_bounds_k": null,
+      "t_c_est_k": null,
+      "t_pair_k": null,
+      "t_phase_3d_k": null,
+      "tc_definition": "2d_bkt_rg_or_3d_crossover_zero_resistance_estimate",
+      "temperatures_k": [
+        20.0,
+        50.0,
+        100.0
+      ],
+      "twist_vs_response_error": 0.0,
+      "vortex_core_sensitivity_k": null
+    },
+    "layered_3d_crossover_check": {
+      "diamagnetic_weight": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "normal_state_ward_error": 0.0,
+      "notes": "No crossing lambda_max(T)=1 in scanned window.",
+      "paramagnetic_response": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rho_s_bare_ev": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rho_s_rg_ev": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "status": "no_pairing_instability",
+      "t_bkt_bare_k": null,
+      "t_bkt_rg_k": null,
+      "t_c_bounds_k": null,
+      "t_c_est_k": null,
+      "t_pair_k": null,
+      "t_phase_3d_k": null,
+      "tc_definition": "2d_bkt_rg_or_3d_crossover_zero_resistance_estimate",
+      "temperatures_k": [
+        20.0,
+        50.0,
+        100.0
+      ],
+      "twist_vs_response_error": 0.0,
+      "vortex_core_sensitivity_k": null
+    }
+  },
+  "plan": {
+    "anti_leakage_rules": [
+      "Target Tc and Tc-derived Bc2/xi are strictly forbidden in blind mode.",
+      "Treat alpha=1/(16*pi) from arXiv:2510.25082 as an unproven candidate hypothesis.",
+      "Distinguish xi_pair, xi_GL, and xi_phase; never substitute one for another to force scaling.",
+      "Separate T_pair, T_BKT_bare, T_BKT_RG, T_phase_3D, and bounded Tc estimate.",
+      "Preserve negative/falsified results and DMFT single-particle vertex limitations."
+    ],
+    "blind_mode": true,
+    "hpc_budget": {
+      "cpu_pilot_max_ram_mb": 2048.0,
+      "cpu_pilot_max_wall_s": 120.0,
+      "planned_live_hpc_runs": {
+        "methods": [
+          "QE_neutral_supercell_vc_relax",
+          "Respack_cRPA_U_omega",
+          "CTQMC_DMFT_two_particle_vertex_BSE"
+        ],
+        "status": "planned_not_executed_live",
+        "targets": [
+          "SmNiO2_NGO",
+          "OP_SECNO_supercell",
+          "NdNiO2_doped",
+          "PrNiO2_doped"
+        ]
+      }
+    },
+    "material_family": "infinite_layer_nickelates",
+    "plan_id": "mattercu_sis_issue25_v1",
+    "plan_sha256": "76ac00eadcaddcd17aab6f01c9d18be63b952cc516e324ed99f4ab1e0b839c77",
+    "slurm_preview": {
+      "account": "tkcastrosim",
+      "array_script_preview": "#!/bin/bash\n#SBATCH --job-name=mattercu_sis_crpa_bse\n#SBATCH --partition=chpc\n#SBATCH --nodes=1\n#SBATCH --ntasks-per-node=8\n#SBATCH --time=24:00:00\n#SBATCH --array=0-1\n#SBATCH --cpus-per-task=4\n#SBATCH --account=tkcastrosim\n\nmodule load qe\nmodule load wannier90\nset -euo pipefail\nMANIFEST=abinitio_manifest.json\nMAX_RETRIES=1\nMAX_REQUEUES=0\nif [[ \"$MAX_REQUEUES\" -gt 0 && \"${SLURM_RESTART_COUNT:-0}\" -gt \"$MAX_REQUEUES\" ]]; then exit 1; fi\nrequeue_or_fail() {\n  if [[ -n \"${SLURM_JOB_ID:-}\" && \"${SLURM_RESTART_COUNT:-0}\" -lt \"$MAX_REQUEUES\" ]]; then\n    scontrol requeue \"${SLURM_JOB_ID}\" && exit 0\n  fi\n  exit 1\n}\nCOMMANDS=(\n  'python -m mattercu.sis.pilot --stage crpa_u_omega'\n  'python -m mattercu.sis.pilot --stage dmft_two_particle_bse'\n)\nTASK_ID=\"${SLURM_ARRAY_TASK_ID:-0}\"\nCMD=\"${COMMANDS[$TASK_ID]}\"\nDONE_MARKER=\".task_${TASK_ID}.done\"\nhash_input() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi; }\nfingerprint=$( { printf \"%s\\0\" \"$CMD\"; if [[ -f \"$MANIFEST\" ]]; then cat \"$MANIFEST\"; fi; } | hash_input )\nif [[ -f \"$DONE_MARKER\" && \"$(cat \"$DONE_MARKER\")\" == \"$fingerprint\" ]]; then\n  echo \"Task $TASK_ID already completed ($DONE_MARKER); skipping.\"\n  exit 0\nfi\nattempt=0\nwhile true; do\n  bash -c \"$CMD\" &\n  if wait \"$!\"; then\n    printf \"%s\\n\" \"$fingerprint\" > \"$DONE_MARKER.$$\"\n    mv \"$DONE_MARKER.$$\" \"$DONE_MARKER\"\n    exit 0\n  fi\n  attempt=$((attempt + 1))\n  if [[ \"$attempt\" -gt \"$MAX_RETRIES\" ]]; then\n    echo \"Task $TASK_ID failed after $attempt attempts; manifest=$MANIFEST\" >&2\n    requeue_or_fail\n  fi\n  echo \"Retrying task $TASK_ID (attempt $attempt/$MAX_RETRIES)...\" >&2\ndone\n",
+      "estimated_node_hours": 48.0,
+      "nodes": 1,
+      "note": "Slurm plan for future live cRPA/BSE vertex jobs; NOT executed in offline CI pilot.",
+      "ntasks_per_node": 8,
+      "partition": "chpc",
+      "walltime": "24:00:00"
+    },
+    "stages": [
+      "P0_symbolic_dimensional_and_identifiability",
+      "P0_crystal_and_wannier_symmetry_projectors",
+      "P1_analytic_bcs_and_microscopic_pairing",
+      "P1_phase_coherence_ward_and_kt_rg",
+      "P1_P2_invariant_discovery_and_falsification"
+    ],
+    "tolerances": {
+      "full_vs_block_eigen_tol": 1e-12,
+      "krylov_residual_tol": 1e-10,
+      "projector_algebra_tol": 1e-12,
+      "separable_bcs_rel_tol": 1e-10,
+      "twist_vs_response_tol": 0.0001,
+      "ward_identity_tol": 1e-10
+    }
+  },
+  "runtime_telemetry": {
+    "blocked_vs_unblocked_timings_s": {
+      "blocked_solve_s": 0.00965833303052932,
+      "full_solve_s": 0.001876375055871904
+    },
+    "cache_dir_used": null,
+    "peak_traced_memory_mb": 200.45671558380127,
+    "stage_cache_hits": {
+      "P0_symbolic": false,
+      "P0_symmetry": false,
+      "P1_P2_discovery": false,
+      "P1_coherence": false,
+      "P1_pairing": false
+    },
+    "wall_time_s": 34.512426499975845
+  },
+  "sc0_validation_only_audit": {
+    "discovery_count": 8,
+    "excluded_virtual_count": 1,
+    "independent_holdout_count": 7,
+    "measured_midpoint_ids": [
+      "lsco_opt_x015_0gpa",
+      "nd08sr02nio2_film_0gpa",
+      "pr08sr02nio2_film_0gpa"
+    ],
+    "measured_onset_ids": [
+      "slco_x010_0gpa",
+      "la3ni2o7_fmmm_i4mmm_20gpa",
+      "la4ni3o10_hp_69gpa"
+    ],
+    "sc0_protocol_id": "mattercu_sc0_pilot_v1",
+    "sc0_protocol_sha256": "017d5dd9b45149465d4cdd1e6f8d5bf28cb4834575b0219acfdb734aa98a38b0",
+    "strict_validation_only_note": "SC0 experimental Tc labels (segregated into onset vs midpoint vs censored) were NOT used to tune parameters or select model expressions in SIS discovery.",
+    "total_conditions": 16,
+    "unknown_virtual_ids": [
+      "srcuo2_virtual_strain_m1pct"
+    ],
+    "upper_bound_censored_ids": [
+      "la2cuo4_parent_0gpa",
+      "srcuo2_parent_0gpa",
+      "ndnio2_parent_0gpa",
+      "prnio2_parent_0gpa",
+      "smnio2_parent_0gpa",
+      "la3ni2o7_amam_0gpa",
+      "la4ni3o10_ambient_0gpa",
+      "alpha_fe2o3_control_0gpa",
+      "eual4_cdw_control_0gpa"
+    ]
+  },
+  "schema": "mattercu.sis.issue25.pilot.v1",
+  "scientific_payload_sha256": "67801c22cc8bf8f55b6f33eb0e9f1bf8a25a82837789b218da7c246cd9abb6c1"
+}

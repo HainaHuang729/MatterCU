@@ -485,6 +485,14 @@ _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
     "build_aac_plan": ("mattercu.aac.pilot", "build_aac_plan"),
     "run_secno_aac_pilot": ("mattercu.aac.pilot", "run_secno_aac_pilot"),
     "verify_frozen_issue21_22_baseline": ("mattercu.aac.pilot", "verify_frozen_issue21_22_baseline"),
+    # Issue #25 SIS
+    "InvariantDiscovery": ("mattercu.sis.discovery", "InvariantDiscovery"),
+    "PairingKernelSolver": ("mattercu.sis.pairing", "PairingKernelSolver"),
+    "PhaseCoherenceSolver": ("mattercu.sis.coherence", "PhaseCoherenceSolver"),
+    "SymbolicInvariantEngine": ("mattercu.sis.symbolic", "SymbolicInvariantEngine"),
+    "SymmetryProjector": ("mattercu.sis.symmetry", "SymmetryProjector"),
+    "build_sis_plan": ("mattercu.sis.pilot", "build_sis_plan"),
+    "run_issue25_sis_pilot": ("mattercu.sis.pilot", "run_issue25_sis_pilot"),
 }
 
 _SUBMODULES = frozenset(
@@ -508,6 +516,7 @@ _SUBMODULES = frozenset(
         "rixs",
         "sc",
         "screening",
+        "sis",
         "spectroscopy",
         "spin",
         "structure",
@@ -524,7 +533,7 @@ __all__ = [
     "MU_B_MEV_PER_T",
     "DEFAULT_G_FACTOR",
     "VALID_DATA_CATEGORIES",
-] + ["aac", "mpf", *_LAZY_SYMBOLS]
+] + ["aac", "mpf", "sis", *_LAZY_SYMBOLS]
 
 
 def __getattr__(name: str) -> Any:

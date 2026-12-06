@@ -239,6 +239,90 @@ def _run_aac(args):
     return 0
 
 
+def _sis_parser(sub):
+    sis = sub.add_parser("sis", help="Symmetry & Invariant Solver for superconductivity scaling (Issue #25).")
+    actions = sis.add_subparsers(dest="sis_action", required=True)
+
+    plan_p = actions.add_parser("plan", help="Emit SIS execution plan, tolerances, and Slurm preview.")
+    plan_p.add_argument("--material-family", default="infinite_layer_nickelates")
+    plan_p.add_argument("--out-json", type=Path, help="Optional path to write plan JSON.")
+
+    chk_p = actions.add_parser(
+        "check-scaling", help="Evaluate dimensional N_CP/alpha/GL elimination invariants."
+    )
+    chk_p.add_argument("--u-ev", type=float, default=3.2)
+    chk_p.add_argument("--tc-k", type=float, default=40.0)
+    chk_p.add_argument("--xi-ang", type=float, default=20.0)
+    chk_p.add_argument("--a-ang", type=float, default=3.86)
+    chk_p.add_argument("--out-json", type=Path, help="Optional path to write scaling check JSON.")
+
+    run_p = actions.add_parser(
+        "run", help="Run full Issue #25 SIS pilot with anti-leakage & optional TaskStore cache."
+    )
+    run_p.add_argument("--checkpoint-dir", type=Path, help="Optional TaskStore cache directory.")
+    run_p.add_argument("--out-json", type=Path, help="Optional path to write full SIS report JSON.")
+    run_p.add_argument(
+        "--compare-scientific",
+        type=Path,
+        help="Optional frozen SIS summary JSON to compare scientific_payload_sha256.",
+    )
+
+    for action in (plan_p, chk_p, run_p):
+        action.add_argument("--json", action="store_true", help="Print complete machine-readable JSON.")
+
+
+def _run_sis(args):
+    from mattercu import sis
+
+    exit_code = 0
+    if args.sis_action == "plan":
+        plan = sis.build_sis_plan(material_family=args.material_family, blind_mode=True)
+        payload = plan.to_dict()
+        summary = (
+            f"SIS plan | id={plan.plan_id} | blind={plan.blind_mode} | "
+            f"stages={len(plan.stages)} | sha256={plan.plan_sha256}"
+        )
+    elif args.sis_action == "check-scaling":
+        eng = sis.SymbolicInvariantEngine
+        rec = eng.evaluate_scaling(
+            material_label="cli_check",
+            u_ev=args.u_ev,
+            tc_k=args.tc_k,
+            xi_components_ang=(args.xi_ang,),
+            lattice_cell_measure_ang_pow_d=args.a_ang**2,
+            anisotropy_mode="isotropic",
+            blind_mode=False,
+        )
+        inv = eng.verify_scaling_invariances(
+            u_ev=args.u_ev, tc_k=args.tc_k, xi_ang=args.xi_ang, a_ang=args.a_ang
+        )
+        payload = {"scaling_record": rec.to_dict(), "invariances": inv}
+        summary = (
+            f"SIS scaling | N_CP={rec.n_cp:.4f} | alpha={rec.alpha_computed:.6f} | "
+            f"I=16*pi*alpha={rec.invariant_i:.4f} | rel_invariance_err={inv['parameter_degeneracy_rel_err']:.2e}"
+        )
+    else:
+        report = sis.run_issue25_sis_pilot(cache_dir=args.checkpoint_dir, blind_mode=True)
+        payload = report.to_dict()
+        summary = (
+            f"SIS pilot | blind={report.blind_mode} | points={report.p1_p2_discovery.sweep_summary['num_total_points']} | "
+            f"scientific_sha256={report.scientific_payload_sha256}"
+        )
+        if args.compare_scientific is not None:
+            ref = json.loads(args.compare_scientific.read_text(encoding="utf-8"))
+            ref_sha = ref.get("scientific_payload_sha256", "")
+            matched = ref_sha == report.scientific_payload_sha256
+            summary += f" | replay_match={matched}"
+            if not matched:
+                exit_code = 1
+
+    if getattr(args, "out_json", None) is not None:
+        args.out_json.parent.mkdir(parents=True, exist_ok=True)
+        args.out_json.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    print(json.dumps(payload, indent=2, allow_nan=False) if args.json else summary)
+    return exit_code
+
+
 def _sc_parser(sub):
     sc = sub.add_parser("sc", help="Audit and execute condition-resolved superconductivity fingerprints.")
     actions = sc.add_subparsers(dest="sc_action", required=True)
@@ -391,7 +475,11 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     _sc_parser(sub)
     _mpf_parser(sub)
     _aac_parser(sub)
+    _sis_parser(sub)
     args = parser.parse_args(argv)
+
+    if args.command == "sis":
+        return _run_sis(args)
 
     if args.command == "aac":
         return _run_aac(args)

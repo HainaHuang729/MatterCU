@@ -1145,3 +1145,50 @@ ruff format --check --line-length 110 src/mattercu/contracts/aac.py src/mattercu
 ```
 
 Sealed archive: [issue23_aac_pilot_summary.json](../benchmarks/results/issue23_aac_pilot_summary.json) (`66,396` bytes, file SHA-256 `be46c25fe32a9b5345d31e0ce04df9ca41bd59925c6c8c1d276c51c4ddda06d5`, `scientific_payload_sha256 = 224ea15e694b842da63644a24549a8d6a7159b3314037d45181629526bff241c`). [Pilot script](../benchmarks/run_issue23_aac_pilot.py) · [AAC tests](../tests/test_issue23_adaptive_abinitio_convergence.py)
+
+---
+
+<a id="issue25-symmetry-invariant-solver"></a>
+## 31. Issue #25 · Symmetry & Invariant Solver (SIS)
+
+[Issue #25](https://github.com/HainaHuang729/MatterCU/issues/25) adds **MatterCU-SIS (Symmetry & Invariant Solver)** to derive, symmetry-reduce, and empirically falsify dimensionless superconducting scaling relations directly from target-$T_c$-blind microscopic pairing and phase-coherence calculations, connecting AAC (`#23`), MPF (`#24`), and `SC0`/`SC1` (`#19`).
+
+### 31.1 Architecture & anti-leakage
+
+- **Layer-0 SIS contracts**: [contracts/sis.py](../src/mattercu/contracts/sis.py) defines validated immutable schemas (`DimensionVector`, `ScalingHypothesisSpec`, `ScalingEvaluationRecord`, `EquivalenceClassReport`, `CrystalSymmetryReport`, `ProjectorAuditRecord`, `PairingHamiltonianContract`, `CoherenceLengthReport`, `PairingChannelResult`, `PhaseCoherenceReport`, `InvariantDiscoveryReport`, `SISPlanSpec`, `SISRunReport`) with `scientific_payload_sha256` separated from runtime telemetry.
+- **Modular `mattercu.sis` package & CLI**:
+  - [symbolic.py](../src/mattercu/sis/symbolic.py) (`SymbolicInvariantEngine`): CODATA 2018 unit conversions, Buckingham $\Pi$ rational RREF null spaces, `arXiv:2510.25082` evaluation with anisotropic $\xi_a\xi_b(\xi_c)$ & primitive active-site area separation, conditional orbital-GL $B_{c2,\perp}$ elimination ($8 k_B \Phi_0 T_c^* = U a^2 B_{c2,\perp}$), Fisher SVD + profile identifiability, and optional SymPy cross-verification.
+  - [symmetry.py](../src/mattercu/sis/symmetry.py) (`SymmetryProjector`): detects true spatial/magnetic/SOC and `Wannier90Hamiltonian` point groups without imposing $D_{4h}$, constructs exact real-$s/p/d$ orbital & $SU(2)$ representations, audits irreducible projectors $P_\Gamma$, classifies symmetry-protected vs accidental degeneracies, and runs matrix-free symmetry-blocked Lanczos.
+  - [pairing.py](../src/mattercu/sis/pairing.py) (`TightBindingBand`, `PairingKernelSolver`): symmetry-preserving Gauss–Legendre subcell-integrated pairing weights, FFT-accelerated RPA & separable BCS linearized gap solvers, root bracketing across all $\lambda_\Gamma(T)=1$ crossings, and strictly separated microscopic pair RMS size $\xi_{\mathrm{pair}}$ vs finite-$\mathbf{q}$ pair-susceptibility GL curvature $\xi_{\mathrm{GL}}$.
+  - [coherence.py](../src/mattercu/sis/coherence.py) (`PhaseCoherenceSolver`, `integrate_kt_rg`): gauge-consistent diamagnetic/paramagnetic stiffness tensor, normal-state Ward identity & free-energy phase-twist parity checks, vortex-renormalized 2D KT-RG flow $\rho_s^{R}(T)$ ($T_{\mathrm{BKT}}^{\mathrm{RG}} < T_{\mathrm{BKT}}^{\mathrm{bare}} \le T_{\mathrm{pair}}$), and bounded $T_c^{\mathrm{est}}$.
+  - [discovery.py](../src/mattercu/sis/discovery.py) & [pilot.py](../src/mattercu/sis/pilot.py) (`InvariantDiscovery`, `run_issue25_sis_pilot`): target-$T_c$-blind sweeps, frozen holdouts, Holm–Bonferroni tests, `SC0` validation-only audit, `TaskStore` checkpointing, `SlurmConfig` HPC previews, and `mattercu sis plan|check-scaling|run`.
+
+### 31.2 Verification & quantitative pilot metrics
+
+| Stage / Check | Configuration / Target | Verified Measurement | Outcome / Guardrail |
+|---|---|---|---|
+| **P0 · Symbolic & GL elimination** | `arXiv:2510.25082` candidate $\alpha = 1/(16\pi)$ (`proposed_unproven`); SymPy 1.12 | Rescaling & degeneracy rel. err `0.0` / `1.20e-16`; GL elim residual `0.0` (`Tc*=11.71 K` at `Bc2=35 T`); log-space rank `1/3` (`2` null directions) | SymPy `verified=True`; blind circular $T_c$-derived inputs raise `ProvenanceViolationError` |
+| **P0 · Crystal & Wannier symmetry** | `SmNiO2`/`NdNiO2`/`PrNiO2` (`P4/mmm`), NGO strain, interface, `Sm6Eu1Ca1Ni8O16`, magnetic SOC, `5wf` Wannier | Detected `D4h` (`16` ops), `D2h` (`8`), `C4v` (`8`), `C1` (`1`), `Subgroup(order=4)`; `NdNiO2` `h_err=8.88e-16 eV`, Dec 4 `5wf` `1.87e-6 eV` | Projector `herm/idem/orth/comp` `0.0`, `comm=1.45e-15`, `full_vs_block=4.00e-15`, FFT matvec `5.15e-14`, `3.21x` memory ratio |
+| **P1 · Analytic BCS & Nickelate pairing** | Separable `B1g` BCS; `NdNiO2`, `SmNiO2`, `OP_SECNO` + `#23` ED-DMFT $Z=0.2100$ | Separable BCS `max_rel_err=8.84e-16`; `NdNiO2` $T_{\mathrm{pair}}^{B_{1g}}=156.51\text{ K}$ ($\xi_{\mathrm{GL}}=38.24$, $\xi_{\mathrm{pair}}=27.65\text{ \AA}$); `OP_SECNO+Z` $T_{\mathrm{pair}}^{B_{1g}}=122.68\text{ K}$ ($\xi_{\mathrm{GL}}=18.47$, $\xi_{\mathrm{pair}}=11.11\text{ \AA}$); `SmNiO2` parent `no_crossing` | Nonmonotonic multi-crossing & Stoner bounds preserved; `Z` explicitly flagged as single-particle only |
+| **P1 · Phase stiffness & KT-RG** | `NdNiO2_5wf_RPA`, `OP_SECNO_5wf_DMFT_Z_RPA` | Ward err `3.30e-9` / `2.78e-17`; free-energy twist parity `1.62e-4` / `5.06e-6`; $T_{\mathrm{BKT}}^{\mathrm{RG}} = 83.71 < T_{\mathrm{BKT}}^{\mathrm{bare}} = 85.08 < 156.51\text{ K}$ (`OP+Z`: `90.92 < 94.59 < 122.68 K`) | Explicitly separates $T_{\mathrm{pair}}$, $T_{\mathrm{BKT}}^{\mathrm{bare}}$, $T_{\mathrm{BKT}}^{\mathrm{RG}}$, and bounded estimates |
+| **P1/P2 · Discovery & falsification** | `5` exact Buckingham $\Pi$ invariants (`0.0` dim residual); `13` blind points (`8` discovery, `5` holdout) | Frozen RMSE ($\log_{10} T_c$) on 3D crossover: `M0` (`1/(16*pi)`) `1.3610` vs `M4` ($\rho_s$) `0.5969`, `M5` ($\Pi$) `0.8906`; BCS control: `M0` `0.6363` vs `M5` `0.3278` | Fixed-$U$ BCS control falsifies constant $\alpha$; `SC0` (`16` rows, `017d5dd9...`) kept strictly validation-only |
+
+### 31.3 Honest negative & falsified findings
+
+1. **Weak-coupling BCS falsification control**: Varying pairing strength at fixed $U=3.2\text{ eV}$ causes $\alpha_{\mathrm{computed}}$ to vary across non-Coulomb regimes (`M0` holdout RMSE `0.6363`), refuting $\alpha = 1/(16\pi)$ as a mechanism-independent universal identity.
+2. **Coherence-length inequivalence ($\xi_{\mathrm{pair}} \neq \xi_{\mathrm{GL}}$)**: Pair wavefunction RMS radius ($\xi_{\mathrm{pair}} = 11.11\text{--}27.65\text{ \AA}$) systematically differs from pair-susceptibility GL curvature length ($\xi_{\mathrm{GL}} = 18.47\text{--}38.24\text{ \AA}$), shifting deduced $\alpha$.
+3. **Vortex proliferation vs mean-field pairing**: 2D KT-RG vortex unbinding lowers phase ordering (`83.71 K` vs `156.51 K` in `NdNiO2`; `90.92 K` vs `122.68 K` in `OP_SECNO+Z`).
+4. **Interaction-convention dependence & planned live HPC scope**: RPA $U_{\mathrm{eff}}$ vs bare/cRPA Hubbard $U$ shifts $\alpha$ linearly; full live `chpc`/`phy-gpus` QE neutral supercells, Respack cRPA $U(\omega)$, and CT-QMC/BSE two-particle vertices remain **planned, not executed live** in this offline CPU pilot (`SlurmConfig` preview recorded).
+
+![Issue #25 SIS pilot summary](../benchmarks/results/fig23_issue25_sis_summary.png)
+
+### 31.4 Reproduction and verification
+
+```sh
+.venv/bin/python benchmarks/run_issue25_sis_pilot.py --output /tmp/m25-replay.json --compare-scientific benchmarks/results/issue25_sis_pilot_summary.json
+ruff check src/mattercu/contracts/sis.py src/mattercu/contracts/__init__.py src/mattercu/__init__.py src/mattercu/cli.py src/mattercu/sis benchmarks/run_issue25_sis_pilot.py tests/test_issue25_symmetry_invariant_solver.py
+ruff format --check --line-length 110 src/mattercu/contracts/sis.py src/mattercu/contracts/__init__.py src/mattercu/__init__.py src/mattercu/cli.py src/mattercu/sis benchmarks/run_issue25_sis_pilot.py tests/test_issue25_symmetry_invariant_solver.py
+.venv/bin/python -m pytest -q tests/test_issue7_architecture_boundaries.py tests/test_issue25_symmetry_invariant_solver.py tests/test_issue23_adaptive_abinitio_convergence.py
+```
+
+Sealed archive: [issue25_sis_pilot_summary.json](../benchmarks/results/issue25_sis_pilot_summary.json) (`86,478` bytes, file SHA-256 `0e3ae616775e6cd3f96adbca07995e215b6822e61fe05654c6a68627bb1a71cf`, `scientific_payload_sha256 = 67801c22cc8bf8f55b6f33eb0e9f1bf8a25a82837789b218da7c246cd9abb6c1`). [Pilot script](../benchmarks/run_issue25_sis_pilot.py) · [SIS tests](../tests/test_issue25_symmetry_invariant_solver.py)

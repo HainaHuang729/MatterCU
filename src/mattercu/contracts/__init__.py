@@ -147,6 +147,29 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "SolverMemoryBudget": ("mattercu.contracts.quantum_solver", "SolverMemoryBudget"),
     "SolverDiagnostics": ("mattercu.contracts.quantum_solver", "SolverDiagnostics"),
     "QuantumSolverProtocol": ("mattercu.contracts.quantum_solver", "QuantumSolverProtocol"),
+    **{
+        name: ("mattercu.contracts.sis", name)
+        for name in (
+            "AnisotropyMode",
+            "CoherenceLengthReport",
+            "CrystalSymmetryReport",
+            "DimensionVector",
+            "EquivalenceClassReport",
+            "HypothesisStatus",
+            "InvariantDiscoveryReport",
+            "PairingChannelResult",
+            "PairingChannelStatus",
+            "PairingHamiltonianContract",
+            "PhaseCoherenceReport",
+            "PhaseCoherenceStatus",
+            "ProjectorAuditRecord",
+            "SISPlanSpec",
+            "SISRunReport",
+            "ScalingEvalStatus",
+            "ScalingEvaluationRecord",
+            "ScalingHypothesisSpec",
+        )
+    },
 }
 
 _SUBMODULES = frozenset(
@@ -161,6 +184,7 @@ _SUBMODULES = frozenset(
         "records",
         "sc",
         "schemas",
+        "sis",
     }
 )
 
