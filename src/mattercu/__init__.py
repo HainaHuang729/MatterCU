@@ -478,10 +478,18 @@ _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
     "CuL3QScanModel": ("mattercu.rixs.rxis_benchmark", "CuL3QScanModel"),
     "QScanInversionSummary": ("mattercu.rixs.rxis_benchmark", "QScanInversionSummary"),
     "CuL3VirtualSpectrometerInverter": ("mattercu.rixs.rxis_benchmark", "CuL3VirtualSpectrometerInverter"),
+    # Issue #23 AAC
+    "AdaptivePhysicsConvergence": ("mattercu.aac.engine", "AdaptivePhysicsConvergence"),
+    "NiORMultiSectorConfig": ("mattercu.quantum.ni_o_r_multisector", "NiORMultiSectorConfig"),
+    "NiORMultiSectorRIXSModel": ("mattercu.quantum.ni_o_r_multisector", "NiORMultiSectorRIXSModel"),
+    "build_aac_plan": ("mattercu.aac.pilot", "build_aac_plan"),
+    "run_secno_aac_pilot": ("mattercu.aac.pilot", "run_secno_aac_pilot"),
+    "verify_frozen_issue21_22_baseline": ("mattercu.aac.pilot", "verify_frozen_issue21_22_baseline"),
 }
 
 _SUBMODULES = frozenset(
     {
+        "aac",
         "backends",
         "cli",
         "constants",
@@ -516,7 +524,7 @@ __all__ = [
     "MU_B_MEV_PER_T",
     "DEFAULT_G_FACTOR",
     "VALID_DATA_CATEGORIES",
-] + ["mpf", *_LAZY_SYMBOLS]
+] + ["aac", "mpf", *_LAZY_SYMBOLS]
 
 
 def __getattr__(name: str) -> Any:

@@ -78,6 +78,7 @@ where = ["src"]
     "data/benchmarks/secno_ccby_rixs_fig1f.csv",
     "data/benchmarks/secno_ccby_dispersions_fig3e.csv",
     "data/benchmarks/yan2026_secno_moesm3_manifest.json",
+    "data/benchmarks/secno_wannier_full_shells.json",
     "data/benchmarks/secno_op_fig2c.csv",
     "data/benchmarks/secno_op_scan_conditions.csv",
 ]

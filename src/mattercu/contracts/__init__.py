@@ -7,6 +7,28 @@ from typing import Any
 
 _LAZY_MAP: dict[str, tuple[str, str]] = {
     **{
+        name: ("mattercu.contracts.aac", name)
+        for name in (
+            "AACExitStatus",
+            "AACMode",
+            "AACPlanSpec",
+            "AACRunReport",
+            "AxisKind",
+            "COMPUTED_OPTIMIZATION_CATEGORIES",
+            "ComputedOptimizationRecord",
+            "ConvergenceDimensionSpec",
+            "ConvergenceStatusBreakdown",
+            "ConvergenceStepRecord",
+            "ConvergenceToleranceSpec",
+            "CostBudgetSpec",
+            "FidelityLevel",
+            "FrozenAACModelSnapshot",
+            "VALID_AAC_EXIT_STATUSES",
+            "VALID_AAC_MODES",
+            "VALID_FIDELITY_LEVELS",
+        )
+    },
+    **{
         name: ("mattercu.contracts.mpf", name)
         for name in (
             "ObservationLineageRecord",
@@ -129,6 +151,7 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
 
 _SUBMODULES = frozenset(
     {
+        "aac",
         "correlated",
         "discovery",
         "geometry",

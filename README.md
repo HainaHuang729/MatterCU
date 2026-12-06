@@ -166,6 +166,12 @@ The zero-target-fit Hubbard + ring model misses the two measured magnetic poles 
 
 **Explicit remaining bounds.** The public release contains 25 plotting workbooks and omits full detector frames. The full 5×5 Ni–Sm hopping matrix, d⁸R charge sectors and self-consistent cRPA/DMFT screening remain open for #23 AAC. The study establishes no universal minimal model. Predicting transport $T_c$ remains a separate task.
 
+## Issue #23 · Adaptive Ab-initio Convergence (AAC)
+
+- **Provenance-locked L0–L6 convergence orchestrator & multi-sector $d^9 + d^{10}\underline{L} + d^8 R^1$ RIXS (`mattercu.contracts.aac`, `mattercu.aac`, `mattercu.quantum.ni_o_r_multisector`, `mattercu aac`)**:
+  - Integrates [secno_wannier_full_shells.json](data/benchmarks/secno_wannier_full_shells.json) (extracted Dec 4 5/11/16-WF shells), `TaskStore` crash-recoverable shards, `SlurmConfig` dry-run plans, `DMFTLatticeProblem.from_wannier` (`Z = 0.2100`, causal, converged), `TRIQSCTHYBAdapter` bundles, Lindhard/RPA continuum $k$-mesh ladders, and `< 5e-12` overlapping-size solver parity across Cluster Schur (`1.69e-14`), Direct Lanczos (`1.31e-14`), and `dim=500/606` Multi-sector `Ni-O-R` Krylov (`4.85e-12`).
+  - Replacing the 2-scalar Ni–Sm proxy (`0.58%` $d^8 R^1$) with the full $5\times 5$ Ni–Sm hybridization elevates $d^8 R^1$ ground weight to **`11.31%`** (`Ni+O+R`) strictly from ab-initio Wannier shells; pre-evaluation Mode A snapshot freezes with `numerical_converged=True`, `solver_converged=True`, and honest `exit_status="model_incomplete"`, preserving blind `OP_SECNO` (`138.60 meV` pole MAE) and `OD_SECNO` / `PSNO_OP` (`181.39` / `118.39 meV`) discrepancies alongside `Mode B` (`47.22 / 71.43 / 31.83 meV`) and `Mode C` (`13.47 / 6.94 / 31.57 meV`) ([Validation §30](docs/validation_report.md#issue23-adaptive-abinitio-convergence) · [AAC archive](benchmarks/results/issue23_aac_pilot_summary.json) · [Figure 22](benchmarks/results/fig22_issue23_aac_convergence.png)).
+
 ## License
 
 BSD-3-Clause (see [LICENSE](LICENSE)). External GPL tools (Quantum ESPRESSO, Wannier90, EDRIXS) are interfaced strictly via subprocess and file I/O in Phase 3 without vendoring or linking.

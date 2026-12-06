@@ -51,6 +51,8 @@ examples/output/
 !benchmarks/results/s8_materials_discovery_summary.json
 !benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json
 !benchmarks/results/issue22_24_secno_mpf_summary.json
+!benchmarks/results/issue23_aac_pilot_summary.json
+!benchmarks/results/fig22_issue23_aac_convergence.png
 !benchmarks/results/abinitio_smnio2_phy_summary.json
 !benchmarks/results/abinitio_secno_op_exp_summary.json
 !benchmarks/results/secno_open_source_data_metrics.json

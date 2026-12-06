@@ -1082,3 +1082,66 @@ The archive is **359,275 bytes** with SHA-256 `3ca0a2a1ba0957b56d2ca75e0f0622812
 The reference macOS replay (Python 3.11.7, NumPy 1.26.4, SciPy 1.11.4) matched the archive byte for byte (`cmp` exit 0). Numerical and discrete replay checks also passed on a second OpenBLAS build (NumPy 1.25.2, SciPy 1.11.2) and on Apple Accelerate (NumPy 2.5.4, SciPy 1.18.1). Ruff lint exited 0 and the 110-column format check reported `11 files already formatted`.
 
 The default-thread #22/#24 tests reported `47 passed, 1 skipped in 183.23s (0:03:03)`. A separate run with the MOESM3 workbooks mounted verified their hashes and the numeric transcription. The post-pin full single-threaded suite, including S7, S8, SC0, SC1 and the #21 SECNO regression tests, finished with **517 passed, 28 skipped, 4 warnings** and zero failures. The skips cover the optional workbook mount and optional numerical backends. The warnings concern the deprecated `nickelsim` import and CLI.
+
+---
+
+<a id="issue23-adaptive-abinitio-convergence"></a>
+## 30. Issue #23 · Adaptive Ab-initio Convergence (AAC) on SECNO and Independent Holdouts
+
+[Issue #23](https://github.com/HainaHuang729/MatterCU/issues/23) advances MatterCU from calibrated retrospective benchmarks to **Adaptive Ab-initio Convergence (AAC)**: a provenance-locked, multi-stage convergence workflow (`L0 -> L6`) built on strict Mode A anti-leakage, systematic escalation of numerical resolution and active-space complexity, multi-solver parity checks, and blind evaluation against frozen experimental RIXS spectra and independent condition holdouts.
+
+### 30.1 Architecture, anti-leakage, and extracted Wannier shells
+
+- **Layer-0 AAC contracts**: [contracts/aac.py](../src/mattercu/contracts/aac.py) defines immutable convergence axes (`ConvergenceDimensionSpec`), tolerances (`ConvergenceToleranceSpec`), compute budgets (`CostBudgetSpec`), computed-only optimization records (`ComputedOptimizationRecord`), explicit 6-state termination diagnostics (`AACExitStatus` + `ConvergenceStatusBreakdown`), pre-evaluation frozen snapshots (`FrozenAACModelSnapshot`), dry-run plans (`AACPlanSpec`), and full pilot reports (`AACRunReport`) with deterministic `scientific_payload_sha256` separated from host wall-clock telemetry.
+- **Layer-2 Multi-sector $d^9 + d^{10}\underline{L} + d^8 R^1$ RIXS model**: [ni_o_r_multisector.py](../src/mattercu/quantum/ni_o_r_multisector.py) expands local charge excitations beyond the 1-hole subspace to include the rotationally invariant two-hole $d^8$ Slater-Condon multiplet ($U_{dd}=4.50\text{ eV}$, $J_H=0.70\text{ eV}$) coupled to an explicit rare-earth $5d$ continuum via the full $5\times 5$ Ni–Sm Wannier hybridization matrix, with exact Kronecker-factorized core-hole resolvents ($2p^5 3d^{10} \oplus 2p^5 3d^9 R^1$) and both dense ED and reorthogonalized Lanczos Krylov execution (`NiORMultiSectorRIXSModel`).
+- **Layer-5 `mattercu.aac` orchestrator & CLI**: [engine.py](../src/mattercu/aac/engine.py), [levels.py](../src/mattercu/aac/levels.py), and [pilot.py](../src/mattercu/aac/pilot.py) integrate directly with `TaskStore` crash-recoverable checkpoints, `SlurmConfig` dry-run array previews, `DMFTLatticeProblem.from_wannier` + `DMFTSolver`, `TRIQSCTHYBAdapter`, `eval_dynamical_screening`, `check_two_particle_rixs_boundary`, and `benchmark_schur_vs_dense`, exposed via `mattercu aac plan|run|verify-baseline`.
+- **Archived Dec 4 Wannier real-space shells**: [secno_wannier_full_shells.json](../data/benchmarks/secno_wannier_full_shells.json) stores the leading real-space $H(\mathbf{R})$ shells (5-WF `r_max=2`, 11-WF `r_max=1`, 16-WF `r_max=1`, `0.00e+00 eV` Hermiticity residual) extracted read-only from the completed Dec 4 `phy-gpus` runs (`smnio2_closure` and `secno_op_exp`) without touching active Slurm jobs.
+
+### 30.2 L0–L4 Numerical, Active-Space, and Solver Parity Convergence
+
+| Stage / Axis | Ladder or Configuration | Measured Quantity / Result | Status / Tolerance Check |
+|---|---|---|---|
+| **L0 · Parent stability & controls** | `SmNiO2` (`U=5.0`, `U_DFPT=9.3775`), OP charged (`tot_charge=+0.36`), neutral `2x2x2` `Sm6Eu1Ca1Ni8O16` | $E_{\text{FM}} - E_{\text{CAFM}} = -52.278\text{ / }-104.297\text{ meV}$; charged $J_c = -80.585\text{ meV}$; 32-site QE+Slurm control decks | Surrogate marked `reference_stable=False` (`unstable_reference` risk noted) |
+| **L1 · 16-WF gauge & `k_mesh`** | Unitary gauge test; `(8, 12, 16, 24, 32)` $k$-ladder on $\Delta_{d_{x^2-y^2}}(i\omega_n)$ | Gauge diff `2.13e-14 eV`; consecutive rel. deltas `0.030893 -> 0.010684 -> 0.002913 -> 0.000266` | `k_mesh_converged=True` (`< 1%` across 2 steps); causal `U(z)` (`crpa=False`) |
+| **L2 · `O-bath` & spectral grid** | `n_O = (2, 4, 8)` (`n_R=1`), grid `(10, 5, 2, 1) meV` on `Ni+O+R` | `o_bath` rel. deltas `0.000357 -> 9e-6`; grid rel. deltas `0.000972 -> 0.000251 -> 3.9e-5` | Both `numerical_converged=True` (`dd` peak shift `0.0 meV`) |
+| **L3 · Bath discretization** | `fit_bath_parameters` `n_bath = (2, 4, 6, 8)` on 5-WF $\Delta_{d_{x^2-y^2}}$ | Residuals `0.07264 -> 0.00372 -> 8.14e-5 -> 5.75e-6 eV` (`ComputedOptimizationRecord`) | Converged (`< 1%`); zero scalar rescaling |
+| **L3 · Wannier ED-DMFT + TRIQS** | `DMFTLatticeProblem.from_wannier` (`n=0.82`, `T=400 K`, `n_bath=3`), Bethe IPT check, CT-HYB JSON export | ED converged in `31` iters (`res=1.33e-5`), $Z=0.2100$, causal, sum rule `c0=1.0`; `mattercu.cthyb.v1` roundtrip OK | `solver_converged=True`; explicit single-site insufficiency flagged |
+| **L3 · Solver parity (`nio6_3d8_ct` & `Ni-O-R`)** | Cluster Schur vs Dense; Direct Lanczos vs Dense; Multi-sector `Ni-O-R` (`500/606`) Dense vs Krylov | Schur `rel=1.69e-14`; Lanczos `rel=1.31e-14`; `Ni-O-R` `max_rel=4.85e-12`, `L2_rel=4.72e-12`, peak shift `0.0 meV` | Exact parity (`max_resolvent_residual=1.38e-14`) |
+| **L4 · Lindhard/RPA `k_mesh` & boundary** | `nk = (32, 64, 96, 128, 160)` at `q=(0.38,0,0)`, $\eta=0.08\text{ eV}$ | Consecutive rel. deltas `0.084194 -> 0.012674 -> 0.001931 -> 0.000304`; `check_two_particle_rixs_boundary` blocks single-particle masquerade | `rpa_continuum_converged=True`; nonlocal BSE vertex missing |
+
+### 30.3 L2 Active-Space Ablation (`d^9 + d^{10}\underline{L} + d^8 R^1`, Mode A)
+
+| Configuration | `n_d9` | `n_d10L` | `n_d8R` | `dd` peak (eV) | Sub-eV (`0.35–1.0`) / `dd` weight ratio |
+|---|---:|---:|---:|---:|---:|
+| `Ni-only` ($d^9$) | 1.0000 | 0.0000 | 0.0000 | `None` | 11.4943 |
+| `Ni+O` ($d^9 + d^{10}\underline{L}$, `n_O=4`) | 0.8169 | 0.1831 | 0.0000 | 1.580 | 0.0213 |
+| `Ni+R` (legacy 2-scalar proxy, `n_R=1`) | 0.9942 | 0.0000 | 0.0058 | `None` | 11.9940 |
+| `Ni+R` (full $5\times 5$ Ni–Sm, `n_R=1`) | 0.8070 | 0.0000 | 0.1930 | 1.180 | 2.4230 |
+| `Ni+O+R` (full $5\times 5$ Ni–Sm, `n_O=4, n_R=1`) | 0.7548 | 0.1321 | 0.1131 | 1.420 | 0.0280 |
+
+Replacing `#22`'s 2-scalar Ni–Sm proxy (`0.58%` $d^8 R^1$) with the full $5\times 5$ Wannier hybridization matrix (where `Ni dz2 – Sm dxy` reaches `0.6544 eV` RMS vs `0.0893 eV` on $d_{x^2-y^2}$) increases ground-state $d^8 R^1$ self-doping weight to **`11.31%`** (`Ni+O+R`) and `19.30%` (`Ni+R`) purely from first-principles Wannier shells.
+
+### 30.4 L6 Blind OP Evaluation vs Mode B / Mode C and Independent Holdouts
+
+Frozen pre-evaluation snapshot SHA-256: `55684bbef3be67c60cc9a44a2effd7f5fdf3289620504d911686eba4dd0036b9` (`used_target_observables = []`, `numerical_converged = True`, `solver_converged = True`, `model_complete = False`, **`exit_status = "model_incomplete"`**).
+
+| Specimen / Holdout | Instrument FWHM (meV) | Mean Exp. Pole Unc. (meV) | Mode A Blind Pole MAE (meV) | Mode B (`Lu 2021`) Pole MAE (meV) | Mode C (`#21` Calibrated Comp.) Pole MAE (meV) |
+|---|---:|---:|---:|---:|---:|
+| **`OP_SECNO`** (26 poles, Fig. 3e + Fig. 1f/2c blind) | 67.0 | 7.19 | 138.60 (`184.01` anchor; Fig. 1f `dd=1.417` vs `1.100 eV`) | 47.22 (`67.57` anchor) | 13.47 (`5.07` anchor; `dd=1.12 eV`) |
+| **`OD_SECNO`** (9 poles, overdoped holdout) | 67.0 | 5.83 | 181.39 | 71.43 | 6.94 |
+| **`PSNO_OP`** (16 poles, $\mathrm{Pr_{0.8}Sr_{0.2}NiO_2}$ Diamond I21) | 46.0 | 7.85 | 118.39 | 31.83 | 31.57 |
+
+**Honest negative results & next-stage resource requirements**: Numerical (`L1/L2/L4`) and solver (`L3` ED-DMFT + Schur/Lanczos/Krylov parity) convergence are verified (`total_wall_time_s = 24.28 s`, `peak_traced_memory_mb = 202.04 MB`, `total_ladder_evaluations = 23`), yet Mode A misses both the OP/OD/PSNO magnon dispersion scale and an isolated `~0.7 eV` rare-earth loss peak without frequency-dependent cRPA $U(\omega)$, explicit neutral $\mathrm{Sm_6 Eu_1 Ca_1 Ni_8 O_{16}}$ supercell DFT+DFPT, and nonlocal cluster/BSE two-particle RIXS vertices (estimated next-stage HPC requirement: 64 CPU cores or 1–4 L40S/H200 GPUs, `60–80 GB` memory). No claim of solved $T_c$ or pairing mechanism from RIXS agreement.
+
+![Issue #23 AAC pilot summary](../benchmarks/results/fig22_issue23_aac_convergence.png)
+
+### 30.5 Reproduction and local verification
+
+```sh
+.venv/bin/python benchmarks/run_issue23_aac_pilot.py --output /tmp/m23-replay.json --compare-scientific benchmarks/results/issue23_aac_pilot_summary.json
+ruff check src/mattercu/contracts/aac.py src/mattercu/quantum/ni_o_r_multisector.py src/mattercu/aac src/mattercu/cli.py benchmarks/run_issue23_aac_pilot.py tests/test_issue23_adaptive_abinitio_convergence.py
+ruff format --check --line-length 110 src/mattercu/contracts/aac.py src/mattercu/quantum/ni_o_r_multisector.py src/mattercu/aac src/mattercu/cli.py benchmarks/run_issue23_aac_pilot.py tests/test_issue23_adaptive_abinitio_convergence.py
+.venv/bin/python -m pytest -q tests/test_issue7_architecture_boundaries.py tests/test_issue22_secno_microscopic_gaps.py tests/test_issue23_adaptive_abinitio_convergence.py tests/test_issue24_mpf_identifiability_and_transfer.py
+```
+
+Sealed archive: [issue23_aac_pilot_summary.json](../benchmarks/results/issue23_aac_pilot_summary.json) (`66,396` bytes, file SHA-256 `be46c25fe32a9b5345d31e0ce04df9ca41bd59925c6c8c1d276c51c4ddda06d5`, `scientific_payload_sha256 = 224ea15e694b842da63644a24549a8d6a7159b3314037d45181629526bff241c`). [Pilot script](../benchmarks/run_issue23_aac_pilot.py) · [AAC tests](../tests/test_issue23_adaptive_abinitio_convergence.py)

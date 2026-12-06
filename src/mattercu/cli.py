@@ -162,6 +162,83 @@ def _run_mpf(args):
     return 0
 
 
+def _aac_parser(sub):
+    aac = sub.add_parser("aac", help="Plan, run, and verify Adaptive Ab-initio Convergence (Issue #23).")
+    actions = aac.add_subparsers(dest="aac_action", required=True)
+    plan_p = actions.add_parser("plan", help="Emit a dry-run AAC convergence and Slurm execution plan.")
+    plan_p.add_argument(
+        "--material", default="OP_SECNO", choices=("OP_SECNO", "SmNiO2", "OD_SECNO", "PSNO_OP")
+    )
+    plan_p.add_argument(
+        "--mode",
+        default="ab_initio",
+        choices=("ab_initio", "literature_constrained", "sample_constrained"),
+    )
+    plan_p.add_argument("--no-slurm", action="store_true", help="Omit Slurm array script preview.")
+    plan_p.add_argument("--out-json", type=Path, help="Optional output path for the AAC plan JSON.")
+
+    run_p = actions.add_parser(
+        "run", help="Run the SECNO L0-L6 AAC pilot with optional checkpoint cache and plot."
+    )
+    run_p.add_argument(
+        "--mode",
+        default="ab_initio",
+        choices=("ab_initio", "literature_constrained", "sample_constrained"),
+    )
+    run_p.add_argument(
+        "--cache-dir", type=Path, help="Optional TaskStore cache directory for checkpoint/restart."
+    )
+    run_p.add_argument("--out-json", type=Path, help="Optional output path for the AAC pilot report JSON.")
+    run_p.add_argument("--plot", type=Path, help="Optional path to save the 4-panel AAC convergence figure.")
+
+    ver_p = actions.add_parser("verify-baseline", help="Verify frozen #21/#22 SECNO baseline reproduction.")
+    ver_p.add_argument("--out-json", type=Path, help="Optional output path for baseline metrics JSON.")
+
+    for action in (plan_p, run_p, ver_p):
+        action.add_argument("--json", action="store_true", help="Print complete machine-readable JSON.")
+
+
+def _run_aac(args):
+    from mattercu import aac
+
+    if args.aac_action == "plan":
+        payload = aac.build_aac_plan(
+            material=args.material,
+            mode=args.mode,
+            include_slurm=not args.no_slurm,
+        )
+        summary = (
+            f"AAC plan | material={payload['material']} | mode={payload['mode']} | "
+            f"levels={','.join(payload['fidelity_levels'])} | est_steps={payload['estimated_steps']} | "
+            f"plan_sha256={payload['plan_sha256']}"
+        )
+    elif args.aac_action == "verify-baseline":
+        payload = aac.verify_frozen_issue21_22_baseline()
+        summary = (
+            f"#21/#22 baseline | mode_c=({payload['issue21_mode_c_j1_mev']:.3f}, {payload['issue21_mode_c_j2_mev']:.3f}) meV | "
+            f"mode_a_anchor_mae={payload['issue22_mode_a_anchor_mae_mev']:.3f} meV | "
+            f"dd_ablation={payload['issue22_dd_ni_o_sm_self_energy_ev']:.3f} eV"
+        )
+    else:
+        report = aac.run_secno_aac_pilot(
+            cache_dir=args.cache_dir,
+            mode=args.mode,
+            plot_path=args.plot,
+        )
+        payload = report.to_dict()
+        summary = (
+            f"AAC pilot | status={report.frozen_snapshot.exit_status} | "
+            f"steps={len(report.history)} | snapshot={report.frozen_snapshot.snapshot_sha256[:12]} | "
+            f"scientific_sha256={report.scientific_payload_sha256}"
+        )
+
+    if getattr(args, "out_json", None) is not None:
+        args.out_json.parent.mkdir(parents=True, exist_ok=True)
+        args.out_json.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    print(json.dumps(payload, indent=2, allow_nan=False) if args.json else summary)
+    return 0
+
+
 def _sc_parser(sub):
     sc = sub.add_parser("sc", help="Audit and execute condition-resolved superconductivity fingerprints.")
     actions = sc.add_subparsers(dest="sc_action", required=True)
@@ -313,7 +390,11 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
 
     _sc_parser(sub)
     _mpf_parser(sub)
+    _aac_parser(sub)
     args = parser.parse_args(argv)
+
+    if args.command == "aac":
+        return _run_aac(args)
 
     if args.command == "mpf":
         return _run_mpf(args)
