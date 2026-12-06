@@ -207,6 +207,22 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
             "UncertaintyKind",
         )
     },
+    **{
+        name: ("mattercu.contracts.research", name)
+        for name in (
+            "CandidateRecord",
+            "ConstraintRecord",
+            "DecisionKind",
+            "EffectClass",
+            "EvidenceRecord",
+            "HypothesisStatus",
+            "ParetoStatus",
+            "ResearchDecision",
+            "ResearchHypothesis",
+            "SCResearchCycleReport",
+            "StabilityClass",
+        )
+    },
 }
 
 _SUBMODULES = frozenset(
@@ -220,6 +236,7 @@ _SUBMODULES = frozenset(
         "prediction_config",
         "quantum_solver",
         "records",
+        "research",
         "sc",
         "schemas",
         "sis",

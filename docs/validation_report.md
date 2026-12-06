@@ -1236,3 +1236,24 @@ Sealed archive: [issue26_cu_transfer_pilot_summary.json](../benchmarks/results/i
 ![MatterCU Issue #27 EPI Pilot](../benchmarks/results/fig25_issue27_epi_summary.png)
 
 Sealed archive: [issue27_epi_pilot_summary.json](../benchmarks/results/issue27_epi_pilot_summary.json) (`50,526` bytes, file SHA-256 `d68e4ebaef41393e08516938bcb0c7101f656617a39467d6dfbe9f061ab2ee50`, `scientific_payload_sha256 = 2e586e8ee7f9650a38dc64deec7aba327c4f189de8810ef10cdeb6aac0caa518`). [Pilot script](../benchmarks/run_issue27_epi_pilot.py) · [EPI tests](../tests/test_issue27_epistemic_physics_inference.py)
+
+---
+
+<a id="issue28-sc-research-roadmap-cycle1"></a>
+## 34. Issue #28 · SC Research Roadmap — Bounded Research Cycle 1 (`mattercu.research`)
+
+- **Goal & Guardrails**: Operationalize the stepwise North Star discovery roadmap (`R0`–`R5`, `mattercu sc research`) with persistent lightweight knowledge records ([contracts/research.py](../src/mattercu/contracts/research.py)) and a live local CPU **First Bounded Research Cycle** reusing existing `#18/#25/#26/#27` solvers — without fabricating ambient room-temperature discoveries (`ambient_room_temp_candidates_promoted = 0`, `experimental_discovery_claimed = False`), conflating finite-cluster ED with macroscopic $T_c$, or bypassing missing Track A `#18 SC3` EPW/Eliashberg physics with toy proxies.
+
+| Stage | Core Module / Artifacts | Key Quantitative Findings | Status & Epistemic Bound |
+| --- | --- | --- | --- |
+| **R0 Evidence Map & Controls** | [`research/cycle.py`](../src/mattercu/research/cycle.py) | `16` SC0 conditions (`6` measured SC, `9` censored `no_sc_observed` floors `1.8–4.2 K`, `1` excluded virtual scan); `7/7` EPI checks | Track A (`MgB2`/hydrides) strictly `blocked_pending_sc3_epw_eliashberg`; target $T_c$ withheld |
+| **R1 Regime Discrimination** | [`research/cycle.py`](../src/mattercu/research/cycle.py) | Live `PairingAD` `B1g`: `La3Ni2O7` baseline ($\lambda = 1.000, T_{\mathrm{pair}} = 65.71\text{ K}$) vs weak control ($\lambda = 0.030$, `no_crossing`) | Plus 3 condition-matched intra-family contrasts (`La3Ni2O7`, `La2CuO4`, `NdNiO2`) |
+| **R2 `H-R2-1` ($t_\perp$ Crossover)** | `PairingAD` + Kanamori 2-site ED | ED $\|S_z^{d_{z^2}} S_z^{d_{z^2}}\|$ rises monotonically (`0.501 -> 0.527`); RPA `B1g` peaks at $t_\perp = 0.587\text{ eV}$ (`0.934 -> 0.624`), `A1g` peaks at `0.75 eV` (`0.993 -> 0.934`) | **Refuted** naive monotone `t_perp` claim at fixed filling (`n=1.50`); finite-mesh $\Delta_{e_g}$ diff `0.470` (`12x12` vs `14x14`) logged |
+| **R2 `H-R2-2` ($Z$ Stiffness Dome)** | `PairingAD` + `PhaseCoherenceSolver` | Narrowing $Z$ (`1.00 -> 0.21`) lifts $\lambda_{B_{1g}}$ (`0.310 -> 2.367`) while cutting $5\text{ K}$ $\rho_s$ (`0.0844 -> 0.0335 eV`) | `supported_in_domain`: locates intermediate-$Z$ ideal window `[0.35, 0.70]` (peak proxy scale at $Z=0.55$, NOT experimental $T_c$) |
+| **R4–R5 Frontier & Journal** | [Research Journal](sc_research_journal.md) | `2` baseline references (`La3Ni2O7 20 GPa`, `NdNiO2 5WF`), `1` deferred (`MgB2`), `1` excluded (`2-site dimer ED`), **`0` RT-ambient promoted** | Next Cycle 2 via `#27 EPI`: `cycle2_secno_strain_only_p0_vs_crpa_u` (`0.621 bits/cost`) |
+
+- **Telemetry & Determinism**: Cold bounded cycle finishes in `0.96 s` (`peak_traced_memory_mb = 17.00 MB`) with `4/4` `TaskStore` warm checkpoint replay matching `scientific_payload_sha256` exactly.
+
+![MatterCU Issue #28 SC Research Cycle 1](../benchmarks/results/fig26_issue28_sc_research_cycle1.png)
+
+Sealed archive: [issue28_sc_research_cycle1_summary.json](../benchmarks/results/issue28_sc_research_cycle1_summary.json) (`29,692` bytes, file SHA-256 `a867d1961d96d4263ad01cdc7397d045158bafc6c16873a79cbb7a4ddb5554e9`, `scientific_payload_sha256 = 5371815f4175193f4e988ebf220e7cb1884bccdcae39f288cf741c4e60eb1104`). [Cycle 1 script](../benchmarks/run_issue28_sc_research_cycle.py) · [Research journal](sc_research_journal.md) · [Issue #28 tests](../tests/test_issue28_sc_research_roadmap.py)

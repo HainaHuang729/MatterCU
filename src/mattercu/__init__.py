@@ -519,6 +519,18 @@ _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
     "EvidenceDependencyDAG": ("mattercu.epi.evidence_dag", "EvidenceDependencyDAG"),
     "PhysicsConsistencySuite": ("mattercu.epi.consistency", "PhysicsConsistencySuite"),
     "run_issue27_epi_pilot": ("mattercu.epi.pilots", "run_issue27_epi_pilot"),
+    **{
+        name: ("mattercu.contracts.research", name)
+        for name in (
+            "CandidateRecord",
+            "ConstraintRecord",
+            "EvidenceRecord",
+            "ResearchDecision",
+            "ResearchHypothesis",
+            "SCResearchCycleReport",
+        )
+    },
+    "run_issue28_sc_research_cycle": ("mattercu.research.cycle", "run_issue28_sc_research_cycle"),
 }
 
 _SUBMODULES = frozenset(
@@ -541,6 +553,7 @@ _SUBMODULES = frozenset(
         "phase",
         "platform",
         "quantum",
+        "research",
         "rixs",
         "sc",
         "screening",
@@ -561,7 +574,7 @@ __all__ = [
     "MU_B_MEV_PER_T",
     "DEFAULT_G_FACTOR",
     "VALID_DATA_CATEGORIES",
-] + ["aac", "cu_transfer", "epi", "mpf", "sis", *_LAZY_SYMBOLS]
+] + ["aac", "cu_transfer", "epi", "mpf", "research", "sis", *_LAZY_SYMBOLS]
 
 
 def __getattr__(name: str) -> Any:

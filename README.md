@@ -62,6 +62,8 @@ mattercu sc catalog --json
 mattercu sc run-pilot --max-cost L1
 mattercu sc explore --dry-run --json
 mattercu sc explore --budget 8 --out-json cu_transfer_out.json
+mattercu sc research --dry-run --json
+mattercu sc research --out-json cycle1.json --out-note cycle1_note.md
 mattercu mpf audit --json
 mattercu mpf identifiability --level H2 --json
 mattercu mpf evaluate --json
@@ -206,6 +208,15 @@ The zero-target-fit Hubbard + ring model misses the two measured magnetic poles 
   - **EPI5 SECNO & Pairing Pilots (`2.63 s` cold run, `TaskStore` deterministic SHA)**: Audits archived SECNO `J1 = [62.7514, 81.455, 47.1+/-4.7, 42.620] meV` (`34.355 meV` raw gap; `-8x` convention & `k`-mesh ruled out; charged `Jc=-80.59 meV` double-exchange proxy flagged; `diag_2_strain_only_p0_supercell` top-ranked at `0.621 bits/cost`) alongside `blind_mode=True` pairing comparability and deferred `MgB2` EPC (`insufficient_data`) ([Validation §33](docs/validation_report.md#issue27-epistemic-physics-inference) · [EPI archive](benchmarks/results/issue27_epi_pilot_summary.json) · [Figure 25](benchmarks/results/fig25_issue27_epi_summary.png)).
 
 **Explicitly Remaining / Unverified (`#27`)**: Executing `diag_2_strain_only_p0_supercell` (strain-only $p=0$ NGO), neutral dopant supercells, live cRPA+DMFT+BSE (`#11/#16`), and `#18 SC3` EPW/Eliashberg on CHPC remains planned future work (`MATTERCU_LIVE_HPC=1` gated); MatterCU-EPI claims zero fitted $T_c$ reconciliation and declares no new physics from unexplained residuals.
+
+## Issue #28 · SC Research Roadmap — Bounded Research Cycle 1 (`mattercu.research`)
+
+- **First Bounded Research Cycle & Persistent Knowledge Records (`contracts.research`, `mattercu sc research`, [Research Journal](docs/sc_research_journal.md))**:
+  - **R0 & R1 Tracks/Controls**: Separates blocked Track A (`MgB2`/hydrides pending `#18 SC3` EPW/Eliashberg) from active Track B (`La3Ni2O7` + nickelate/cuprate SC0 controls, preserving `9` censored `no_sc_observed` floors `1.8–4.2 K` separately from `0 K`); discriminates live correlated `La3Ni2O7` `B1g` ($\lambda=1.000, T_{\mathrm{pair}}=65.71\text{ K}$) vs weak control ($\lambda=0.030$, `no_crossing`).
+  - **R2–R3 Live Trade-Off Physics (`0.96 s` cold cycle)**: Refutes `H-R2-1` (monotone $t_\perp$ enhancement at fixed filling: 2-site Kanamori spin correlation deepens `-0.501 -> -0.527` while RPA `B1g` peaks at `0.587 eV` (`0.934`) then drops to `0.624` at `0.90 eV`, and `A1g` overtakes at `0.75 eV` (`0.993 -> 0.934`)) and supports `H-R2-2` in domain ($Z = 1.00 \to 0.21$ lifts $\lambda_{B_{1g}}$ `0.310 -> 2.367` while suppressing $5\text{ K}$ $\rho_s$ `0.0844 -> 0.0335 eV`, bounding ideal `Z in [0.35, 0.70]`).
+  - **R4–R5 Non-Collapsed Frontier**: Tracks multi-metric baselines/deferrals/exclusions (`0` ambient room-temperature candidates promoted; `experimental_discovery_claimed=False`) and ranks `cycle2_secno_strain_only_p0_vs_crpa_u` (`0.621 bits/cost`) top via `#27 EPI` ([Validation §34](docs/validation_report.md#issue28-sc-research-roadmap-cycle1) · [Cycle 1 archive](benchmarks/results/issue28_sc_research_cycle1_summary.json) · [Figure 26](benchmarks/results/fig26_issue28_sc_research_cycle1.png)).
+
+**Explicitly Remaining / Unverified (`#28`)**: Zero computational candidate is claimed as an experimentally discovered superconductor or promoted at ambient room temperature (`293–300 K, 1 bar`); Track A `#18 SC3` EPW/Eliashberg and live CHPC R4 stability/convex-hull/phonon/cRPA runs remain open Cycle 2+ work.
 
 ## License
 

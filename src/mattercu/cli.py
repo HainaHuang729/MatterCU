@@ -461,6 +461,15 @@ def _sc_parser(sub):
     explore.add_argument("--out-json", type=Path, default=None)
     explore.add_argument("--compare-scientific", type=Path, default=None)
     explore.add_argument("--json", action="store_true")
+    research = actions.add_parser(
+        "research", help="Run or dry-run Issue #28 SC Research Roadmap Cycle 1 (R0-R5)."
+    )
+    research.add_argument("--dry-run", action="store_true")
+    research.add_argument("--checkpoint-dir", type=Path, default=None)
+    research.add_argument("--out-json", type=Path, default=None)
+    research.add_argument("--out-note", type=Path, default=None)
+    research.add_argument("--compare-scientific", type=Path, default=None)
+    research.add_argument("--json", action="store_true")
 
 
 def _run_sc(args):
@@ -543,6 +552,44 @@ def _run_sc(args):
                 summary += f" | replay_match={matched}"
                 if not matched:
                     exit_code = 1
+        if args.out_json is not None:
+            args.out_json.parent.mkdir(parents=True, exist_ok=True)
+            args.out_json.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        print(json.dumps(payload, indent=2, allow_nan=False) if args.json else summary)
+        return exit_code
+    if args.sc_action == "research":
+        from mattercu import research as sc_research
+
+        exit_code = 0
+        if args.dry_run:
+            r0 = sc_research.build_r0_evidence_map()
+            payload = {
+                "mode": "dry_run",
+                "blind_mode": True,
+                "cycle_id": "cycle_001_lno_z_tradeoff_and_r0_audit",
+                "r0_evidence_map": r0,
+            }
+            summary = (
+                f"SC research dry-run | blind=True | TrackA={r0['track_a_conventional_epc']['track_status']} | "
+                f"SC0_controls={r0['sc0_controls_summary']['total_conditions']}"
+            )
+        else:
+            report = sc_research.run_issue28_sc_research_cycle(cache_dir=args.checkpoint_dir, blind_mode=True)
+            payload = report.to_dict()
+            summary = (
+                f"SC research | cycle={report.cycle_id} | hypotheses={len(report.hypotheses)} | "
+                f"rt_ambient_promoted={report.r4_r5_candidate_frontier['ambient_room_temp_candidates_promoted']} | "
+                f"scientific_sha256={report.scientific_payload_sha256}"
+            )
+            if args.compare_scientific is not None:
+                ref = json.loads(args.compare_scientific.read_text(encoding="utf-8"))
+                matched = ref.get("scientific_payload_sha256", "") == report.scientific_payload_sha256
+                summary += f" | replay_match={matched}"
+                if not matched:
+                    exit_code = 1
+            if args.out_note is not None:
+                args.out_note.parent.mkdir(parents=True, exist_ok=True)
+                args.out_note.write_text(report.research_note_markdown, encoding="utf-8")
         if args.out_json is not None:
             args.out_json.parent.mkdir(parents=True, exist_ok=True)
             args.out_json.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
