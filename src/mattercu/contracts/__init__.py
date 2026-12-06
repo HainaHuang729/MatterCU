@@ -252,6 +252,21 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
             "compute_gqmc_scientific_hash",
         )
     },
+    **{
+        name: ("mattercu.contracts.sc3", name)
+        for name in (
+            "PromotionStatus",
+            "SC3EPCBenchmarkRecord",
+            "SC3MaterialBenchmarkSpec",
+            "SC3MaterialGateRecord",
+            "SC3StageCheck",
+            "SC3ValidationReport",
+            "SplitRole",
+            "TcDefinition",
+            "ValidationLevel",
+            "compute_sc3_scientific_hash",
+        )
+    },
 }
 
 _SUBMODULES = frozenset(
@@ -269,6 +284,7 @@ _SUBMODULES = frozenset(
         "records",
         "research",
         "sc",
+        "sc3",
         "schemas",
         "sis",
         "cu_transfer",

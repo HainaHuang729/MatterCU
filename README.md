@@ -237,6 +237,15 @@ The zero-target-fit Hubbard + ring model misses the two measured magnetic poles 
 
 **Explicitly Remaining / Unverified (`#30`)**: External `SmoQyDQMC.jl` runtime, CUDA/JAX GPU tensor-core kernels, and cluster-scale production DQMC production runs remain open/external.
 
+## Issue #31 · Predictive Superconductivity Validation Loop (`mattercu.sc3`)
+
+- **Closed-Loop Validation Across P0-A Conventional EPC, P0-B Many-Body & P1 Promotion Gates (`mattercu sc3 audit|run`)**:
+  - **P0-A Real QE 7.6 DFPT Blind Loop (`sc3.eliashberg`, `sc3.conventional`)**: Runs live `phy-gpus` PseudoDojo NC-SR-04 PBE DFPT (`pw.x`/`ph.x`/`q2r.x`/`matdyn.x`) + isotropic & two-band anisotropic Matsubara Eliashberg at **fixed $\mu^*=0.10$** (`[0.10, 0.13]` band, zero target-$T_c$ fitting): `7/8` materials evaluated (`Al=2.19 K` calibration with `1.17 K` grid drift, `Cu=0.00 K` negative control, `Pb=4.35 K`, `Nb=15.90 K`, `MgB2` aniso `30.79 K` vs iso `21.79 K`, `H3S=203.73 K` & `D3S=147.26 K` plus zero-imaginary-mode `268 GPa` check `215.76 / 158.61 K`), achieving `27.49%` holdout MRE (`MAE = 5.38 K`) while honestly tagging `LaH10 @ 170 GPa` (`129` imaginary harmonic modes) as `pending` for anharmonic SSCHA and preserving `Pb` SOC / `Nb` spin-fluctuation / coarse-`q` `MgB2` `#27 EPI` discrepancies.
+  - **P0-B Fermionic DQMC Stiffness & Causal BSE (`sc3.manybody`)**: Verifies exact Ward identity `<= 5.53e-4` across `4x4..8x8` local + `12x12` `phy-gpus` (`<= 1.06e-4`), `U=0` `8x8` normal-metal control ($D_s/\pi = -0.0037$ vs `Drude = 0.1262`), half-filling Shiba `SC/CDW`, fixed-$t$ $|U|/t=1\to 16$ stiffness drop (`966.7 K` proxy rejected), and `NdNiO2` Wannier90 + Kramers–Kronig causal $U(i\nu_n)$ BSE without converting eigenvalues to $T_c$.
+  - **P1 Unified Promotion Gates (`sc3.promotion`)**: Audits `24` conditions combining `#19` correlated-oxide fingerprints with Track A records (`3` `material_blind_validated`, `4` `model_validated`, `17` `pending`), preserving unresolved `U(\omega)`/stiffness/hull entries as `solver_pending` with **`0` ambient room-temperature computational promotions** (`6/6` checks in `11.80 s`; [Validation §37](docs/validation_report.md#issue31-sc3-predictive-loop) · [SC3 archive](benchmarks/results/issue31_sc3_validation_summary.json) · [Figure 29](benchmarks/results/fig29_issue31_sc3_predictive_loop.png)).
+
+**Explicitly Remaining / Unverified (`#31`)**: Anharmonic SSCHA phonons (`LaH10`, `200 GPa` `H3S`/`D3S`), SOC EPW for `Pb`, spin fluctuations for `Nb`, converged dense Wannier-EPW orbital anisotropy for `MgB2`, and doped multi-orbital fermionic QMC beyond the sign-problem wall remain open.
+
 ## License
 
 BSD-3-Clause (see [LICENSE](LICENSE)). External GPL tools (Quantum ESPRESSO, Wannier90, EDRIXS) are interfaced strictly via subprocess and file I/O in Phase 3 without vendoring or linking.

@@ -1302,3 +1302,49 @@ Bounded implementation and reproducible validation of [Issue #30](https://github
 | `external_smoqydqmc_jl_and_cuda_gpu` | `unsupported` | Local environment has no Julia / `SmoQyDQMC.jl` or CUDA/JAX GPU backend; anti-overclaim flags (`claims_fmm_or_gpu_eliminates_sign_problem`, `claims_imaginary_or_hmc_time_is_real_dynamics`, `claims_toy_model_solves_real_material_tc`) all enforced `False`. |
 
 Sealed archive (`7/7` checks passed in `40.29 s`, peak RSS `220.4 MiB`, deterministic same-OS replay `replay_match=True`): [issue30_gqmc_pilot_summary.json](../benchmarks/results/issue30_gqmc_pilot_summary.json) (`89,665` bytes, file SHA-256 `64e064a4b0e75bc267e73a6bd123ee5463fcb33c32a7999e9edcc5c2acd4cbcd`, `scientific_payload_sha256 = 441d4afb369f478679b0079f08499c7e657f898ebf6cf15d19129c2679ea0672`). [Pilot script](../benchmarks/run_issue30_gqmc_pilot.py) · [Research journal](sc_research_journal.md) · [Issue #30 tests](../tests/test_issue30_gqmc_solver.py)
+
+---
+
+<a id="issue31-sc3-predictive-loop"></a>
+## 37. Issue #31 · Predictive Superconductivity Loop (`mattercu.sc3`)
+
+Bounded implementation and reproducible validation of [Issue #31](https://github.com/HainaHuang729/MatterCU/issues/31) across Layer-0 contracts ([contracts/sc3.py](../src/mattercu/contracts/sc3.py)), Matsubara Migdal–Eliashberg solvers ([eliashberg.py](../src/mattercu/sc3/eliashberg.py)), real Quantum ESPRESSO `7.6` (`phy-gpus`, PseudoDojo NC-SR-04 PBE) DFPT conventional loop ([conventional.py](../src/mattercu/sc3/conventional.py)), multi-size fermionic DQMC superfluid stiffness & Track B causal $U(i\nu_n)$ BSE ([manybody.py](../src/mattercu/sc3/manybody.py)), `#19`-wrapped P1 promotion gates ([promotion.py](../src/mattercu/sc3/promotion.py)), CLI (`mattercu sc3 audit|run`), and pilot orchestration ([pilot.py](../src/mattercu/sc3/pilot.py)).
+
+![MatterCU Issue #31 SC3 Predictive Superconductivity Loop](../benchmarks/results/fig29_issue31_sc3_predictive_loop.png)
+
+### 37.1 P0-A Blind Conventional Superconductivity Loop (Fixed $\mu^*=0.10$, Zero Target-$T_c$ Fitting)
+
+All conventional benchmarks use real Quantum ESPRESSO `7.6` DFPT (`pw.x`, `ph.x`, `q2r.x`, `matdyn.x`) $\alpha^2 F(\omega)$ spectra executed on `phy-gpus` ([Slurm templates](../benchmarks/sc3_epc_slurm/), [harvested archive](../data/sc3_epc/sc3_epc_manifest.json)) with fixed $\mu^*=0.10$ and `[0.10, 0.13]` sensitivity bounds. Numerics check passes at `0.0` relative drift (`240` vs `360` Matsubara frequencies), weak-coupling BCS ratio `3.611` at $\lambda=0.28$, and `0.0 K` sub-threshold control at $\lambda=0.05$.
+
+| Material (`split`) | $\lambda_{\mathrm{ep}}$ | $\omega_{\log}$ (K) | $T_c^{\mathrm{AD}}$ (K) | $T_c^{\mathrm{iso}}$ / $T_c^{\mathrm{aniso}}$ (K) | $T_c^{\mathrm{primary}}$ `[band]` (K) | $T_c^{\mathrm{exp}}$ (K) | Rel. err | Bare cov. | Validation tier & honest `#27 EPI` note |
+| --- | ---: | ---: | ---: | ---: | --- | ---: | ---: | --- | --- |
+| `Al` (`calibration`) | 0.4525 | 295.71 | 2.38 | 2.19 / — | `2.19` `[1.13, 2.19]` | 1.18 | 85.7% | Yes | `model_validated`; `ec60/q4` (`1.024 K`) vs `ec80/q6` (`2.191 K`, $\Delta T_c=1.167\text{ K}$) |
+| `Cu` (`calibration`) | 0.1566 | 207.42 | 1.28e-9 | 0.00 / — | `0.00` `[0.00, 0.00]` | None | 0.0% | Yes | `model_validated`; non-SC negative control ($\le 0.01\text{ K}$) |
+| `Pb` (`sealed_holdout`) | 0.9843 | 60.21 | 4.37 | 4.35 / — | `4.35` `[3.51, 4.35]` | 7.19 | 39.4% | No | `model_validated`; scalar-rel PBE omits strong spin-orbit coupling |
+| `Nb` (`sealed_holdout`) | 1.4729 | 97.20 | 12.51 | 15.90 / — | `15.90` `[13.39, 15.90]` | 9.25 | 71.9% | No | `model_validated`; harmonic PBE omits spin fluctuations / Kohn softening |
+| `MgB2` (`sealed_holdout`) | 0.6534 | 748.82 | 22.48 | 21.79 / `30.79` | `30.79` `[26.74, 30.79]` | 39.20 | 21.4% | No | `material_blind_validated`; commensurate `4x4x2` `q`-grid + 2-band projection (EPW rank-10 segfaulted after `Calculating kgmap`) |
+| `H3S` `200 GPa` (`sealed_holdout`) | 3.3450 | 405.78 | 120.06 | 203.73 / — | `203.73` `[177.50, 203.73]` | 195.00 | 4.5% | Yes | `material_blind_validated`; soft harmonic boundary mode (`-708.5 cm-1`); see `268 GPa` check below |
+| `D3S` `200 GPa` (`sealed_holdout`) | 3.5222 | 234.09 | 72.18 | 147.26 / — | `147.26` `[127.83, 147.26]` | 147.00 | 0.2% | Yes | `material_blind_validated`; soft harmonic boundary mode (`-503.5 cm-1`) |
+| `LaH10` `170 GPa` (`sealed_holdout`) | — | — | — | — | `None` | 250.00 | — | — | `pending`; `129` imaginary harmonic modes down to `-364.0 cm-1` (requires anharmonic SSCHA) |
+
+- **Holdout Summary**: `7/8` evaluated with real DFPT (`5` blind holdouts evaluated: MAE `5.38 K`, mean relative error `27.49% <= 35%`, bare `[mu* + num + exp]` coverage `57.14%`, intentionally preserving `Pb`, `Nb`, and coarse-`q` `MgB2` physical discrepancies without per-material $\mu^*$ tuning).
+- **Zero-Imaginary-Mode Hydride Pressure Audit (`268.01 GPa`, `06b_h3s_d3s_stable`)**: Harmonic-stable (`n_imaginary = 0` across `4,956` modes) `H3S` yields $\lambda=1.860, \omega_{\log}=1260.5\text{ K}, T_c^{\mathrm{iso}}=215.76\text{ K}$ (`2\Delta_0/k_B T_c = 4.50`), and `D3S` yields $\lambda=1.852, \omega_{\log}=954.7\text{ K}, T_c^{\mathrm{iso}}=158.61\text{ K}$ (`H/D` $T_c$ isotope ratio `1.360`).
+
+### 37.2 P0-B Many-Body Superfluid Stiffness, Pairing Domain & Causal `U(iw)` BSE
+
+- **Multi-Size Fermionic DQMC Stiffness ($U=-4t$, `L=4,6,8` local + `L=12` `phy-gpus`)**: Exact Ward residual `|<-Kx> - Lambda_L| <= 0.000553` across `L=4,6,8` and `<= 0.000106` on `L=12` (`phy-gpus`), `U=0` normal-metal `8x8` control gives $D_s/\pi = -0.00373$ vs `Drude = 0.1262` (`ward = 0.000283`), `4`-site ring twist vs Kubo parity error `6.82e-7`, and half-filling `4x4` Shiba control maintains `P_s = 1.550 +/- 0.334` vs `S_CDW(pi,pi) = 1.326 +/- 0.350` (`D_s/pi = -0.0017 +/- 0.0266`).
+- **Pairing-vs-Coherence & Track B Causal `U(iw)` BSE**: Fixed-bandwidth (`t=1`) $|U|/t = 1 \to 16$ scan confirms $D_s^{\mathrm{Kubo}}/t$ decreases with strong pair localization while $|E_{\mathrm{bind}}|/t$ rises; the `966.7 K` proxy is explicitly rejected (`claims_966k_proxy_as_tc = False`). On `NdNiO2` (`ndnio2_wannier90_hr.dat`, 5 WF), Kramers–Kronig causal dynamical cRPA `U(iw)` (`Z_B = 0.558`) vs static RPA is verified without converting susceptibility eigenvalues to $T_c$ (`claims_eigenvalue_is_tc = False`).
+
+### 37.3 P1 Unified Promotion Gates & Reproducible Verification
+
+- **P1 Gate Matrix**: `24` total conditions audited (`#19` correlated-oxide atlas wrapped read-only + `8` Track A specs): `3` `material_blind_validated`, `4` `model_validated`, `17` `pending` (preserving all unresolved `U(w)`/stiffness/hull fields as explicit `solver_pending` without default-fill), `1` `excluded` (`Cu`), `12` `deferred`, `11` `experimental_verification_required`, and **`0` ambient room-temperature computational discoveries promoted**.
+
+```sh
+VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  .venv/bin/python -m mattercu.cli sc3 run --compare-scientific benchmarks/results/issue31_sc3_validation_summary.json
+ruff check --line-length 110 src/mattercu/contracts/sc3.py src/mattercu/sc3 benchmarks/run_issue31_sc3_pilot.py tests/test_issue31_sc3_predictive_loop.py
+ruff format --check --line-length 110 src/mattercu/contracts/sc3.py src/mattercu/sc3 benchmarks/run_issue31_sc3_pilot.py tests/test_issue31_sc3_predictive_loop.py
+.venv/bin/python -m pytest -q tests/test_issue7_architecture_boundaries.py tests/test_issue31_sc3_predictive_loop.py
+```
+
+Sealed archive (`6/6` checks passed in `11.80 s`, deterministic same-OS replay `replay_match=True`): [issue31_sc3_validation_summary.json](../benchmarks/results/issue31_sc3_validation_summary.json) (`113,940` bytes, file SHA-256 `5ee10e465edaf85730b4d1d7502c745685211849db0298f001aeba8768de64b8`, `scientific_payload_sha256 = 72c7d29f73891b08c29f6240806efea1cfee7fa3bccf7eff795822ba98ad279c`). [Pilot script](../benchmarks/run_issue31_sc3_pilot.py) · [Research journal](sc_research_journal.md) · [Issue #31 tests](../tests/test_issue31_sc3_predictive_loop.py)

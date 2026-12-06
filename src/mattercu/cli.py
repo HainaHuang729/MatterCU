@@ -765,6 +765,93 @@ def _run_gqmc(args):
     return exit_code
 
 
+def _sc3_parser(sub):
+    sc3_p = sub.add_parser(
+        "sc3",
+        help="Close predictive superconductivity loop: blind DFPT/EPW benchmarks, DQMC stiffness & promotion gates.",
+    )
+    actions = sc3_p.add_subparsers(dest="sc3_action", required=True)
+
+    audit_p = actions.add_parser(
+        "audit",
+        help="Audit MatterCU SC3 validation stack, checked-in real DFPT/EPW manifests, and open blockers.",
+    )
+    audit_p.add_argument("--json", action="store_true", help="Print complete JSON output.")
+
+    run_p = actions.add_parser(
+        "run",
+        help="Run the bounded Issue #31 MatterCU SC3 validation suite (P0-A, P0-B, P1).",
+    )
+    run_p.add_argument(
+        "--dry-run", action="store_true", help="Inspect specs & capability audit without running QMC/BSE."
+    )
+    run_p.add_argument("--checkpoint-dir", type=Path, help="Optional TaskStore cache directory.")
+    run_p.add_argument("--out-json", type=Path, help="Optional path to write full SC3 report JSON.")
+    run_p.add_argument("--out-h5", type=Path, help="Optional path to export selected SC3 arrays to HDF5.")
+    run_p.add_argument("--out-note", type=Path, help="Optional Markdown summary output path.")
+    run_p.add_argument(
+        "--compare-scientific",
+        type=Path,
+        help="Optional frozen SC3 summary JSON to verify scientific_payload_sha256 replay.",
+    )
+    run_p.add_argument("--json", action="store_true", help="Print complete JSON output.")
+
+
+def _run_sc3(args):
+    from mattercu.sc3 import (
+        audit_sc3_capabilities,
+        default_sc3_material_specs,
+        render_sc3_journal_section,
+        run_issue31_sc3_validation_pilot,
+    )
+
+    exit_code = 0
+    if args.sc3_action == "audit":
+        payload = audit_sc3_capabilities()
+        summary = (
+            f"SC3 audit | remote_qe_manifest={payload['remote_qe_dfpt_manifest_present']} | "
+            f"remote_dqmc_l12={payload['remote_dqmc_l12_present']} | blockers={len(payload['explicit_open_blockers'])}"
+        )
+    else:
+        if args.dry_run:
+            specs = default_sc3_material_specs()
+            audit = audit_sc3_capabilities()
+            payload = {
+                "mode": "dry_run",
+                "experiment_id": "issue31_sc3_predictive_loop_v1",
+                "material_specs": [s.to_dict() for s in specs],
+                "audit_sc3": audit,
+            }
+            summary = (
+                f"SC3 dry-run | materials={len(specs)} | "
+                f"manifest_ready={audit['remote_qe_dfpt_manifest_present']}"
+            )
+        else:
+            report = run_issue31_sc3_validation_pilot(cache_dir=args.checkpoint_dir, out_h5=args.out_h5)
+            payload = report.to_dict()
+            n_ok = sum(1 for c in report.checks if c.passed)
+            summary = (
+                f"SC3 pilot | exp={report.experiment_id} | checks={n_ok}/{len(report.checks)} | "
+                f"wall_s={report.runtime_telemetry.get('wall_time_s', 0.0):.2f} | "
+                f"scientific_sha256={report.scientific_payload_sha256}"
+            )
+            if args.compare_scientific is not None:
+                ref = json.loads(args.compare_scientific.read_text(encoding="utf-8"))
+                matched = ref.get("scientific_payload_sha256", "") == report.scientific_payload_sha256
+                summary += f" | replay_match={matched}"
+                if not matched:
+                    exit_code = 1
+            if args.out_note is not None:
+                args.out_note.parent.mkdir(parents=True, exist_ok=True)
+                args.out_note.write_text(render_sc3_journal_section(report), encoding="utf-8")
+
+    if getattr(args, "out_json", None) is not None:
+        args.out_json.parent.mkdir(parents=True, exist_ok=True)
+        args.out_json.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    print(json.dumps(payload, indent=2, allow_nan=False) if args.json else summary)
+    return exit_code
+
+
 def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     parser = argparse.ArgumentParser(
         prog=prog,
@@ -837,12 +924,16 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     )
 
     _sc_parser(sub)
+    _sc3_parser(sub)
     _gqmc_parser(sub)
     _mpf_parser(sub)
     _aac_parser(sub)
     _sis_parser(sub)
     _epi_parser(sub)
     args = parser.parse_args(argv)
+
+    if args.command == "sc3":
+        return _run_sc3(args)
 
     if args.command == "gqmc":
         return _run_gqmc(args)

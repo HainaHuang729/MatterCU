@@ -78,3 +78,16 @@
 - **GQ3 & GQ4 Operators**: Screened Coulomb 2D `rfft2` vs direct parity `1.22e-15` (`2.59x` speedup at `32x32`); `8x8` off-diagonal SVD confirms metallic `U=0` retains high rank (`16/16` at `1e-4`), rejecting unconditional H-matrix compression.
 - **GQ6 Sign-Free Pairing vs Repulsive Sign Control**: Sign-free `4x4` (`U=-4, mu=-2.5, beta=4`) gives `mean_sign=1.0000`, $P_s = 1.1205 \pm 0.0477$, $\chi_{\mathrm{pair}} = 2.1483$ (and `8x8` `beta=4` gives $P_s = 1.5124 \pm 0.2598$, `mean_sign=1.0000`); doped repulsive `4x4` (`U=+8, mu=+2.0`) exhibits honest sign decay from `1.0000` (`beta=1`) to `<sign> = 0.2714 +/- 0.0821` (`beta=4`).
 - **Sealed Artifacts**: [issue30_gqmc_pilot_summary.json](../benchmarks/results/issue30_gqmc_pilot_summary.json) · [Figure 28](../benchmarks/results/fig28_issue30_gqmc_pilot.png) · [Validation §36](validation_report.md#issue30-gqmc-solver)
+
+---
+
+# MatterCU SC3 Predictive Superconductivity Loop — Issue #31 (`P0-A`, `P0-B`, `P1`)
+
+> **Experiment ID**: `issue31_sc3_predictive_loop_v1` · **Sealed Scientific SHA-256**: `72c7d29f73891b08c29f6240806efea1cfee7fa3bccf7eff795822ba98ad279c`
+> **Epistemic Bounds**: fixed $\mu^*=0.10$ (`[0.10, 0.13]` band, zero target-$T_c$ fitting), `0` unverified ambient-RT promotions, real QE 7.6 DFPT/EPW archives (`phy-gpus`).
+
+## Quantitative Summary (`P0-A` / `P0-B` / `P1`)
+- **P0-A Real QE 7.6 Conventional EPC**: `7/8` materials evaluated from live `phy-gpus` DFPT/EPW (`Al`, `Cu=0 K ctrl`, `Pb`, `Nb`, `MgB2`, `H3S`, `D3S`; `LaH10` tagged `pending` for harmonic/anharmonic SSCHA blocker); blind holdout mean relative error `0.275` (MAE `5.38 K`), interval coverage `57.14%`; `MgB2` anisotropic (`30.79 K`) vs isotropic (`21.79 K`).
+- **P0-B Fermionic DQMC Stiffness & Track B BSE**: Ward residual `<= 0.0006` across $L=4,6,8,12$ attractive Hubbard, `U=0` `8x8` normal control $D_s \to 0$ with $D_{\mathrm{Drude}} > 0$, fixed-$t$ counterexamples preserved (`|U|/t=1->4` vs `6->16`), and causal Wannier $U(i\nu_n)$ BSE verified without $T_c$ overclaim.
+- **P1 Unified Promotion Gates**: `24` conditions audited preserving explicit `solver_pending` tags (`ambient_room_temp_candidates_promoted = 0`).
+- **Sealed Artifacts**: [issue31_sc3_validation_summary.json](../benchmarks/results/issue31_sc3_validation_summary.json) · [Figure 29](../benchmarks/results/fig29_issue31_sc3_predictive_loop.png) · [Validation §37](validation_report.md#issue31-sc3-predictive-loop)

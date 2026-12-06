@@ -1,0 +1,2667 @@
+{
+  "audit_sc3": {
+    "audit_version": "sc3_v1",
+    "explicit_open_blockers": {
+      "anharmonic_sscha_phonons": "Required for Fm-3m LaH10 @ 170 GPa where harmonic DFPT shows soft/anharmonic modes.",
+      "local_pw_ph_epw_binaries": "QE 7.6 executables reside on HPC `phy-gpus`, not local laptop; local replays verify checked-in SHA-256 archived DFPT/EPW spectra.",
+      "multiorbital_doped_cuprate_qmc": "Restricted by fermionic sign problem in doped repulsive regimes (#30 GQMC)."
+    },
+    "packages": {
+      "h5py": {
+        "installed": true,
+        "version": "3.9.0"
+      },
+      "matplotlib": {
+        "installed": true,
+        "version": "3.8.0"
+      },
+      "numpy": {
+        "installed": true,
+        "version": "1.26.4"
+      },
+      "scipy": {
+        "installed": true,
+        "version": "1.11.4"
+      },
+      "threadpoolctl": {
+        "installed": true,
+        "version": "2.2.0"
+      }
+    },
+    "remote_dqmc_l12_present": true,
+    "remote_qe_dfpt_manifest_present": true,
+    "reused_mattercu_modules": {
+      "bkt_stiffness": "mattercu.sis (#25)",
+      "dqmc_solver": "mattercu.gqmc.HubbardDQMCSolver (#30)",
+      "dynamical_screening": "mattercu.correlated.screening & electronic.wannier90 (#11/#16)",
+      "ed_and_coherence": "mattercu.dsl.ExactFermionCluster & dsl.coherence (#29)",
+      "fingerprint_atlas": "mattercu.sc.FingerprintFactory (#19, read-only)",
+      "uncertainty_and_epi": "mattercu.epi.DiscrepancyInferenceEngine (#27)"
+    }
+  },
+  "checks": [
+    {
+      "check_id": "p0a_eliashberg_bcs_and_matsubara_convergence",
+      "description": "Isotropic Eliashberg reproduces weak-coupling BCS ratio (~3.6 at lam=0.28), exact Matsubara convergence (240 vs 360), and lambda=0.05 negative control Tc=0",
+      "passed": true,
+      "residual": 0.0,
+      "stage_id": "P0-A",
+      "tolerance": 0.0001,
+      "validation_level": "numerical_verified"
+    },
+    {
+      "check_id": "p0a_real_dfpt_calibration_holdout_and_cu_control",
+      "description": "Real QE 7.6 DFPT/Eliashberg reproduces Al calibration, Cu negative control (Tc=0 K), MgB2 aniso>iso & blind holdouts (MRE<=0.35, bare [mu*+num+exp] cov>=0.50 preserving Pb SOC / Nb SF / MgB2 coarse-q EPI discrepancies)",
+      "passed": true,
+      "residual": 0.2748837441130631,
+      "stage_id": "P0-A",
+      "tolerance": 0.35,
+      "validation_level": "material_blind_validated"
+    },
+    {
+      "check_id": "p0b_dqmc_ward_identity_and_u0_normal_control",
+      "description": "Exact Ward identity (|<-Kx> - Lambda_L| < 0.01) holds across U=0 & interacting U=-4 FSS L=4..12 while U=0 has Ds->0 & Drude>0",
+      "passed": true,
+      "residual": 0.0037252204763633112,
+      "stage_id": "P0-B",
+      "tolerance": 0.01,
+      "validation_level": "model_validated"
+    },
+    {
+      "check_id": "p0b_half_filling_shiba_and_domain_counterexamples",
+      "description": "Half-filling CDW competition matches Shiba degeneracy, fixed-t |U| sweep shows strong-coupling Ds drop (1->16), and 966.7 K proxy rejected",
+      "passed": true,
+      "residual": 0.2238413099888268,
+      "stage_id": "P0-B",
+      "tolerance": 0.4,
+      "validation_level": "model_validated"
+    },
+    {
+      "check_id": "p0b_track_b_causal_dynamical_bse",
+      "description": "Track B real Wannier H(R) + Kramers-Kronig causal cRPA U(iw) BSE runs without equating susceptibility eigenvalues to Tc",
+      "passed": true,
+      "residual": 0.0,
+      "stage_id": "P0-B",
+      "tolerance": 0.0,
+      "validation_level": "model_validated"
+    },
+    {
+      "check_id": "p1_unified_promotion_gates_no_overclaim",
+      "description": "Unified P1 gate preserves solver_pending fields without default-fill and yields 0 unverified ambient RT computational promotions",
+      "passed": true,
+      "residual": 0.0,
+      "stage_id": "P1",
+      "tolerance": 0.0,
+      "validation_level": "model_validated"
+    }
+  ],
+  "claims_classical_spin_mc_as_fermionic_qmc": false,
+  "claims_rpa_or_proxy_as_experimental_tc": false,
+  "claims_synthetic_or_fitted_tc_as_blind_validation": false,
+  "claims_unverified_ambient_rt_discovery": false,
+  "code_commit": "6b7314be49e1",
+  "experiment_id": "issue31_sc3_predictive_loop_v1",
+  "input_spec_sha256": "dbd3cc60062b35a15bc50c6d7e058c5641d8fcdc8ce817ba8f8ee06689480338",
+  "p0a_conventional_epc": {
+    "al_convergence_audit": {
+      "al_ec60_q4_lambda": 0.3812,
+      "al_ec80_q6_lambda": 0.4522,
+      "al_tc_iso_by_grid_k": {
+        "al_ec60_q4": 1.024040301866691,
+        "al_ec80_q6": 2.1910831846593104
+      },
+      "numerical_grid_cutoff_diff_k": 1.1670428827926194,
+      "stable_d3s_archived": true,
+      "stable_h3s_archived": true
+    },
+    "eliashberg_numeric_verification": {
+      "matsubara_conv_120_k": 15.986524414341599,
+      "matsubara_conv_240_k": 15.986524414341599,
+      "matsubara_conv_360_k": 15.986524414341599,
+      "matsubara_rel_diff_240_vs_360": 0.0,
+      "subthreshold_zero_ctrl_tc_k": 0.0,
+      "weak_coupling_bcs_ratio": 3.615485202868457,
+      "weak_coupling_bcs_ratio_err": 0.08748520286845718,
+      "weak_coupling_lambda0p28_tc_k": 2.2874384101566894
+    },
+    "hydride_pressure_stability_audit": {
+      "d3s_stable_260gpa": {
+        "delta0_mev": 30.955064276299918,
+        "dft_pressure_gpa": 268.007,
+        "gap_ratio_2delta0_over_kbtc": 4.529485780471151,
+        "lambda_ep": 1.8519565304897303,
+        "omega_log_k": 954.7397193629565,
+        "phonon_stats": {
+          "max_cm1": 1454.1707,
+          "min_cm1": -0.0,
+          "n_imaginary_lt_m5_cm1": 0,
+          "n_vals": 4956
+        },
+        "tc_allen_dynes_k": 153.20538991763638,
+        "tc_iso_eliashberg_k": 158.613415192908
+      },
+      "h3s_stable_260gpa": {
+        "delta0_mev": 41.811144635316296,
+        "dft_pressure_gpa": 268.007,
+        "gap_ratio_2delta0_over_kbtc": 4.497661206920716,
+        "lambda_ep": 1.8598972855242504,
+        "omega_log_k": 1260.5233724944485,
+        "phonon_stats": {
+          "max_cm1": 2055.5387,
+          "min_cm1": -0.0,
+          "n_imaginary_lt_m5_cm1": 0,
+          "n_vals": 4956
+        },
+        "tc_allen_dynes_k": 204.57000646039901,
+        "tc_iso_eliashberg_k": 215.75577318489948
+      },
+      "isotope_tc_ratio_h_over_d": 1.3602618222581873
+    },
+    "manifest_sha256": "cecd6c1622e13e2e5f1e84f154189de31a744296d5de4568ff6052c5addeded5",
+    "material_records": [
+      {
+        "abs_err_k": 1.0110831846593105,
+        "blocker_reason": null,
+        "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+        "covered_by_interval": true,
+        "epi_error_attribution": {
+          "by_class": {
+            "experimental_uncertainty": 0.02,
+            "implementation_defect": 0.05,
+            "inference_selection_bias": 0.0,
+            "numerical_discretization": 1.1670428827926194,
+            "parameter_sample_mismatch": 0.5287667479457931,
+            "physical_model_discrepancy": 0.3
+          },
+          "can_quadrature_combine": false,
+          "combined_stochastic_only": 1.1670428827926194,
+          "components": [
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "numerical_discretization",
+              "label": "grid_mcse_convergence",
+              "lower_bound": null,
+              "magnitude": 1.1670428827926194,
+              "notes": "",
+              "uncertainty_kind": "stochastic_variance",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "implementation_defect",
+              "label": "consistency_and_convention_residual",
+              "lower_bound": null,
+              "magnitude": 0.05,
+              "notes": "",
+              "uncertainty_kind": "estimated_bias",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "physical_model_discrepancy",
+              "label": "omitted_channels_and_truncation",
+              "lower_bound": null,
+              "magnitude": 0.3,
+              "notes": "",
+              "uncertainty_kind": "model_conditional",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "upstream_dft_sample",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "parameter_sample_mismatch",
+              "label": "upstream_u_doping_strain_drift",
+              "lower_bound": null,
+              "magnitude": 0.5287667479457931,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "sample_beamline",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "experimental_uncertainty",
+              "label": "instrument_res_and_inversion_bias",
+              "lower_bound": null,
+              "magnitude": 0.02,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "inference_selection_bias",
+              "label": "prior_and_selection_sensitivity",
+              "lower_bound": 0.0,
+              "magnitude": 0.0,
+              "notes": "",
+              "uncertainty_kind": "interval_bound",
+              "units": "K",
+              "upper_bound": 0.0
+            }
+          ],
+          "estimand_id": "al_fcc_0gpa_tc_k",
+          "model_id": "qe7p6_dfpt_epw_eliashberg_mustar0p10",
+          "quadrature_block_reason": "Quadrature sum forbidden: unknown_unquantified, bias, correlated, or interval components present.",
+          "required_classes_present": [
+            "experimental_uncertainty",
+            "implementation_defect",
+            "inference_selection_bias",
+            "numerical_discretization",
+            "parameter_sample_mismatch",
+            "physical_model_discrepancy"
+          ]
+        },
+        "has_real_dfpt_epw_data": true,
+        "input_sha256": "f572ceacb3c64c5beb6d36de1a5d0b55ce48b79e1740a072993bfb51738a198e",
+        "lambda_ep": 0.45249563649330954,
+        "omega_log_k": 295.71259791686094,
+        "rel_err": 0.8568501564909411,
+        "spec": {
+          "accuracy_target_rel": 0.35,
+          "censoring_floor_k": null,
+          "compute_budget_core_hours": 4.0,
+          "crystal_structure": "fcc_Fm-3m",
+          "formula": "Al",
+          "isotope": "natural",
+          "literature_reference": "Cochran & Mapother, PR 111, 132 (1958); QE/EPW standard benchmark",
+          "material_id": "al_fcc_0gpa",
+          "pressure_gpa": 0.0,
+          "sample_condition": "bulk_polycrystal_clean_0GPa",
+          "split": "calibration",
+          "tc_definition": "zero_resistance",
+          "tc_exp_k": 1.18,
+          "tc_exp_unc_k": 0.02
+        },
+        "tc_allen_dynes_k": 2.3838967576205206,
+        "tc_aniso_eliashberg_k": null,
+        "tc_iso_eliashberg_k": 2.1910831846593104,
+        "tc_mu_star_high_k": 2.1910831846593104,
+        "tc_mu_star_low_k": 1.133549688767724,
+        "tc_primary_k": 2.1910831846593104,
+        "upf_sha256s": {
+          "Al.upf": "b02eaa07c5d98f5eeae1bec4155854a7a94ea3635ca6b42e914f3f7ebd6912fb"
+        },
+        "validation_level": "model_validated"
+      },
+      {
+        "abs_err_k": 0.0,
+        "blocker_reason": null,
+        "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+        "covered_by_interval": true,
+        "epi_error_attribution": {
+          "by_class": {
+            "experimental_uncertainty": 0.005,
+            "implementation_defect": 0.05,
+            "inference_selection_bias": 0.0,
+            "numerical_discretization": 1.1670428827926194,
+            "parameter_sample_mismatch": 0.0,
+            "physical_model_discrepancy": 0.3
+          },
+          "can_quadrature_combine": false,
+          "combined_stochastic_only": 1.1670428827926194,
+          "components": [
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "numerical_discretization",
+              "label": "grid_mcse_convergence",
+              "lower_bound": null,
+              "magnitude": 1.1670428827926194,
+              "notes": "",
+              "uncertainty_kind": "stochastic_variance",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "implementation_defect",
+              "label": "consistency_and_convention_residual",
+              "lower_bound": null,
+              "magnitude": 0.05,
+              "notes": "",
+              "uncertainty_kind": "estimated_bias",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "physical_model_discrepancy",
+              "label": "omitted_channels_and_truncation",
+              "lower_bound": null,
+              "magnitude": 0.3,
+              "notes": "",
+              "uncertainty_kind": "model_conditional",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "upstream_dft_sample",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "parameter_sample_mismatch",
+              "label": "upstream_u_doping_strain_drift",
+              "lower_bound": null,
+              "magnitude": 0.0,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "sample_beamline",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "experimental_uncertainty",
+              "label": "instrument_res_and_inversion_bias",
+              "lower_bound": null,
+              "magnitude": 0.005,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "inference_selection_bias",
+              "label": "prior_and_selection_sensitivity",
+              "lower_bound": 0.0,
+              "magnitude": 0.0,
+              "notes": "",
+              "uncertainty_kind": "interval_bound",
+              "units": "K",
+              "upper_bound": 0.0
+            }
+          ],
+          "estimand_id": "cu_fcc_0gpa_tc_k",
+          "model_id": "qe7p6_dfpt_epw_eliashberg_mustar0p10",
+          "quadrature_block_reason": "Quadrature sum forbidden: unknown_unquantified, bias, correlated, or interval components present.",
+          "required_classes_present": [
+            "experimental_uncertainty",
+            "implementation_defect",
+            "inference_selection_bias",
+            "numerical_discretization",
+            "parameter_sample_mismatch",
+            "physical_model_discrepancy"
+          ]
+        },
+        "has_real_dfpt_epw_data": true,
+        "input_sha256": "00b362d556ba844944bbe964edf240308475470b20a6ca0b4cbc0e2e1d608a60",
+        "lambda_ep": 0.15664426014386942,
+        "omega_log_k": 207.42200483756508,
+        "rel_err": 0.0,
+        "spec": {
+          "accuracy_target_rel": 0.1,
+          "censoring_floor_k": 0.01,
+          "compute_budget_core_hours": 2.0,
+          "crystal_structure": "fcc_Fm-3m",
+          "formula": "Cu",
+          "isotope": "natural",
+          "literature_reference": "Non-superconducting metallic negative control down to <= 10 mK",
+          "material_id": "cu_fcc_0gpa",
+          "pressure_gpa": 0.0,
+          "sample_condition": "high_purity_bulk_0GPa",
+          "split": "calibration",
+          "tc_definition": "no_sc_observed",
+          "tc_exp_k": null,
+          "tc_exp_unc_k": 0.005
+        },
+        "tc_allen_dynes_k": 1.2820458823525434e-09,
+        "tc_aniso_eliashberg_k": null,
+        "tc_iso_eliashberg_k": 0.0,
+        "tc_mu_star_high_k": 0.0,
+        "tc_mu_star_low_k": 0.0,
+        "tc_primary_k": 0.0,
+        "upf_sha256s": {
+          "Cu.upf": "0b53f2257151069b2e092336ff39463cd0bb38394bf22ab995a6e432bdbf9919"
+        },
+        "validation_level": "model_validated"
+      },
+      {
+        "abs_err_k": 2.835996437106152,
+        "blocker_reason": null,
+        "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+        "covered_by_interval": false,
+        "epi_error_attribution": {
+          "by_class": {
+            "experimental_uncertainty": 0.03,
+            "implementation_defect": 0.05,
+            "inference_selection_bias": 0.0,
+            "numerical_discretization": 1.1670428827926194,
+            "parameter_sample_mismatch": 0.42137123689342104,
+            "physical_model_discrepancy": 1.6
+          },
+          "can_quadrature_combine": false,
+          "combined_stochastic_only": 1.1670428827926194,
+          "components": [
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "numerical_discretization",
+              "label": "grid_mcse_convergence",
+              "lower_bound": null,
+              "magnitude": 1.1670428827926194,
+              "notes": "",
+              "uncertainty_kind": "stochastic_variance",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "implementation_defect",
+              "label": "consistency_and_convention_residual",
+              "lower_bound": null,
+              "magnitude": 0.05,
+              "notes": "",
+              "uncertainty_kind": "estimated_bias",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "physical_model_discrepancy",
+              "label": "omitted_channels_and_truncation",
+              "lower_bound": null,
+              "magnitude": 1.6,
+              "notes": "",
+              "uncertainty_kind": "model_conditional",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "upstream_dft_sample",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "parameter_sample_mismatch",
+              "label": "upstream_u_doping_strain_drift",
+              "lower_bound": null,
+              "magnitude": 0.42137123689342104,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "sample_beamline",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "experimental_uncertainty",
+              "label": "instrument_res_and_inversion_bias",
+              "lower_bound": null,
+              "magnitude": 0.03,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "inference_selection_bias",
+              "label": "prior_and_selection_sensitivity",
+              "lower_bound": 0.0,
+              "magnitude": 0.0,
+              "notes": "",
+              "uncertainty_kind": "interval_bound",
+              "units": "K",
+              "upper_bound": 0.0
+            }
+          ],
+          "estimand_id": "pb_fcc_0gpa_tc_k",
+          "model_id": "qe7p6_dfpt_epw_eliashberg_mustar0p10",
+          "quadrature_block_reason": "Quadrature sum forbidden: unknown_unquantified, bias, correlated, or interval components present.",
+          "required_classes_present": [
+            "experimental_uncertainty",
+            "implementation_defect",
+            "inference_selection_bias",
+            "numerical_discretization",
+            "parameter_sample_mismatch",
+            "physical_model_discrepancy"
+          ]
+        },
+        "has_real_dfpt_epw_data": true,
+        "input_sha256": "352821d501868eb8274c02977844fc9043eb7dd1d0192d47516f509318d5f1f4",
+        "lambda_ep": 0.9843337745018798,
+        "omega_log_k": 60.214081446481565,
+        "rel_err": 0.3944362221288111,
+        "spec": {
+          "accuracy_target_rel": 0.35,
+          "censoring_floor_k": null,
+          "compute_budget_core_hours": 4.0,
+          "crystal_structure": "fcc_Fm-3m",
+          "formula": "Pb",
+          "isotope": "natural",
+          "literature_reference": "Carbotte, RMP 62, 1027 (1990); Heid et al., PRB 81, 174527 (2010) (SOC note)",
+          "material_id": "pb_fcc_0gpa",
+          "pressure_gpa": 0.0,
+          "sample_condition": "bulk_strong_coupling_sp_metal_0GPa",
+          "split": "sealed_holdout",
+          "tc_definition": "magnetization",
+          "tc_exp_k": 7.19,
+          "tc_exp_unc_k": 0.03
+        },
+        "tc_allen_dynes_k": 4.372011907819001,
+        "tc_aniso_eliashberg_k": null,
+        "tc_iso_eliashberg_k": 4.3540035628938485,
+        "tc_mu_star_high_k": 4.3540035628938485,
+        "tc_mu_star_low_k": 3.5112610891070064,
+        "tc_primary_k": 4.3540035628938485,
+        "upf_sha256s": {
+          "Pb.upf": "84bde21a5ebcd3047e42cd48a4a24b8c8985197ec772d0ab348c51125027d03a"
+        },
+        "validation_level": "model_validated"
+      },
+      {
+        "abs_err_k": 6.650890326440814,
+        "blocker_reason": "soft_harmonic_boundary_mode (min=-17.5 cm-1; anharmonic SSCHA shifts lambda down)",
+        "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+        "covered_by_interval": false,
+        "epi_error_attribution": {
+          "by_class": {
+            "experimental_uncertainty": 0.05,
+            "implementation_defect": 0.05,
+            "inference_selection_bias": 0.0,
+            "numerical_discretization": 1.1670428827926194,
+            "parameter_sample_mismatch": 1.2552914751055466,
+            "physical_model_discrepancy": 2.5
+          },
+          "can_quadrature_combine": false,
+          "combined_stochastic_only": 1.1670428827926194,
+          "components": [
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "numerical_discretization",
+              "label": "grid_mcse_convergence",
+              "lower_bound": null,
+              "magnitude": 1.1670428827926194,
+              "notes": "",
+              "uncertainty_kind": "stochastic_variance",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "implementation_defect",
+              "label": "consistency_and_convention_residual",
+              "lower_bound": null,
+              "magnitude": 0.05,
+              "notes": "",
+              "uncertainty_kind": "estimated_bias",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "physical_model_discrepancy",
+              "label": "omitted_channels_and_truncation",
+              "lower_bound": null,
+              "magnitude": 2.5,
+              "notes": "",
+              "uncertainty_kind": "model_conditional",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "upstream_dft_sample",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "parameter_sample_mismatch",
+              "label": "upstream_u_doping_strain_drift",
+              "lower_bound": null,
+              "magnitude": 1.2552914751055466,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "sample_beamline",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "experimental_uncertainty",
+              "label": "instrument_res_and_inversion_bias",
+              "lower_bound": null,
+              "magnitude": 0.05,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "inference_selection_bias",
+              "label": "prior_and_selection_sensitivity",
+              "lower_bound": 0.0,
+              "magnitude": 0.0,
+              "notes": "",
+              "uncertainty_kind": "interval_bound",
+              "units": "K",
+              "upper_bound": 0.0
+            }
+          ],
+          "estimand_id": "nb_bcc_0gpa_tc_k",
+          "model_id": "qe7p6_dfpt_epw_eliashberg_mustar0p10",
+          "quadrature_block_reason": "Quadrature sum forbidden: unknown_unquantified, bias, correlated, or interval components present.",
+          "required_classes_present": [
+            "experimental_uncertainty",
+            "implementation_defect",
+            "inference_selection_bias",
+            "numerical_discretization",
+            "parameter_sample_mismatch",
+            "physical_model_discrepancy"
+          ]
+        },
+        "has_real_dfpt_epw_data": true,
+        "input_sha256": "7b20a3014ef51674dc3b3cf37d2b62718f58a8ce194809be3bcba9a011bed1e2",
+        "lambda_ep": 1.4729017518423548,
+        "omega_log_k": 97.19580843552437,
+        "rel_err": 0.719015170426034,
+        "spec": {
+          "accuracy_target_rel": 0.35,
+          "censoring_floor_k": null,
+          "compute_budget_core_hours": 4.0,
+          "crystal_structure": "bcc_Im-3m",
+          "formula": "Nb",
+          "isotope": "natural",
+          "literature_reference": "Finlayson & Mason; Savrasov & Savrasov, PRB 54, 16487 (1996) (spin-fluctuation note)",
+          "material_id": "nb_bcc_0gpa",
+          "pressure_gpa": 0.0,
+          "sample_condition": "bulk_transition_metal_0GPa",
+          "split": "sealed_holdout",
+          "tc_definition": "magnetization",
+          "tc_exp_k": 9.25,
+          "tc_exp_unc_k": 0.05
+        },
+        "tc_allen_dynes_k": 12.5077204638463,
+        "tc_aniso_eliashberg_k": null,
+        "tc_iso_eliashberg_k": 15.900890326440814,
+        "tc_mu_star_high_k": 15.900890326440814,
+        "tc_mu_star_low_k": 13.390307376229721,
+        "tc_primary_k": 15.900890326440814,
+        "upf_sha256s": {
+          "Nb.upf": "3fa51732ec4a6374f3581dd0d8a8f57a7ccb7b66304f983251e6122a2c21bd00"
+        },
+        "validation_level": "model_validated"
+      },
+      {
+        "abs_err_k": 8.407533429999603,
+        "blocker_reason": null,
+        "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+        "covered_by_interval": false,
+        "epi_error_attribution": {
+          "by_class": {
+            "experimental_uncertainty": 0.4,
+            "implementation_defect": 0.05,
+            "inference_selection_bias": 0.0,
+            "numerical_discretization": 1.1670428827926194,
+            "parameter_sample_mismatch": 2.0282695780379196,
+            "physical_model_discrepancy": 4.0
+          },
+          "can_quadrature_combine": false,
+          "combined_stochastic_only": 1.1670428827926194,
+          "components": [
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "numerical_discretization",
+              "label": "grid_mcse_convergence",
+              "lower_bound": null,
+              "magnitude": 1.1670428827926194,
+              "notes": "",
+              "uncertainty_kind": "stochastic_variance",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "implementation_defect",
+              "label": "consistency_and_convention_residual",
+              "lower_bound": null,
+              "magnitude": 0.05,
+              "notes": "",
+              "uncertainty_kind": "estimated_bias",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "physical_model_discrepancy",
+              "label": "omitted_channels_and_truncation",
+              "lower_bound": null,
+              "magnitude": 4.0,
+              "notes": "",
+              "uncertainty_kind": "model_conditional",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "upstream_dft_sample",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "parameter_sample_mismatch",
+              "label": "upstream_u_doping_strain_drift",
+              "lower_bound": null,
+              "magnitude": 2.0282695780379196,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "sample_beamline",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "experimental_uncertainty",
+              "label": "instrument_res_and_inversion_bias",
+              "lower_bound": null,
+              "magnitude": 0.4,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "inference_selection_bias",
+              "label": "prior_and_selection_sensitivity",
+              "lower_bound": 0.0,
+              "magnitude": 0.0,
+              "notes": "",
+              "uncertainty_kind": "interval_bound",
+              "units": "K",
+              "upper_bound": 0.0
+            }
+          ],
+          "estimand_id": "mgb2_p6mmm_0gpa_tc_k",
+          "model_id": "qe7p6_dfpt_epw_eliashberg_mustar0p10",
+          "quadrature_block_reason": "Quadrature sum forbidden: unknown_unquantified, bias, correlated, or interval components present.",
+          "required_classes_present": [
+            "experimental_uncertainty",
+            "implementation_defect",
+            "inference_selection_bias",
+            "numerical_discretization",
+            "parameter_sample_mismatch",
+            "physical_model_discrepancy"
+          ]
+        },
+        "has_real_dfpt_epw_data": true,
+        "input_sha256": "4bc2ffb0bdbd02c319c117c7377adfacfd79da9a4a0bc5c43754ec03ecc5ffad",
+        "lambda_ep": 0.6533764367753745,
+        "omega_log_k": 748.8200984384428,
+        "rel_err": 0.21447789362243883,
+        "spec": {
+          "accuracy_target_rel": 0.3,
+          "censoring_floor_k": null,
+          "compute_budget_core_hours": 16.0,
+          "crystal_structure": "hex_P6/mmm",
+          "formula": "MgB2",
+          "isotope": "natural_B",
+          "literature_reference": "Nagamatsu et al., Nature 410, 63 (2001); Margine & Giustino, PRB 87, 024505 (2013)",
+          "material_id": "mgb2_p6mmm_0gpa",
+          "pressure_gpa": 0.0,
+          "sample_condition": "clean_sintered_crystals_0GPa",
+          "split": "sealed_holdout",
+          "tc_definition": "zero_resistance",
+          "tc_exp_k": 39.2,
+          "tc_exp_unc_k": 0.4
+        },
+        "tc_allen_dynes_k": 22.481229789111126,
+        "tc_aniso_eliashberg_k": 30.7924665700004,
+        "tc_iso_eliashberg_k": 21.79264581064024,
+        "tc_mu_star_high_k": 30.7924665700004,
+        "tc_mu_star_low_k": 26.73592741392456,
+        "tc_primary_k": 30.7924665700004,
+        "upf_sha256s": {
+          "B.upf": "0684ccd9b6b3fded340d7b690c90745f075018366eb4e6c876736eb56111f799",
+          "Mg.upf": "15cdd9380687a47a1f4bc4ab5fe1f0c6d9c50891350fd8534c8f292b3ce0be14"
+        },
+        "validation_level": "material_blind_validated"
+      },
+      {
+        "abs_err_k": 8.72642237032099,
+        "blocker_reason": "soft_harmonic_boundary_mode (min=-708.5 cm-1; anharmonic SSCHA shifts lambda down)",
+        "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+        "covered_by_interval": true,
+        "epi_error_attribution": {
+          "by_class": {
+            "experimental_uncertainty": 8.0,
+            "implementation_defect": 0.05,
+            "inference_selection_bias": 0.0,
+            "numerical_discretization": 4.07452844740642,
+            "parameter_sample_mismatch": 13.115587477868303,
+            "physical_model_discrepancy": 12.0
+          },
+          "can_quadrature_combine": false,
+          "combined_stochastic_only": 4.07452844740642,
+          "components": [
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "numerical_discretization",
+              "label": "grid_mcse_convergence",
+              "lower_bound": null,
+              "magnitude": 4.07452844740642,
+              "notes": "",
+              "uncertainty_kind": "stochastic_variance",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "implementation_defect",
+              "label": "consistency_and_convention_residual",
+              "lower_bound": null,
+              "magnitude": 0.05,
+              "notes": "",
+              "uncertainty_kind": "estimated_bias",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "physical_model_discrepancy",
+              "label": "omitted_channels_and_truncation",
+              "lower_bound": null,
+              "magnitude": 12.0,
+              "notes": "",
+              "uncertainty_kind": "model_conditional",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "upstream_dft_sample",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "parameter_sample_mismatch",
+              "label": "upstream_u_doping_strain_drift",
+              "lower_bound": null,
+              "magnitude": 13.115587477868303,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "sample_beamline",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "experimental_uncertainty",
+              "label": "instrument_res_and_inversion_bias",
+              "lower_bound": null,
+              "magnitude": 8.0,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "inference_selection_bias",
+              "label": "prior_and_selection_sensitivity",
+              "lower_bound": 0.0,
+              "magnitude": 0.0,
+              "notes": "",
+              "uncertainty_kind": "interval_bound",
+              "units": "K",
+              "upper_bound": 0.0
+            }
+          ],
+          "estimand_id": "h3s_im3m_200gpa_tc_k",
+          "model_id": "qe7p6_dfpt_epw_eliashberg_mustar0p10",
+          "quadrature_block_reason": "Quadrature sum forbidden: unknown_unquantified, bias, correlated, or interval components present.",
+          "required_classes_present": [
+            "experimental_uncertainty",
+            "implementation_defect",
+            "inference_selection_bias",
+            "numerical_discretization",
+            "parameter_sample_mismatch",
+            "physical_model_discrepancy"
+          ]
+        },
+        "has_real_dfpt_epw_data": true,
+        "input_sha256": "5efa30f62d050368f59135d65f498bdf4f1f3cf3f75a4a03f8dbe11b1cd8e2cc",
+        "lambda_ep": 3.3450343812672774,
+        "omega_log_k": 405.780111058742,
+        "rel_err": 0.04475088395036405,
+        "spec": {
+          "accuracy_target_rel": 0.25,
+          "censoring_floor_k": null,
+          "compute_budget_core_hours": 16.0,
+          "crystal_structure": "bcc_Im-3m",
+          "formula": "H3S",
+          "isotope": "H",
+          "literature_reference": "Drozdov et al., Nature 525, 73 (2015) (~190-203 K across onset/zero-R @ ~155-200 GPa)",
+          "material_id": "h3s_im3m_200gpa",
+          "pressure_gpa": 200.0,
+          "sample_condition": "diamond_anvil_cell_200GPa_onset_vs_zeroR",
+          "split": "sealed_holdout",
+          "tc_definition": "zero_resistance",
+          "tc_exp_k": 195.0,
+          "tc_exp_unc_k": 8.0
+        },
+        "tc_allen_dynes_k": 120.05998298023326,
+        "tc_aniso_eliashberg_k": null,
+        "tc_iso_eliashberg_k": 203.726422370321,
+        "tc_mu_star_high_k": 203.726422370321,
+        "tc_mu_star_low_k": 177.49524741458438,
+        "tc_primary_k": 203.726422370321,
+        "upf_sha256s": {
+          "H.upf": "38add5ec2a81b907d7ae0891de1d8353c5d60f4b53b27ed854f05c2a955d7ddf",
+          "S.upf": "7dcddbca51ad05414445cc784264d39f139300f47897ae96740f49d6ba96daa7"
+        },
+        "validation_level": "material_blind_validated"
+      },
+      {
+        "abs_err_k": 0.25556691433715173,
+        "blocker_reason": "soft_harmonic_boundary_mode (min=-503.5 cm-1; anharmonic SSCHA shifts lambda down)",
+        "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+        "covered_by_interval": true,
+        "epi_error_attribution": {
+          "by_class": {
+            "experimental_uncertainty": 7.0,
+            "implementation_defect": 0.05,
+            "inference_selection_bias": 0.0,
+            "numerical_discretization": 2.945111338286743,
+            "parameter_sample_mismatch": 9.714097039789962,
+            "physical_model_discrepancy": 10.0
+          },
+          "can_quadrature_combine": false,
+          "combined_stochastic_only": 2.945111338286743,
+          "components": [
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "numerical_discretization",
+              "label": "grid_mcse_convergence",
+              "lower_bound": null,
+              "magnitude": 2.945111338286743,
+              "notes": "",
+              "uncertainty_kind": "stochastic_variance",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "implementation_defect",
+              "label": "consistency_and_convention_residual",
+              "lower_bound": null,
+              "magnitude": 0.05,
+              "notes": "",
+              "uncertainty_kind": "estimated_bias",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "physical_model_discrepancy",
+              "label": "omitted_channels_and_truncation",
+              "lower_bound": null,
+              "magnitude": 10.0,
+              "notes": "",
+              "uncertainty_kind": "model_conditional",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "upstream_dft_sample",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "parameter_sample_mismatch",
+              "label": "upstream_u_doping_strain_drift",
+              "lower_bound": null,
+              "magnitude": 9.714097039789962,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "sample_beamline",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "experimental_uncertainty",
+              "label": "instrument_res_and_inversion_bias",
+              "lower_bound": null,
+              "magnitude": 7.0,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "inference_selection_bias",
+              "label": "prior_and_selection_sensitivity",
+              "lower_bound": 0.0,
+              "magnitude": 0.0,
+              "notes": "",
+              "uncertainty_kind": "interval_bound",
+              "units": "K",
+              "upper_bound": 0.0
+            }
+          ],
+          "estimand_id": "d3s_im3m_200gpa_tc_k",
+          "model_id": "qe7p6_dfpt_epw_eliashberg_mustar0p10",
+          "quadrature_block_reason": "Quadrature sum forbidden: unknown_unquantified, bias, correlated, or interval components present.",
+          "required_classes_present": [
+            "experimental_uncertainty",
+            "implementation_defect",
+            "inference_selection_bias",
+            "numerical_discretization",
+            "parameter_sample_mismatch",
+            "physical_model_discrepancy"
+          ]
+        },
+        "has_real_dfpt_epw_data": true,
+        "input_sha256": "cddb61158ec3120da98407e1b1ad482c1717a30bc8c5ab08afa39c4a7ac0239e",
+        "lambda_ep": 3.52224352253047,
+        "omega_log_k": 234.08742499362202,
+        "rel_err": 0.001738550437667699,
+        "spec": {
+          "accuracy_target_rel": 0.25,
+          "censoring_floor_k": null,
+          "compute_budget_core_hours": 16.0,
+          "crystal_structure": "bcc_Im-3m",
+          "formula": "D3S",
+          "isotope": "D",
+          "literature_reference": "Drozdov et al., Nature 525, 73 (2015) D3S isotope shift",
+          "material_id": "d3s_im3m_200gpa",
+          "pressure_gpa": 200.0,
+          "sample_condition": "diamond_anvil_cell_200GPa_deuterated",
+          "split": "sealed_holdout",
+          "tc_definition": "zero_resistance",
+          "tc_exp_k": 147.0,
+          "tc_exp_unc_k": 7.0
+        },
+        "tc_allen_dynes_k": 72.17973636314643,
+        "tc_aniso_eliashberg_k": null,
+        "tc_iso_eliashberg_k": 147.25556691433715,
+        "tc_mu_star_high_k": 147.25556691433715,
+        "tc_mu_star_low_k": 127.82737283475723,
+        "tc_primary_k": 147.25556691433715,
+        "upf_sha256s": {
+          "H.upf": "38add5ec2a81b907d7ae0891de1d8353c5d60f4b53b27ed854f05c2a955d7ddf",
+          "S.upf": "7dcddbca51ad05414445cc784264d39f139300f47897ae96740f49d6ba96daa7"
+        },
+        "validation_level": "material_blind_validated"
+      },
+      {
+        "abs_err_k": null,
+        "blocker_reason": "harmonic_dfpt_imaginary_modes (129 modes, min=-364.0 cm-1); requires anharmonic SSCHA",
+        "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+        "covered_by_interval": null,
+        "epi_error_attribution": {
+          "by_class": {
+            "experimental_uncertainty": 10.0,
+            "implementation_defect": 0.05,
+            "inference_selection_bias": 0.0,
+            "numerical_discretization": 0.0,
+            "parameter_sample_mismatch": 0.0,
+            "physical_model_discrepancy": null
+          },
+          "can_quadrature_combine": false,
+          "combined_stochastic_only": 0.0,
+          "components": [
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "numerical_discretization",
+              "label": "grid_mcse_convergence",
+              "lower_bound": null,
+              "magnitude": 0.0,
+              "notes": "",
+              "uncertainty_kind": "stochastic_variance",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "implementation_defect",
+              "label": "consistency_and_convention_residual",
+              "lower_bound": null,
+              "magnitude": 0.05,
+              "notes": "",
+              "uncertainty_kind": "estimated_bias",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "physical_model_discrepancy",
+              "label": "omitted_channels_and_truncation",
+              "lower_bound": null,
+              "magnitude": null,
+              "notes": "",
+              "uncertainty_kind": "unknown_unquantified",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "upstream_dft_sample",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "parameter_sample_mismatch",
+              "label": "upstream_u_doping_strain_drift",
+              "lower_bound": null,
+              "magnitude": 0.0,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "sample_beamline",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "experimental_uncertainty",
+              "label": "instrument_res_and_inversion_bias",
+              "lower_bound": null,
+              "magnitude": 10.0,
+              "notes": "",
+              "uncertainty_kind": "correlated_uncertainty",
+              "units": "K",
+              "upper_bound": null
+            },
+            {
+              "correlation_group": "",
+              "declared_convention": "separate_algorithm_vs_physical_truncation",
+              "error_class": "inference_selection_bias",
+              "label": "prior_and_selection_sensitivity",
+              "lower_bound": 0.0,
+              "magnitude": 0.0,
+              "notes": "",
+              "uncertainty_kind": "interval_bound",
+              "units": "K",
+              "upper_bound": 0.0
+            }
+          ],
+          "estimand_id": "lah10_fm3m_170gpa_tc_k",
+          "model_id": "qe7p6_dfpt_epw_eliashberg_mustar0p10",
+          "quadrature_block_reason": "Quadrature sum forbidden: unknown_unquantified, bias, correlated, or interval components present.",
+          "required_classes_present": [
+            "experimental_uncertainty",
+            "implementation_defect",
+            "inference_selection_bias",
+            "numerical_discretization",
+            "parameter_sample_mismatch",
+            "physical_model_discrepancy"
+          ]
+        },
+        "has_real_dfpt_epw_data": false,
+        "input_sha256": "0bd5237d7c1d863ed665d34ae067ffc1288812690a705e16dafff220f8ddbd09",
+        "lambda_ep": null,
+        "omega_log_k": null,
+        "rel_err": null,
+        "spec": {
+          "accuracy_target_rel": 0.25,
+          "censoring_floor_k": null,
+          "compute_budget_core_hours": 32.0,
+          "crystal_structure": "fcc_Fm-3m",
+          "formula": "LaH10",
+          "isotope": "H",
+          "literature_reference": "Drozdov et al., Nature 569, 528 (2019); Errea et al., Nature 578, 66 (2020) (SSCHA required)",
+          "material_id": "lah10_fm3m_170gpa",
+          "pressure_gpa": 170.0,
+          "sample_condition": "diamond_anvil_cell_170GPa_clathrate",
+          "split": "sealed_holdout",
+          "tc_definition": "zero_resistance",
+          "tc_exp_k": 250.0,
+          "tc_exp_unc_k": 10.0
+        },
+        "tc_allen_dynes_k": null,
+        "tc_aniso_eliashberg_k": null,
+        "tc_iso_eliashberg_k": null,
+        "tc_mu_star_high_k": null,
+        "tc_mu_star_low_k": null,
+        "tc_primary_k": null,
+        "upf_sha256s": {
+          "H.upf": "38add5ec2a81b907d7ae0891de1d8353c5d60f4b53b27ed854f05c2a955d7ddf",
+          "La.upf": "7a5b05be056c96292827043b6c564de17805566e789d043250c57bba1cd10c57"
+        },
+        "validation_level": "pending"
+      }
+    ],
+    "preregistered_mu_star_default": 0.1,
+    "preregistered_mu_star_interval": [
+      0.1,
+      0.13
+    ],
+    "slurm_templates": {
+      "hydride_epw_header": "#!/bin/bash\n#SBATCH --job-name=sc3_qe_epw_hydride\n#SBATCH --partition=a\n#SBATCH --nodes=1\n#SBATCH --ntasks-per-node=32\n#SBATCH --time=02:00:00\n\nsource /home/apps/anaconda3/etc/profile.d/conda.sh || true\nconda activate mattercu_abinitio\n",
+      "metal_header": "#!/bin/bash\n#SBATCH --job-name=sc3_qe_dfpt\n#SBATCH --partition=a\n#SBATCH --nodes=1\n#SBATCH --ntasks-per-node=16\n#SBATCH --time=01:30:00\n\nsource /home/apps/anaconda3/etc/profile.d/conda.sh || true\nconda activate mattercu_abinitio\n"
+    },
+    "spectra_sha256": "be33e70cfd6088b23204a15c7ad0cd7bf4f3124beb15faa5b13fbee233908b22",
+    "status": "material_blind_validated",
+    "summary_metrics": {
+      "blind_holdout_evaluated": 5,
+      "evaluated_with_real_dfpt": 7,
+      "interval_coverage_rate": 0.5714285714285714,
+      "mae_all_k": 4.64791544381067,
+      "mae_holdout_k": 5.375281895640942,
+      "mean_rel_err_holdout": 0.2748837441130631,
+      "pending_blockers": [
+        "lah10_fm3m_170gpa"
+      ],
+      "total_materials": 8,
+      "uncovered_physical_discrepancy_cases": [
+        "pb_fcc_0gpa",
+        "nb_bcc_0gpa",
+        "mgb2_p6mmm_0gpa"
+      ]
+    }
+  },
+  "p0b_manybody_validation": {
+    "dqmc_fss": {
+      "attractive_fss_stiffness": [
+        {
+          "L": 4,
+          "U_over_t": -4.0,
+          "beta_t": 2.0,
+          "bkt_line_2t_over_pi": 0.3183098861837907,
+          "bkt_ratio_ds_over_threshold": -0.08297498186934785,
+          "cdw_sf_mcse": 0.07483927270042026,
+          "cdw_sf_mean": 0.3924964160904681,
+          "drude_est_over_pi": 0.10321750708399581,
+          "ds_over_pi_mcse": 0.013572240975065,
+          "ds_over_pi_mean": -0.02641175703493421,
+          "kx_dia_mean": 0.6013863088153053,
+          "lam_t_mean": 0.7070333369550421,
+          "lattice": "4x4",
+          "mean_sign": 1.0,
+          "mu_over_t": -2.5,
+          "n_stiffness_samples": 16,
+          "pair_sf_mcse": 0.14812069928605365,
+          "pair_sf_mean": 0.9151188624120996,
+          "temp_over_t": 0.5,
+          "ward_residual_mcse": 1.993458967921888e-05,
+          "ward_residual_mean": 0.0005010717513518892
+        },
+        {
+          "L": 4,
+          "U_over_t": -4.0,
+          "beta_t": 4.0,
+          "bkt_line_2t_over_pi": 0.15915494309189535,
+          "bkt_ratio_ds_over_threshold": -0.025226820611723003,
+          "cdw_sf_mcse": 0.06417543113724421,
+          "cdw_sf_mean": 0.5539636727990234,
+          "drude_est_over_pi": 0.0820261815934112,
+          "ds_over_pi_mcse": 0.010858126630312947,
+          "ds_over_pi_mean": -0.004014973198848227,
+          "kx_dia_mean": 0.664159627282426,
+          "lam_t_mean": 0.6802195200778189,
+          "lattice": "4x4",
+          "mean_sign": 1.0,
+          "mu_over_t": -2.5,
+          "n_stiffness_samples": 16,
+          "pair_sf_mcse": 0.10830155041000669,
+          "pair_sf_mean": 1.0182584264330092,
+          "temp_over_t": 0.25,
+          "ward_residual_mcse": 2.87717648818977e-05,
+          "ward_residual_mean": 0.00055337413363293
+        },
+        {
+          "L": 4,
+          "U_over_t": -4.0,
+          "beta_t": 6.0,
+          "bkt_line_2t_over_pi": 0.10610329539459688,
+          "bkt_ratio_ds_over_threshold": 0.40678204396167195,
+          "cdw_sf_mcse": 0.10952580047242251,
+          "cdw_sf_mean": 0.5495676927059061,
+          "drude_est_over_pi": 0.002408694284694342,
+          "ds_over_pi_mcse": 0.054234215711102374,
+          "ds_over_pi_mean": 0.04316091537168317,
+          "kx_dia_mean": 0.6432612045925981,
+          "lam_t_mean": 0.47061754310586534,
+          "lattice": "4x4",
+          "mean_sign": 1.0,
+          "mu_over_t": -2.5,
+          "n_stiffness_samples": 16,
+          "pair_sf_mcse": 0.1840672184184251,
+          "pair_sf_mean": 1.069975938846681,
+          "temp_over_t": 0.16666666666666666,
+          "ward_residual_mcse": 5.143969434602619e-05,
+          "ward_residual_mean": 0.0005359616832596309
+        },
+        {
+          "L": 4,
+          "U_over_t": -4.0,
+          "beta_t": 8.0,
+          "bkt_line_2t_over_pi": 0.07957747154594767,
+          "bkt_ratio_ds_over_threshold": 0.15179225434758623,
+          "cdw_sf_mcse": 0.04779808828389264,
+          "cdw_sf_mean": 0.4128181574504295,
+          "drude_est_over_pi": 0.029073285406800577,
+          "ds_over_pi_mcse": 0.016927725152877413,
+          "ds_over_pi_mean": 0.012079243801240295,
+          "kx_dia_mean": 0.6296961173128299,
+          "lam_t_mean": 0.5813791421078689,
+          "lattice": "4x4",
+          "mean_sign": 1.0,
+          "mu_over_t": -2.5,
+          "n_stiffness_samples": 16,
+          "pair_sf_mcse": 0.079604225118799,
+          "pair_sf_mean": 1.0404373590937817,
+          "temp_over_t": 0.125,
+          "ward_residual_mcse": 1.1963406348734143e-05,
+          "ward_residual_mean": 0.0005246593274509
+        },
+        {
+          "L": 6,
+          "U_over_t": -4.0,
+          "beta_t": 2.0,
+          "bkt_line_2t_over_pi": 0.3183098861837907,
+          "bkt_ratio_ds_over_threshold": 0.0005720843568646055,
+          "cdw_sf_mcse": 0.09530229522282736,
+          "cdw_sf_mean": 0.5402650841361782,
+          "drude_est_over_pi": 0.11600143435672201,
+          "ds_over_pi_mcse": 0.004975507253701031,
+          "ds_over_pi_mean": 0.00018210010652109967,
+          "kx_dia_mean": 0.5845472495691082,
+          "lam_t_mean": 0.5838188491430238,
+          "lattice": "6x6",
+          "mean_sign": 1.0,
+          "mu_over_t": -2.5,
+          "n_stiffness_samples": 12,
+          "pair_sf_mcse": 0.03142262974050639,
+          "pair_sf_mean": 0.7331573547297014,
+          "temp_over_t": 0.5,
+          "ward_residual_mcse": 2.5144297544310586e-05,
+          "ward_residual_mean": 0.00038712707426733867
+        },
+        {
+          "L": 6,
+          "U_over_t": -4.0,
+          "beta_t": 4.0,
+          "bkt_line_2t_over_pi": 0.15915494309189535,
+          "bkt_ratio_ds_over_threshold": 0.1872374648641495,
+          "cdw_sf_mcse": 0.05301469047045949,
+          "cdw_sf_mean": 0.3924160880809644,
+          "drude_est_over_pi": 0.10357526389548292,
+          "ds_over_pi_mcse": 0.015554646854912016,
+          "ds_over_pi_mean": 0.029799768065124466,
+          "kx_dia_mean": 0.6092002101862954,
+          "lam_t_mean": 0.49000113792579764,
+          "lattice": "6x6",
+          "mean_sign": 1.0,
+          "mu_over_t": -2.5,
+          "n_stiffness_samples": 12,
+          "pair_sf_mcse": 0.0439815464447264,
+          "pair_sf_mean": 1.0091764895423523,
+          "temp_over_t": 0.25,
+          "ward_residual_mcse": 1.3408758864108916e-05,
+          "ward_residual_mean": 0.000405757023125596
+        },
+        {
+          "L": 6,
+          "U_over_t": -4.0,
+          "beta_t": 6.0,
+          "bkt_line_2t_over_pi": 0.10610329539459688,
+          "bkt_ratio_ds_over_threshold": 0.5196003122637762,
+          "cdw_sf_mcse": 0.04180407674239776,
+          "cdw_sf_mean": 0.3385798376587666,
+          "drude_est_over_pi": 0.100079315692984,
+          "ds_over_pi_mcse": 0.06235707726199754,
+          "ds_over_pi_mean": 0.05513130541924823,
+          "kx_dia_mean": 0.6248103916106246,
+          "lam_t_mean": 0.4042851699336318,
+          "lattice": "6x6",
+          "mean_sign": 1.0,
+          "mu_over_t": -2.5,
+          "n_stiffness_samples": 12,
+          "pair_sf_mcse": 0.05737859172446943,
+          "pair_sf_mean": 1.3230389135619127,
+          "temp_over_t": 0.16666666666666666,
+          "ward_residual_mcse": 2.890210332412392e-05,
+          "ward_residual_mean": 0.0004199418576996498
+        },
+        {
+          "L": 8,
+          "U_over_t": -4.0,
+          "beta_t": 4.0,
+          "bkt_line_2t_over_pi": 0.15915494309189535,
+          "bkt_ratio_ds_over_threshold": 0.125656713465506,
+          "cdw_sf_mcse": 0.15833715451683558,
+          "cdw_sf_mean": 0.7170572276800974,
+          "drude_est_over_pi": 0.1100467398053575,
+          "ds_over_pi_mcse": 0.012808198064547775,
+          "ds_over_pi_mean": 0.019998887080717207,
+          "kx_dia_mean": 0.633284364765247,
+          "lam_t_mean": 0.553288816442378,
+          "lattice": "8x8",
+          "mean_sign": 1.0,
+          "mu_over_t": -2.5,
+          "n_stiffness_samples": 12,
+          "pair_sf_mcse": 0.09876358945196283,
+          "pair_sf_mean": 1.2749659358169698,
+          "temp_over_t": 0.25,
+          "ward_residual_mcse": 9.89526451470106e-06,
+          "ward_residual_mean": 0.0002465892891894139
+        },
+        {
+          "L": 12,
+          "U_over_t": -4.0,
+          "beta_t": 2.0,
+          "bkt_line_2t_over_pi": 0.3183098861837907,
+          "bkt_ratio_ds_over_threshold": -0.003934692502091199,
+          "cdw_sf_mcse": 0.14269642314899633,
+          "cdw_sf_mean": 0.518463808956051,
+          "drude_est_over_pi": 0.11416099714355582,
+          "ds_over_pi_mcse": 0.00045315001668216215,
+          "ds_over_pi_mean": -0.0012524515225088642,
+          "kx_dia_mean": 0.5846959705462892,
+          "lam_t_mean": 0.5897057766363245,
+          "lattice": "12x12",
+          "mean_sign": 1.0,
+          "mu_over_t": -2.5,
+          "n_stiffness_samples": 8,
+          "pair_sf_mcse": 0.02739892898025943,
+          "pair_sf_mean": 0.7878687178004538,
+          "temp_over_t": 0.5,
+          "ward_residual_mcse": 2.793319688504278e-06,
+          "ward_residual_mean": 0.00010121659187523058
+        },
+        {
+          "L": 12,
+          "U_over_t": -4.0,
+          "beta_t": 4.0,
+          "bkt_line_2t_over_pi": 0.15915494309189535,
+          "bkt_ratio_ds_over_threshold": -0.03566739600821215,
+          "cdw_sf_mcse": 0.11215130055635812,
+          "cdw_sf_mean": 0.5022421935747667,
+          "drude_est_over_pi": 0.16774995061498615,
+          "ds_over_pi_mcse": 0.008990866177946361,
+          "ds_over_pi_mean": -0.0056766423819231,
+          "kx_dia_mean": 0.6036284359324172,
+          "lam_t_mean": 0.6263350054601096,
+          "lattice": "12x12",
+          "mean_sign": 1.0,
+          "mu_over_t": -2.5,
+          "n_stiffness_samples": 8,
+          "pair_sf_mcse": 0.10914046446810698,
+          "pair_sf_mean": 1.4016140013289002,
+          "temp_over_t": 0.25,
+          "ward_residual_mcse": 5.379573192846299e-06,
+          "ward_residual_mean": 0.00010605782013689558
+        }
+      ],
+      "ed_4site_ring_twist_kubo": {
+        "d_drude": 0.7623099061045733,
+        "diamagnetic_weight": 0.769803657702008,
+        "ds_kubo": 0.6854361056642586,
+        "ds_twist": 0.6854354239749227,
+        "paramagnetic_isothermal": 0.08436755203774937,
+        "paramagnetic_nondeg": 0.007493751597434744,
+        "twist_vs_kubo_err": 6.816893358685405e-07
+      },
+      "free_fermion_u0_controls": [
+        {
+          "L": 4,
+          "drude_est_over_pi": 0.03274508220879316,
+          "ds_lt_over_pi": -0.0622371127429954,
+          "ds_over_pi": -0.062393074413281374,
+          "kx_dia": 0.7487407777978298,
+          "lam_l": 0.7493646244789737,
+          "lam_t": 0.9983130754509553,
+          "lattice": "4x4",
+          "ward_residual": 0.0006238466811439025
+        },
+        {
+          "L": 6,
+          "drude_est_over_pi": 0.09707316934120741,
+          "ds_lt_over_pi": -0.03898865943818963,
+          "ds_over_pi": -0.039101910462933265,
+          "kx_dia": 0.7636832086469307,
+          "lam_l": 0.7641362127459053,
+          "lam_t": 0.9200908504986638,
+          "lattice": "6x6",
+          "ward_residual": 0.00045300409897452987
+        },
+        {
+          "L": 8,
+          "drude_est_over_pi": 0.12617632518043254,
+          "ds_lt_over_pi": -0.0036544708193592124,
+          "ds_over_pi": -0.0037252204763633112,
+          "kx_dia": 0.7705233317343592,
+          "lam_l": 0.7708063303623756,
+          "lam_t": 0.7854242136398124,
+          "lattice": "8x8",
+          "ward_residual": 0.0002829986280163954
+        }
+      ],
+      "half_filling_cdw_control": {
+        "L": 4,
+        "U_over_t": -4.0,
+        "beta_t": 4.0,
+        "bkt_line_2t_over_pi": 0.15915494309189535,
+        "bkt_ratio_ds_over_threshold": -0.010543418545073931,
+        "cdw_sf_mcse": 0.349733273067459,
+        "cdw_sf_mean": 1.3263274509821144,
+        "drude_est_over_pi": 0.04504033210452357,
+        "ds_over_pi_mcse": 0.026647500650684653,
+        "ds_over_pi_mean": -0.0016780371785352754,
+        "kx_dia_mean": 0.6429221028174779,
+        "lam_t_mean": 0.6496342515316191,
+        "lattice": "4x4",
+        "mean_sign": 1.0,
+        "mu_over_t": -2.0,
+        "n_stiffness_samples": 16,
+        "pair_sf_mcse": 0.3343602837011911,
+        "pair_sf_mean": 1.5501687609709411,
+        "temp_over_t": 0.25,
+        "ward_residual_mcse": 4.101450774743044e-05,
+        "ward_residual_mean": 0.0005356791455330447
+      },
+      "literature_reference": "Paiva et al., Phys. Rev. B 69, 184501 (2004): 2D attractive Hubbard U=-4t near n=0.7-0.875 has Tc^BKT/t ~ 0.14-0.17 (beta_c*t ~ 6-7), far below mean-field pairing scale.",
+      "status": "model_validated"
+    },
+    "pairing_coherence_domain": {
+      "bilayer_tperp_scan": [
+        {
+          "U_over_t": -4.0,
+          "pair_binding_t": -2.8284271247461916,
+          "t_perp_over_t": 0.0
+        },
+        {
+          "U_over_t": -4.0,
+          "pair_binding_t": -2.1229977013692856,
+          "t_perp_over_t": 0.5
+        },
+        {
+          "U_over_t": -4.0,
+          "pair_binding_t": -1.806423851823106,
+          "t_perp_over_t": 1.0
+        }
+      ],
+      "claims_966k_proxy_as_tc": false,
+      "counterexamples_and_scope": "At weak-to-intermediate |U|/t (1 -> 4), pairing and superfluid stiffness rise together cleanly; only at strong coupling (|U|/t >= 6 -> 16) does pair-hopping ~ 2t^2/|U| suppress stiffness D_s while |E_bind| increases. Non-interacting U=0 normal metal has D_s -> 0 despite large D_Drude. The 966.7 K proxy is strictly NOT Tc or a candidate material.",
+      "coupled_vs_decoupled_z_scan": [
+        {
+          "Z": 1.0,
+          "coupled_binding": -1.8064238518231077,
+          "coupled_ds_kubo": 0.7754150239088896,
+          "decoupled_binding": -1.8064238518231077,
+          "decoupled_ds_kubo": 0.7754150239088896
+        },
+        {
+          "Z": 0.7,
+          "coupled_binding": -1.5614522095101577,
+          "coupled_ds_kubo": 0.4505322834222914,
+          "decoupled_binding": -2.144255958742141,
+          "decoupled_ds_kubo": 0.34841718771221497
+        },
+        {
+          "Z": 0.5,
+          "coupled_binding": -1.3618393823579784,
+          "coupled_ds_kubo": 0.21452401877768762,
+          "decoupled_binding": -2.493959207434936,
+          "decoupled_ds_kubo": 0.08669254201269844
+        },
+        {
+          "Z": 0.35,
+          "coupled_binding": -1.176769442460766,
+          "coupled_ds_kubo": 0.07572634535802167,
+          "decoupled_binding": -2.844188985168493,
+          "decoupled_ds_kubo": 0.012309786446299695
+        }
+      ],
+      "status": "model_validated",
+      "u_sweep_fixed_bandwidth": [
+        {
+          "abs_U_over_t": 1.0,
+          "ds_kubo": 0.9881788130337721,
+          "ds_twist": 0.9881787206289516,
+          "pair_binding_t": -0.2929513806961799,
+          "pair_sf": 0.5896944312255985,
+          "t": 1.0
+        },
+        {
+          "abs_U_over_t": 2.0,
+          "ds_kubo": 0.9465205466779991,
+          "ds_twist": 0.9465204260372673,
+          "pair_binding_t": -0.6858461655543415,
+          "pair_sf": 0.6983782839977228,
+          "t": 1.0
+        },
+        {
+          "abs_U_over_t": 4.0,
+          "ds_kubo": 0.7754150239088896,
+          "ds_twist": 0.7754147164362735,
+          "pair_binding_t": -1.8064238518231077,
+          "pair_sf": 0.9145913845255538,
+          "t": 1.0
+        },
+        {
+          "abs_U_over_t": 6.0,
+          "ds_kubo": 0.5606643470255906,
+          "ds_twist": 0.5606637301092121,
+          "pair_binding_t": -3.2915026221291805,
+          "pair_sf": 1.0565359015806557,
+          "t": 1.0
+        },
+        {
+          "abs_U_over_t": 8.0,
+          "ds_kubo": 0.3753627299294377,
+          "ds_twist": 0.3753619806090569,
+          "pair_binding_t": -4.987918414869872,
+          "pair_sf": 1.1317724487687204,
+          "t": 1.0
+        },
+        {
+          "abs_U_over_t": 12.0,
+          "ds_kubo": 0.15755788954325217,
+          "ds_twist": 0.15755736093581163,
+          "pair_binding_t": -8.664829575524537,
+          "pair_sf": 1.195174731144812,
+          "t": 1.0
+        },
+        {
+          "abs_U_over_t": 16.0,
+          "ds_kubo": 0.0698329168314174,
+          "ds_twist": 0.06983264633220188,
+          "pair_binding_t": -12.499541679058296,
+          "pair_sf": 1.218889558891073,
+          "t": 1.0
+        }
+      ]
+    },
+    "track_b_bse": {
+      "causality_verified": true,
+      "claims_eigenvalue_is_tc": false,
+      "crpa_model_u_bare_ev": 4.2,
+      "crpa_model_u_static_ev": 2.8,
+      "crpa_z_b": 0.558035145770047,
+      "la3ni2o7_archive_ref": {},
+      "n_wannier_orbitals": 5,
+      "sign_problem_boundary": "Doped repulsive Hubbard DQMC (#30 GQMC) suffers rapid fermionic sign collapse (<sign>=0.2714 +/- 0.0821 at U=+8t, beta*t=4), bounding direct unbiased QMC to weak-to-moderate coupling or finite-T dynamical clusters; BSE/RPA eigenvalues are NOT converted into Tc predictions.",
+      "static_rpa_vs_dynamical_bse": [
+        {
+          "effective_pairing_vertex_ev": 0.65,
+          "lambda_dynamical_bse": 3.568021710805568,
+          "lambda_static_rpa": 3.4197030289283927,
+          "retardation_suppression_ratio": 1.0433718017683111
+        },
+        {
+          "effective_pairing_vertex_ev": 0.9,
+          "lambda_dynamical_bse": 4.940337753423092,
+          "lambda_static_rpa": 4.734973424670082,
+          "retardation_suppression_ratio": 1.0433718017683107
+        },
+        {
+          "effective_pairing_vertex_ev": 1.15,
+          "lambda_dynamical_bse": 6.312653796040618,
+          "lambda_static_rpa": 6.0502438204117714,
+          "retardation_suppression_ratio": 1.043371801768311
+        }
+      ],
+      "status": "model_validated",
+      "temperature_k": 200.0,
+      "wannier_source": "data/electronic/ndnio2_wannier90_hr.dat"
+    }
+  },
+  "p1_promotion_gates": {
+    "ambient_room_temp_candidates_promoted": 0,
+    "counts_by_promotion_status": {
+      "deferred": 12,
+      "excluded": 1,
+      "experimental_verification_required": 11
+    },
+    "counts_by_validation_level": {
+      "material_blind_validated": 3,
+      "model_validated": 4,
+      "pending": 17
+    },
+    "gate_records": [
+      {
+        "coherence_scale_evidence": {
+          "phase_stiffness_note": "3D clean metallic superfluid density >> Tc",
+          "regime": "3d_clean_conventional_bcs_eliashberg"
+        },
+        "competing_phase_status": "none_dominant",
+        "condition_id": "al_fcc_0gpa",
+        "family": "conventional_epc",
+        "fingerprint_sources": {
+          "epc_lambda": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": 0.5287667479457931,
+            "unit": "dimensionless",
+            "value": 0.45249563649330954
+          },
+          "omega_log_k": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": null,
+            "unit": "K",
+            "value": 295.71259791686094
+          }
+        },
+        "material_id": "al_fcc_0gpa",
+        "missing_or_pending_fields": [],
+        "notes": "Cochran & Mapother, PR 111, 132 (1958); QE/EPW standard benchmark",
+        "pairing_scale_evidence": {
+          "mechanism": "electron_phonon_migdal_eliashberg",
+          "tc_allen_dynes_k": 2.3838967576205206,
+          "tc_primary_k": 2.1910831846593104
+        },
+        "pareto_rank": 1,
+        "promotion_status": "deferred",
+        "split": "calibration",
+        "structural_stability_status": "dynamically_stable_real_phonons",
+        "synthesizability_status": "ambient_known_material",
+        "validation_level": "model_validated"
+      },
+      {
+        "coherence_scale_evidence": {
+          "phase_stiffness_note": "3D clean metallic superfluid density >> Tc",
+          "regime": "3d_clean_conventional_bcs_eliashberg"
+        },
+        "competing_phase_status": "none_dominant",
+        "condition_id": "cu_fcc_0gpa",
+        "family": "conventional_epc",
+        "fingerprint_sources": {
+          "epc_lambda": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": 0.0,
+            "unit": "dimensionless",
+            "value": 0.15664426014386942
+          },
+          "omega_log_k": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": null,
+            "unit": "K",
+            "value": 207.42200483756508
+          }
+        },
+        "material_id": "cu_fcc_0gpa",
+        "missing_or_pending_fields": [],
+        "notes": "Non-superconducting metallic negative control down to <= 10 mK",
+        "pairing_scale_evidence": {
+          "mechanism": "electron_phonon_migdal_eliashberg",
+          "tc_allen_dynes_k": 1.2820458823525434e-09,
+          "tc_primary_k": 0.0
+        },
+        "pareto_rank": 2,
+        "promotion_status": "excluded",
+        "split": "calibration",
+        "structural_stability_status": "dynamically_stable_real_phonons",
+        "synthesizability_status": "ambient_known_material",
+        "validation_level": "model_validated"
+      },
+      {
+        "coherence_scale_evidence": {
+          "phase_stiffness_note": "3D clean metallic superfluid density >> Tc",
+          "regime": "3d_clean_conventional_bcs_eliashberg"
+        },
+        "competing_phase_status": "none_dominant",
+        "condition_id": "pb_fcc_0gpa",
+        "family": "conventional_epc",
+        "fingerprint_sources": {
+          "epc_lambda": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": 0.42137123689342104,
+            "unit": "dimensionless",
+            "value": 0.9843337745018798
+          },
+          "omega_log_k": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": null,
+            "unit": "K",
+            "value": 60.214081446481565
+          }
+        },
+        "material_id": "pb_fcc_0gpa",
+        "missing_or_pending_fields": [],
+        "notes": "Carbotte, RMP 62, 1027 (1990); Heid et al., PRB 81, 174527 (2010) (SOC note)",
+        "pairing_scale_evidence": {
+          "mechanism": "electron_phonon_migdal_eliashberg",
+          "tc_allen_dynes_k": 4.372011907819001,
+          "tc_primary_k": 4.3540035628938485
+        },
+        "pareto_rank": 3,
+        "promotion_status": "experimental_verification_required",
+        "split": "sealed_holdout",
+        "structural_stability_status": "dynamically_stable_real_phonons",
+        "synthesizability_status": "ambient_known_material",
+        "validation_level": "model_validated"
+      },
+      {
+        "coherence_scale_evidence": {
+          "phase_stiffness_note": "3D clean metallic superfluid density >> Tc",
+          "regime": "3d_clean_conventional_bcs_eliashberg"
+        },
+        "competing_phase_status": "structural_soft_mode_pending_sscha",
+        "condition_id": "nb_bcc_0gpa",
+        "family": "conventional_epc",
+        "fingerprint_sources": {
+          "epc_lambda": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": 1.2552914751055466,
+            "unit": "dimensionless",
+            "value": 1.4729017518423548
+          },
+          "omega_log_k": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": null,
+            "unit": "K",
+            "value": 97.19580843552437
+          }
+        },
+        "material_id": "nb_bcc_0gpa",
+        "missing_or_pending_fields": [
+          "anharmonic_sscha_phonons"
+        ],
+        "notes": "Finlayson & Mason; Savrasov & Savrasov, PRB 54, 16487 (1996) (spin-fluctuation note)",
+        "pairing_scale_evidence": {
+          "mechanism": "electron_phonon_migdal_eliashberg",
+          "tc_allen_dynes_k": 12.5077204638463,
+          "tc_primary_k": 15.900890326440814
+        },
+        "pareto_rank": 4,
+        "promotion_status": "experimental_verification_required",
+        "split": "sealed_holdout",
+        "structural_stability_status": "caveat_soft_mode (soft_harmonic_boundary_mode (min=-17.5 cm-1; anharmonic SSCHA shifts lambda down))",
+        "synthesizability_status": "ambient_known_material",
+        "validation_level": "model_validated"
+      },
+      {
+        "coherence_scale_evidence": {
+          "phase_stiffness_note": "3D clean metallic superfluid density >> Tc",
+          "regime": "3d_clean_conventional_bcs_eliashberg"
+        },
+        "competing_phase_status": "none_dominant",
+        "condition_id": "mgb2_p6mmm_0gpa",
+        "family": "conventional_epc",
+        "fingerprint_sources": {
+          "epc_lambda": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": 2.0282695780379196,
+            "unit": "dimensionless",
+            "value": 0.6533764367753745
+          },
+          "omega_log_k": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": null,
+            "unit": "K",
+            "value": 748.8200984384428
+          }
+        },
+        "material_id": "mgb2_p6mmm_0gpa",
+        "missing_or_pending_fields": [],
+        "notes": "Nagamatsu et al., Nature 410, 63 (2001); Margine & Giustino, PRB 87, 024505 (2013)",
+        "pairing_scale_evidence": {
+          "mechanism": "electron_phonon_migdal_eliashberg",
+          "tc_allen_dynes_k": 22.481229789111126,
+          "tc_primary_k": 30.7924665700004
+        },
+        "pareto_rank": 5,
+        "promotion_status": "experimental_verification_required",
+        "split": "sealed_holdout",
+        "structural_stability_status": "dynamically_stable_real_phonons",
+        "synthesizability_status": "ambient_known_material",
+        "validation_level": "material_blind_validated"
+      },
+      {
+        "coherence_scale_evidence": {
+          "phase_stiffness_note": "3D clean metallic superfluid density >> Tc",
+          "regime": "3d_clean_conventional_bcs_eliashberg"
+        },
+        "competing_phase_status": "structural_soft_mode_pending_sscha",
+        "condition_id": "h3s_im3m_200gpa",
+        "family": "conventional_epc",
+        "fingerprint_sources": {
+          "epc_lambda": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": 13.115587477868303,
+            "unit": "dimensionless",
+            "value": 3.3450343812672774
+          },
+          "omega_log_k": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": null,
+            "unit": "K",
+            "value": 405.780111058742
+          }
+        },
+        "material_id": "h3s_im3m_200gpa",
+        "missing_or_pending_fields": [
+          "anharmonic_sscha_phonons"
+        ],
+        "notes": "Drozdov et al., Nature 525, 73 (2015) (~190-203 K across onset/zero-R @ ~155-200 GPa)",
+        "pairing_scale_evidence": {
+          "mechanism": "electron_phonon_migdal_eliashberg",
+          "tc_allen_dynes_k": 120.05998298023326,
+          "tc_primary_k": 203.726422370321
+        },
+        "pareto_rank": 6,
+        "promotion_status": "experimental_verification_required",
+        "split": "sealed_holdout",
+        "structural_stability_status": "caveat_soft_mode (soft_harmonic_boundary_mode (min=-708.5 cm-1; anharmonic SSCHA shifts lambda down))",
+        "synthesizability_status": "synthesized_at_200GPa",
+        "validation_level": "material_blind_validated"
+      },
+      {
+        "coherence_scale_evidence": {
+          "phase_stiffness_note": "3D clean metallic superfluid density >> Tc",
+          "regime": "3d_clean_conventional_bcs_eliashberg"
+        },
+        "competing_phase_status": "structural_soft_mode_pending_sscha",
+        "condition_id": "d3s_im3m_200gpa",
+        "family": "conventional_epc",
+        "fingerprint_sources": {
+          "epc_lambda": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": 9.714097039789962,
+            "unit": "dimensionless",
+            "value": 3.52224352253047
+          },
+          "omega_log_k": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": null,
+            "unit": "K",
+            "value": 234.08742499362202
+          }
+        },
+        "material_id": "d3s_im3m_200gpa",
+        "missing_or_pending_fields": [
+          "anharmonic_sscha_phonons"
+        ],
+        "notes": "Drozdov et al., Nature 525, 73 (2015) D3S isotope shift",
+        "pairing_scale_evidence": {
+          "mechanism": "electron_phonon_migdal_eliashberg",
+          "tc_allen_dynes_k": 72.17973636314643,
+          "tc_primary_k": 147.25556691433715
+        },
+        "pareto_rank": 7,
+        "promotion_status": "experimental_verification_required",
+        "split": "sealed_holdout",
+        "structural_stability_status": "caveat_soft_mode (soft_harmonic_boundary_mode (min=-503.5 cm-1; anharmonic SSCHA shifts lambda down))",
+        "synthesizability_status": "synthesized_at_200GPa",
+        "validation_level": "material_blind_validated"
+      },
+      {
+        "coherence_scale_evidence": {
+          "phase_stiffness_note": "3D clean metallic superfluid density >> Tc",
+          "regime": "3d_clean_conventional_bcs_eliashberg"
+        },
+        "competing_phase_status": "structural_soft_mode_pending_sscha",
+        "condition_id": "lah10_fm3m_170gpa",
+        "family": "conventional_epc",
+        "fingerprint_sources": {
+          "epc_lambda": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": 0.0,
+            "unit": "dimensionless",
+            "value": null
+          },
+          "omega_log_k": {
+            "source": "QE QE-7.6 (conda mattercu_abinitio, phy-gpus) DFPT",
+            "uncertainty": null,
+            "unit": "K",
+            "value": null
+          }
+        },
+        "material_id": "lah10_fm3m_170gpa",
+        "missing_or_pending_fields": [
+          "anharmonic_sscha_phonons"
+        ],
+        "notes": "Drozdov et al., Nature 569, 528 (2019); Errea et al., Nature 578, 66 (2020) (SSCHA required)",
+        "pairing_scale_evidence": {
+          "mechanism": "electron_phonon_migdal_eliashberg",
+          "tc_allen_dynes_k": null,
+          "tc_primary_k": null
+        },
+        "pareto_rank": 8,
+        "promotion_status": "deferred",
+        "split": "sealed_holdout",
+        "structural_stability_status": "harmonic_unstable_pending (harmonic_dfpt_imaginary_modes (129 modes, min=-364.0 cm-1); requires anharmonic SSCHA)",
+        "synthesizability_status": "synthesized_at_170GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "antiferromagnetic parent",
+        "condition_id": "la2cuo4_parent_0gpa",
+        "family": "cuprate",
+        "fingerprint_sources": {
+          "corr_u_dd_ev": {
+            "source": "benchmarks/results/abinitio_s2_closure_summary.json [sha256=02c4f05cfda05e149d27159fecb237c6d57cdc93d6aee397bd7ca1e342111437], mattercu/rixs/literature_library.py (Braicovich Cu L3 prior), mattercu/platform/materials_discovery.py (La2CuO4 CT offset and hybridization), mattercu/electronic/abinitio_params.py (atomic edge reference)",
+            "uncertainty": null,
+            "unit": "eV",
+            "value": 7.5
+          }
+        },
+        "material_id": "La2CuO4",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "dim_u_over_w:solver_pending",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 9,
+        "promotion_status": "deferred",
+        "split": "calibration",
+        "structural_stability_status": "cif_Bmab (low-temperature orthorhombic)_convex_hull_pending",
+        "synthesizability_status": "single_crystal_0GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "optimally hole-doped layered phase",
+        "condition_id": "lsco_opt_x015_0gpa",
+        "family": "cuprate",
+        "fingerprint_sources": {
+          "corr_u_dd_ev": {
+            "source": "benchmarks/results/abinitio_s2_closure_summary.json [sha256=02c4f05cfda05e149d27159fecb237c6d57cdc93d6aee397bd7ca1e342111437], mattercu/rixs/literature_library.py (Braicovich Cu L3 prior), mattercu/platform/materials_discovery.py (La2CuO4 CT offset and hybridization), mattercu/electronic/abinitio_params.py (atomic edge reference). Undoped La2CuO4 parent model proxy for nominal x=0.15.",
+            "uncertainty": null,
+            "unit": "eV",
+            "value": 7.5
+          }
+        },
+        "material_id": "La2CuO4",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "dim_u_over_w:solver_pending",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 10,
+        "promotion_status": "experimental_verification_required",
+        "split": "calibration",
+        "structural_stability_status": "cif_K2NiF4-type layered cuprate_convex_hull_pending",
+        "synthesizability_status": "single_crystal_0GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "CuO2 square planes",
+        "condition_id": "srcuo2_parent_0gpa",
+        "family": "cuprate",
+        "fingerprint_sources": {
+          "corr_u_dd_ev": {
+            "source": "benchmarks/results/abinitio_s2_closure_summary.json [sha256=02c4f05cfda05e149d27159fecb237c6d57cdc93d6aee397bd7ca1e342111437], benchmarks/results/abinitio_srcuo2_phy_summary.json [sha256=a10186d3bbfca20d064322387d3f83594484d7272cdc270044e7b351aa455e0e], benchmarks/run_s4_microscopic_benchmark.py (s4_microscopic_rixs_benchmark.json), mattercu/electronic/abinitio_params.py (atomic edge reference)",
+            "uncertainty": null,
+            "unit": "eV",
+            "value": 10.2581
+          }
+        },
+        "material_id": "SrCuO2",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "dim_u_over_w:solver_pending",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 11,
+        "promotion_status": "deferred",
+        "split": "calibration",
+        "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
+        "synthesizability_status": "polycrystal_0GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "electron-doped infinite layer",
+        "condition_id": "slco_x010_0gpa",
+        "family": "cuprate",
+        "fingerprint_sources": {
+          "corr_u_dd_ev": {
+            "source": "benchmarks/results/abinitio_s2_closure_summary.json [sha256=02c4f05cfda05e149d27159fecb237c6d57cdc93d6aee397bd7ca1e342111437], mattercu/discovery/cross_material.py and mattercu/discovery/_native.py, mattercu/electronic/abinitio_params.py (atomic edge reference). Ordered Sr3LaCu4O8 x=0.25 proxy for nominal x=0.10.",
+            "uncertainty": null,
+            "unit": "eV",
+            "value": 9.785634
+          }
+        },
+        "material_id": "SrCuO2",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "dim_u_over_w:solver_pending",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 12,
+        "promotion_status": "experimental_verification_required",
+        "split": "calibration",
+        "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
+        "synthesizability_status": "polycrystal_0GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "infinite-layer parent",
+        "condition_id": "ndnio2_parent_0gpa",
+        "family": "nickelate",
+        "fingerprint_sources": {
+          "corr_u_dd_ev": {
+            "source": "benchmarks/results/abinitio_s2_closure_summary.json [sha256=02c4f05cfda05e149d27159fecb237c6d57cdc93d6aee397bd7ca1e342111437], benchmarks/results/abinitio_ndnio2_chpc_summary.json [sha256=516d23562a6e9808da81174f1e141eaf5fec479aee0e383a0ed4861fcf28e2f9], mattercu/discovery/cross_material.py and mattercu/discovery/_native.py. Assumed U=5 eV, d-only CF with assumed ligands., mattercu/electronic/abinitio_params.py (atomic edge reference)",
+            "uncertainty": null,
+            "unit": "eV",
+            "value": 5.0
+          },
+          "dim_u_over_w": {
+            "source": "benchmarks/results/abinitio_s2_closure_summary.json [sha256=02c4f05cfda05e149d27159fecb237c6d57cdc93d6aee397bd7ca1e342111437], benchmarks/results/abinitio_ndnio2_chpc_summary.json [sha256=516d23562a6e9808da81174f1e141eaf5fec479aee0e383a0ed4861fcf28e2f9], mattercu/discovery/cross_material.py and mattercu/discovery/_native.py. Assumed U=5 eV, d-only CF with assumed ligands., mattercu/electronic/abinitio_params.py (atomic edge reference) | data/electronic/ndnio2_wannier90_hr.dat [sha256=113d1cbd6aa92cdaff3d3dab2e21805fa145d07739b71123bb23a6106722992d]",
+            "uncertainty": null,
+            "unit": "1",
+            "value": 1.231527093596059
+          }
+        },
+        "material_id": "NdNiO2",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 13,
+        "promotion_status": "deferred",
+        "split": "calibration",
+        "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
+        "synthesizability_status": "polycrystal_0GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "reduced epitaxial infinite layer",
+        "condition_id": "nd08sr02nio2_film_0gpa",
+        "family": "nickelate",
+        "fingerprint_sources": {
+          "corr_u_dd_ev": {
+            "source": "benchmarks/results/abinitio_s2_closure_summary.json [sha256=02c4f05cfda05e149d27159fecb237c6d57cdc93d6aee397bd7ca1e342111437], benchmarks/results/abinitio_ndnio2_chpc_summary.json [sha256=516d23562a6e9808da81174f1e141eaf5fec479aee0e383a0ed4861fcf28e2f9], mattercu/discovery/cross_material.py and mattercu/discovery/_native.py. Assumed U=5 eV, d-only CF with assumed ligands., mattercu/electronic/abinitio_params.py (atomic edge reference). Undoped NdNiO2 parent-cell proxy for x=0.20 film on STO.",
+            "uncertainty": null,
+            "unit": "eV",
+            "value": 5.0
+          },
+          "dim_u_over_w": {
+            "source": "benchmarks/results/abinitio_s2_closure_summary.json [sha256=02c4f05cfda05e149d27159fecb237c6d57cdc93d6aee397bd7ca1e342111437], benchmarks/results/abinitio_ndnio2_chpc_summary.json [sha256=516d23562a6e9808da81174f1e141eaf5fec479aee0e383a0ed4861fcf28e2f9], mattercu/discovery/cross_material.py and mattercu/discovery/_native.py. Assumed U=5 eV, d-only CF with assumed ligands., mattercu/electronic/abinitio_params.py (atomic edge reference) | data/electronic/ndnio2_wannier90_hr.dat [sha256=113d1cbd6aa92cdaff3d3dab2e21805fa145d07739b71123bb23a6106722992d]. Undoped NdNiO2 parent-cell proxy for x=0.20 film on STO.",
+            "uncertainty": null,
+            "unit": "1",
+            "value": 1.231527093596059
+          }
+        },
+        "material_id": "NdNiO2",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 14,
+        "promotion_status": "experimental_verification_required",
+        "split": "calibration",
+        "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
+        "synthesizability_status": "thin_film_0GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "infinite-layer parent",
+        "condition_id": "prnio2_parent_0gpa",
+        "family": "nickelate",
+        "fingerprint_sources": {},
+        "material_id": "PrNiO2",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "corr_u_dd_ev:solver_pending",
+          "dim_u_over_w:solver_pending",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 15,
+        "promotion_status": "deferred",
+        "split": "calibration",
+        "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
+        "synthesizability_status": "polycrystal_0GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "reduced epitaxial infinite layer",
+        "condition_id": "pr08sr02nio2_film_0gpa",
+        "family": "nickelate",
+        "fingerprint_sources": {},
+        "material_id": "PrNiO2",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "corr_u_dd_ev:solver_pending",
+          "dim_u_over_w:solver_pending",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 16,
+        "promotion_status": "experimental_verification_required",
+        "split": "calibration",
+        "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
+        "synthesizability_status": "thin_film_0GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "nominal infinite-layer parent",
+        "condition_id": "smnio2_parent_0gpa",
+        "family": "nickelate",
+        "fingerprint_sources": {},
+        "material_id": "SmNiO2",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "corr_u_dd_ev:solver_pending",
+          "dim_u_over_w:solver_pending",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 17,
+        "promotion_status": "deferred",
+        "split": "calibration",
+        "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
+        "synthesizability_status": "thin_film_0GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "orthorhombic tilted bilayer",
+        "condition_id": "la3ni2o7_amam_0gpa",
+        "family": "nickelate",
+        "fingerprint_sources": {
+          "corr_u_dd_ev": {
+            "source": "benchmarks/results/abinitio_s2_closure_summary.json [sha256=02c4f05cfda05e149d27159fecb237c6d57cdc93d6aee397bd7ca1e342111437], benchmarks/results/abinitio_la3ni2o7_phy_summary.json [sha256=3ce97c0c7daf5156ffb86b1384bac153cb317a443b04c42067f7a793cf4679ac], mattercu/discovery/cross_material.py and mattercu/discovery/_native.py. Single-site d8 reduction of 31-WF bilayer., mattercu/electronic/abinitio_params.py (atomic edge reference). Unrelaxed I4/mmm reference-cell proxy for ambient Amam.",
+            "uncertainty": null,
+            "unit": "eV",
+            "value": 9.4721
+          }
+        },
+        "material_id": "La3Ni2O7",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "dim_u_over_w:solver_pending",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 18,
+        "promotion_status": "deferred",
+        "split": "calibration",
+        "structural_stability_status": "cif_Amam (pseudo-tetragonal proxy cell)_convex_hull_pending",
+        "synthesizability_status": "single_crystal_0GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "high-pressure bilayer",
+        "condition_id": "la3ni2o7_fmmm_i4mmm_20gpa",
+        "family": "nickelate",
+        "fingerprint_sources": {
+          "corr_u_dd_ev": {
+            "source": "benchmarks/results/abinitio_s2_closure_summary.json [sha256=02c4f05cfda05e149d27159fecb237c6d57cdc93d6aee397bd7ca1e342111437], benchmarks/results/abinitio_la3ni2o7_phy_summary.json [sha256=3ce97c0c7daf5156ffb86b1384bac153cb317a443b04c42067f7a793cf4679ac], mattercu/discovery/cross_material.py and mattercu/discovery/_native.py. Single-site d8 reduction of 31-WF bilayer., mattercu/electronic/abinitio_params.py (atomic edge reference). Unrelaxed I4/mmm reference cell, without a 20 GPa relaxation.",
+            "uncertainty": null,
+            "unit": "eV",
+            "value": 9.4721
+          }
+        },
+        "material_id": "La3Ni2O7",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "dim_u_over_w:solver_pending",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 19,
+        "promotion_status": "experimental_verification_required",
+        "split": "holdout",
+        "structural_stability_status": "cif_Fmmm/I4/mmm_convex_hull_pending",
+        "synthesizability_status": "single_crystal_20GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "monoclinic trilayer",
+        "condition_id": "la4ni3o10_ambient_0gpa",
+        "family": "nickelate",
+        "fingerprint_sources": {},
+        "material_id": "La4Ni3O10",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "corr_u_dd_ev:solver_pending",
+          "dim_u_over_w:solver_pending",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 20,
+        "promotion_status": "deferred",
+        "split": "calibration",
+        "structural_stability_status": "cif_P21/a (high-symmetry trilayer proxy cell)_convex_hull_pending",
+        "synthesizability_status": "single_crystal_0GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "compressed trilayer",
+        "condition_id": "la4ni3o10_hp_69gpa",
+        "family": "nickelate",
+        "fingerprint_sources": {},
+        "material_id": "La4Ni3O10",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "corr_u_dd_ev:solver_pending",
+          "dim_u_over_w:solver_pending",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 21,
+        "promotion_status": "experimental_verification_required",
+        "split": "holdout",
+        "structural_stability_status": "cif_I4/mmm (high-pressure trilayer)_convex_hull_pending",
+        "synthesizability_status": "single_crystal_69GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "antiferromagnetic hematite",
+        "condition_id": "alpha_fe2o3_control_0gpa",
+        "family": "altermagnet_control",
+        "fingerprint_sources": {},
+        "material_id": "alpha-Fe2O3",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "corr_u_dd_ev:solver_pending",
+          "dim_u_over_w:solver_pending",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 22,
+        "promotion_status": "deferred",
+        "split": "calibration",
+        "structural_stability_status": "cif_R-3c (corundum)_convex_hull_pending",
+        "synthesizability_status": "single_crystal_0GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "charge-density-wave and magnetic order",
+        "condition_id": "eual4_cdw_control_0gpa",
+        "family": "intermetallic_cdw_control",
+        "fingerprint_sources": {},
+        "material_id": "EuAl4",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "corr_u_dd_ev:solver_pending",
+          "dim_u_over_w:solver_pending",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 23,
+        "promotion_status": "deferred",
+        "split": "calibration",
+        "structural_stability_status": "cif_BaAl4-type tetragonal parent_convex_hull_pending",
+        "synthesizability_status": "single_crystal_0GPa",
+        "validation_level": "pending"
+      },
+      {
+        "coherence_scale_evidence": {
+          "note": "Real-material 2D/bilayer cRPA stiffness solver_pending due to QMC sign problem"
+        },
+        "competing_phase_status": "imposed strain on the parent frame",
+        "condition_id": "srcuo2_virtual_strain_m1pct",
+        "family": "cuprate",
+        "fingerprint_sources": {
+          "corr_u_dd_ev": {
+            "source": "benchmarks/results/abinitio_s2_closure_summary.json [sha256=02c4f05cfda05e149d27159fecb237c6d57cdc93d6aee397bd7ca1e342111437], benchmarks/results/abinitio_srcuo2_phy_summary.json [sha256=a10186d3bbfca20d064322387d3f83594484d7272cdc270044e7b351aa455e0e], benchmarks/run_s4_microscopic_benchmark.py (s4_microscopic_rixs_benchmark.json), mattercu/discovery/cross_material.py and mattercu/discovery/_native.py (CF r^-5, pd r^-3.5), mattercu/electronic/abinitio_params.py (atomic edge reference). Parent SrCuO2 with imposed biaxial strain and fixed c.",
+            "uncertainty": null,
+            "unit": "eV",
+            "value": 10.2581
+          }
+        },
+        "material_id": "SrCuO2",
+        "missing_or_pending_fields": [
+          "anharmonic_phonons_and_convex_hull",
+          "dim_u_over_w:solver_pending",
+          "elec_bandwidth_w_ev:solver_pending",
+          "finite_t_multiorbital_qmc_sign_resolved",
+          "struct_cuo_ni_o_apical_distance_ang:solver_pending"
+        ],
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "pairing_scale_evidence": {
+          "direct_tc_prediction": null,
+          "track_b_dynamical_bse_note": {
+            "effective_pairing_vertex_ev": 0.65,
+            "lambda_dynamical_bse": 3.568021710805568,
+            "lambda_static_rpa": 3.4197030289283927,
+            "retardation_suppression_ratio": 1.0433718017683111
+          }
+        },
+        "pareto_rank": 24,
+        "promotion_status": "deferred",
+        "split": "virtual_excluded",
+        "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
+        "synthesizability_status": "virtual_or_thin_film_constraint_pending",
+        "validation_level": "pending"
+      }
+    ],
+    "guardrail_note": "Zero default-filled pseudo-predictions: every unresolved correlated-oxide U(w)/stiffness/hull entry stays explicitly `solver_pending` (`validation_level=pending`), and 0 ambient room-temperature computational discoveries are claimed.",
+    "status": "model_validated",
+    "total_conditions_audited": 24
+  },
+  "runtime_telemetry": {
+    "all_stages_cached": false,
+    "cache_hits": {
+      "p0a_conventional_epc": false,
+      "p0b_manybody_validation": false,
+      "p1_promotion_gates": false
+    },
+    "peak_rss_mb": 233.281,
+    "wall_time_s": 11.6967
+  },
+  "schema_version": "sc3_v1",
+  "scientific_payload_sha256": "72c7d29f73891b08c29f6240806efea1cfee7fa3bccf7eff795822ba98ad279c",
+  "validation_matrix": {
+    "al_cu_dfpt_calibration": "model_validated",
+    "dqmc_stiffness_ward_and_ed_parity": "model_validated",
+    "eliashberg_solver_numerics": "numerical_verified",
+    "lah10_170gpa_anharmonic_sscha": "pending",
+    "pb_nb_mgb2_h3s_d3s_blind_holdout": "material_blind_validated",
+    "track_b_wannier_dynamical_bse": "model_validated",
+    "unified_p1_ambient_rt_discovery": "pending"
+  }
+}

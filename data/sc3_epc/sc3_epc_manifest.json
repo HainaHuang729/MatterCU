@@ -1,0 +1,612 @@
+{
+  "schema": "mattercu.sc3_epc_manifest.v1",
+  "qe_version": "QE-7.6",
+  "cluster": "phy-gpus",
+  "upf_source": "PseudoDojo NC-SR-04 PBE standard",
+  "convergence_audits": {
+    "al_ec60_q4_lambda": 0.3812,
+    "al_ec80_q6_lambda": 0.4522,
+    "stable_h3s_archived": true,
+    "stable_d3s_archived": true
+  },
+  "materials": {
+    "al_fcc_0gpa": {
+      "has_real_dfpt_epw_data": true,
+      "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+      "upf_sha256s": {
+        "Al.upf": "b02eaa07c5d98f5eeae1bec4155854a7a94ea3635ca6b42e914f3f7ebd6912fb"
+      },
+      "input_sha256": "f572ceacb3c64c5beb6d36de1a5d0b55ce48b79e1740a072993bfb51738a198e",
+      "dft_pressure_gpa": -0.762,
+      "phonon_stats": {
+        "n_vals": 1239,
+        "min_cm1": 0.0,
+        "max_cm1": 331.7135,
+        "n_imaginary_lt_m5_cm1": 0
+      },
+      "lambda_broadening_table": [
+        {
+          "broadening_ry": 0.005,
+          "lambda_ep": 0.7243,
+          "dos_ef_states_ry": 3.4409,
+          "omega_log_k": 291.3364
+        },
+        {
+          "broadening_ry": 0.01,
+          "lambda_ep": 0.5422,
+          "dos_ef_states_ry": 3.2607,
+          "omega_log_k": 294.7379
+        },
+        {
+          "broadening_ry": 0.015,
+          "lambda_ep": 0.4906,
+          "dos_ef_states_ry": 3.1052,
+          "omega_log_k": 295.4808
+        },
+        {
+          "broadening_ry": 0.02,
+          "lambda_ep": 0.4665,
+          "dos_ef_states_ry": 2.9829,
+          "omega_log_k": 296.2631
+        },
+        {
+          "broadening_ry": 0.025,
+          "lambda_ep": 0.4522,
+          "dos_ef_states_ry": 2.8964,
+          "omega_log_k": 296.5653
+        },
+        {
+          "broadening_ry": 0.03,
+          "lambda_ep": 0.444,
+          "dos_ef_states_ry": 2.8382,
+          "omega_log_k": 296.4163
+        },
+        {
+          "broadening_ry": 0.035,
+          "lambda_ep": 0.4395,
+          "dos_ef_states_ry": 2.8005,
+          "omega_log_k": 295.963
+        },
+        {
+          "broadening_ry": 0.04,
+          "lambda_ep": 0.4374,
+          "dos_ef_states_ry": 2.7771,
+          "omega_log_k": 295.369
+        },
+        {
+          "broadening_ry": 0.045,
+          "lambda_ep": 0.4367,
+          "dos_ef_states_ry": 2.7634,
+          "omega_log_k": 294.7459
+        },
+        {
+          "broadening_ry": 0.05,
+          "lambda_ep": 0.4369,
+          "dos_ef_states_ry": 2.7559,
+          "omega_log_k": 294.1491
+        }
+      ],
+      "lambda_ep": 0.4522,
+      "omega_log_k": 296.5653,
+      "epw_summary": {},
+      "blocker_reason": null
+    },
+    "cu_fcc_0gpa": {
+      "has_real_dfpt_epw_data": true,
+      "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+      "upf_sha256s": {
+        "Cu.upf": "0b53f2257151069b2e092336ff39463cd0bb38394bf22ab995a6e432bdbf9919"
+      },
+      "input_sha256": "00b362d556ba844944bbe964edf240308475470b20a6ca0b4cbc0e2e1d608a60",
+      "dft_pressure_gpa": -0.7370000000000001,
+      "phonon_stats": {
+        "n_vals": 1239,
+        "min_cm1": -0.0,
+        "max_cm1": 256.7133,
+        "n_imaginary_lt_m5_cm1": 0
+      },
+      "lambda_broadening_table": [
+        {
+          "broadening_ry": 0.005,
+          "lambda_ep": 0.1724,
+          "dos_ef_states_ry": 2.214,
+          "omega_log_k": 183.7718
+        },
+        {
+          "broadening_ry": 0.01,
+          "lambda_ep": 0.1955,
+          "dos_ef_states_ry": 2.1203,
+          "omega_log_k": 207.1363
+        },
+        {
+          "broadening_ry": 0.015,
+          "lambda_ep": 0.1911,
+          "dos_ef_states_ry": 2.1546,
+          "omega_log_k": 202.1187
+        },
+        {
+          "broadening_ry": 0.02,
+          "lambda_ep": 0.1712,
+          "dos_ef_states_ry": 2.1723,
+          "omega_log_k": 204.431
+        },
+        {
+          "broadening_ry": 0.025,
+          "lambda_ep": 0.1568,
+          "dos_ef_states_ry": 2.1477,
+          "omega_log_k": 206.959
+        },
+        {
+          "broadening_ry": 0.03,
+          "lambda_ep": 0.1481,
+          "dos_ef_states_ry": 2.1159,
+          "omega_log_k": 208.2164
+        },
+        {
+          "broadening_ry": 0.035,
+          "lambda_ep": 0.1429,
+          "dos_ef_states_ry": 2.0966,
+          "omega_log_k": 208.6843
+        },
+        {
+          "broadening_ry": 0.04,
+          "lambda_ep": 0.1396,
+          "dos_ef_states_ry": 2.0931,
+          "omega_log_k": 208.8358
+        },
+        {
+          "broadening_ry": 0.045,
+          "lambda_ep": 0.1375,
+          "dos_ef_states_ry": 2.1046,
+          "omega_log_k": 208.8764
+        },
+        {
+          "broadening_ry": 0.05,
+          "lambda_ep": 0.1359,
+          "dos_ef_states_ry": 2.1326,
+          "omega_log_k": 208.8303
+        }
+      ],
+      "lambda_ep": 0.1568,
+      "omega_log_k": 206.959,
+      "epw_summary": {},
+      "blocker_reason": null
+    },
+    "pb_fcc_0gpa": {
+      "has_real_dfpt_epw_data": true,
+      "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+      "upf_sha256s": {
+        "Pb.upf": "84bde21a5ebcd3047e42cd48a4a24b8c8985197ec772d0ab348c51125027d03a"
+      },
+      "input_sha256": "352821d501868eb8274c02977844fc9043eb7dd1d0192d47516f509318d5f1f4",
+      "dft_pressure_gpa": 2.326,
+      "phonon_stats": {
+        "n_vals": 1239,
+        "min_cm1": -2.1131,
+        "max_cm1": 80.2381,
+        "n_imaginary_lt_m5_cm1": 0
+      },
+      "lambda_broadening_table": [
+        {
+          "broadening_ry": 0.005,
+          "lambda_ep": 2.1387,
+          "dos_ef_states_ry": 3.2969,
+          "omega_log_k": 106.4936
+        },
+        {
+          "broadening_ry": 0.01,
+          "lambda_ep": 1.1945,
+          "dos_ef_states_ry": 2.9852,
+          "omega_log_k": 86.5975
+        },
+        {
+          "broadening_ry": 0.015,
+          "lambda_ep": 1.0974,
+          "dos_ef_states_ry": 3.0159,
+          "omega_log_k": 67.1298
+        },
+        {
+          "broadening_ry": 0.02,
+          "lambda_ep": 1.0289,
+          "dos_ef_states_ry": 3.1843,
+          "omega_log_k": 62.2993
+        },
+        {
+          "broadening_ry": 0.025,
+          "lambda_ep": 0.9859,
+          "dos_ef_states_ry": 3.3198,
+          "omega_log_k": 60.9682
+        },
+        {
+          "broadening_ry": 0.03,
+          "lambda_ep": 0.9596,
+          "dos_ef_states_ry": 3.4021,
+          "omega_log_k": 60.6665
+        },
+        {
+          "broadening_ry": 0.035,
+          "lambda_ep": 0.9432,
+          "dos_ef_states_ry": 3.4498,
+          "omega_log_k": 60.6547
+        },
+        {
+          "broadening_ry": 0.04,
+          "lambda_ep": 0.9334,
+          "dos_ef_states_ry": 3.4787,
+          "omega_log_k": 60.6514
+        },
+        {
+          "broadening_ry": 0.045,
+          "lambda_ep": 0.9282,
+          "dos_ef_states_ry": 3.4972,
+          "omega_log_k": 60.59
+        },
+        {
+          "broadening_ry": 0.05,
+          "lambda_ep": 0.9262,
+          "dos_ef_states_ry": 3.5101,
+          "omega_log_k": 60.4893
+        }
+      ],
+      "lambda_ep": 0.9859,
+      "omega_log_k": 60.9682,
+      "epw_summary": {},
+      "blocker_reason": null
+    },
+    "nb_bcc_0gpa": {
+      "has_real_dfpt_epw_data": true,
+      "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+      "upf_sha256s": {
+        "Nb.upf": "3fa51732ec4a6374f3581dd0d8a8f57a7ccb7b66304f983251e6122a2c21bd00"
+      },
+      "input_sha256": "7b20a3014ef51674dc3b3cf37d2b62718f58a8ce194809be3bcba9a011bed1e2",
+      "dft_pressure_gpa": 1.423,
+      "phonon_stats": {
+        "n_vals": 1239,
+        "min_cm1": -17.4684,
+        "max_cm1": 221.1652,
+        "n_imaginary_lt_m5_cm1": 10
+      },
+      "lambda_broadening_table": [
+        {
+          "broadening_ry": 0.005,
+          "lambda_ep": 1.2387,
+          "dos_ef_states_ry": 11.1614,
+          "omega_log_k": 161.6139
+        },
+        {
+          "broadening_ry": 0.01,
+          "lambda_ep": 1.3619,
+          "dos_ef_states_ry": 9.7439,
+          "omega_log_k": 136.7341
+        },
+        {
+          "broadening_ry": 0.015,
+          "lambda_ep": 1.4245,
+          "dos_ef_states_ry": 9.8841,
+          "omega_log_k": 129.5993
+        },
+        {
+          "broadening_ry": 0.02,
+          "lambda_ep": 1.4134,
+          "dos_ef_states_ry": 9.9066,
+          "omega_log_k": 127.7328
+        },
+        {
+          "broadening_ry": 0.025,
+          "lambda_ep": 1.3676,
+          "dos_ef_states_ry": 9.7085,
+          "omega_log_k": 127.3598
+        },
+        {
+          "broadening_ry": 0.03,
+          "lambda_ep": 1.3086,
+          "dos_ef_states_ry": 9.3769,
+          "omega_log_k": 127.3201
+        },
+        {
+          "broadening_ry": 0.035,
+          "lambda_ep": 1.2505,
+          "dos_ef_states_ry": 9.011,
+          "omega_log_k": 127.3054
+        },
+        {
+          "broadening_ry": 0.04,
+          "lambda_ep": 1.1996,
+          "dos_ef_states_ry": 8.6689,
+          "omega_log_k": 127.2922
+        },
+        {
+          "broadening_ry": 0.045,
+          "lambda_ep": 1.1573,
+          "dos_ef_states_ry": 8.3718,
+          "omega_log_k": 127.3182
+        },
+        {
+          "broadening_ry": 0.05,
+          "lambda_ep": 1.123,
+          "dos_ef_states_ry": 8.1217,
+          "omega_log_k": 127.4008
+        }
+      ],
+      "lambda_ep": 1.4134,
+      "omega_log_k": 127.7328,
+      "epw_summary": {},
+      "blocker_reason": "soft_harmonic_boundary_mode (min=-17.5 cm-1; anharmonic SSCHA shifts lambda down)"
+    },
+    "mgb2_p6mmm_0gpa": {
+      "has_real_dfpt_epw_data": true,
+      "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+      "upf_sha256s": {
+        "Mg.upf": "15cdd9380687a47a1f4bc4ab5fe1f0c6d9c50891350fd8534c8f292b3ce0be14",
+        "B.upf": "0684ccd9b6b3fded340d7b690c90745f075018366eb4e6c876736eb56111f799"
+      },
+      "input_sha256": "4bc2ffb0bdbd02c319c117c7377adfacfd79da9a4a0bc5c43754ec03ecc5ffad",
+      "dft_pressure_gpa": -4.659000000000001,
+      "phonon_stats": {
+        "n_vals": 4941,
+        "min_cm1": -0.0,
+        "max_cm1": 788.7013,
+        "n_imaginary_lt_m5_cm1": 0
+      },
+      "lambda_broadening_table": [
+        {
+          "broadening_ry": 0.005,
+          "lambda_ep": 1.0532,
+          "dos_ef_states_ry": 4.6124,
+          "omega_log_k": 728.5725
+        },
+        {
+          "broadening_ry": 0.01,
+          "lambda_ep": 0.7454,
+          "dos_ef_states_ry": 4.5923,
+          "omega_log_k": 740.7132
+        },
+        {
+          "broadening_ry": 0.015,
+          "lambda_ep": 0.6945,
+          "dos_ef_states_ry": 4.6652,
+          "omega_log_k": 745.6024
+        },
+        {
+          "broadening_ry": 0.02,
+          "lambda_ep": 0.6543,
+          "dos_ef_states_ry": 4.6599,
+          "omega_log_k": 745.982
+        },
+        {
+          "broadening_ry": 0.025,
+          "lambda_ep": 0.6196,
+          "dos_ef_states_ry": 4.6463,
+          "omega_log_k": 744.9763
+        },
+        {
+          "broadening_ry": 0.03,
+          "lambda_ep": 0.5907,
+          "dos_ef_states_ry": 4.6165,
+          "omega_log_k": 743.7578
+        },
+        {
+          "broadening_ry": 0.035,
+          "lambda_ep": 0.566,
+          "dos_ef_states_ry": 4.5716,
+          "omega_log_k": 742.5732
+        },
+        {
+          "broadening_ry": 0.04,
+          "lambda_ep": 0.5443,
+          "dos_ef_states_ry": 4.5179,
+          "omega_log_k": 741.4394
+        },
+        {
+          "broadening_ry": 0.045,
+          "lambda_ep": 0.525,
+          "dos_ef_states_ry": 4.4607,
+          "omega_log_k": 740.3322
+        },
+        {
+          "broadening_ry": 0.05,
+          "lambda_ep": 0.5079,
+          "dos_ef_states_ry": 4.4036,
+          "omega_log_k": 739.226
+        }
+      ],
+      "lambda_ep": 0.6543,
+      "omega_log_k": 745.982,
+      "epw_summary": {
+        "epw_present": true,
+        "epw_converged": false,
+        "lambda_epw": null,
+        "omega_log_epw_k": null,
+        "tc_ad_epw_k": null,
+        "aniso_gap_samples": 0
+      },
+      "blocker_reason": null
+    },
+    "h3s_im3m_200gpa": {
+      "has_real_dfpt_epw_data": true,
+      "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+      "upf_sha256s": {
+        "H.upf": "38add5ec2a81b907d7ae0891de1d8353c5d60f4b53b27ed854f05c2a955d7ddf",
+        "S.upf": "7dcddbca51ad05414445cc784264d39f139300f47897ae96740f49d6ba96daa7"
+      },
+      "input_sha256": "5efa30f62d050368f59135d65f498bdf4f1f3cf3f75a4a03f8dbe11b1cd8e2cc",
+      "dft_pressure_gpa": 200.418,
+      "phonon_stats": {
+        "n_vals": 4956,
+        "min_cm1": -708.4916,
+        "max_cm1": 1758.2027,
+        "n_imaginary_lt_m5_cm1": 31
+      },
+      "lambda_broadening_table": [
+        {
+          "broadening_ry": 0.005,
+          "lambda_ep": 8.5318,
+          "dos_ef_states_ry": 3.7603,
+          "omega_log_k": 276.0686
+        },
+        {
+          "broadening_ry": 0.01,
+          "lambda_ep": 5.3824,
+          "dos_ef_states_ry": 3.1144,
+          "omega_log_k": 307.937
+        },
+        {
+          "broadening_ry": 0.015,
+          "lambda_ep": 4.5573,
+          "dos_ef_states_ry": 3.1627,
+          "omega_log_k": 342.5255
+        },
+        {
+          "broadening_ry": 0.02,
+          "lambda_ep": 4.1024,
+          "dos_ef_states_ry": 3.2411,
+          "omega_log_k": 370.9159
+        },
+        {
+          "broadening_ry": 0.025,
+          "lambda_ep": 3.8671,
+          "dos_ef_states_ry": 3.2969,
+          "omega_log_k": 391.6614
+        },
+        {
+          "broadening_ry": 0.03,
+          "lambda_ep": 3.7066,
+          "dos_ef_states_ry": 3.3096,
+          "omega_log_k": 406.397
+        },
+        {
+          "broadening_ry": 0.035,
+          "lambda_ep": 3.5657,
+          "dos_ef_states_ry": 3.283,
+          "omega_log_k": 417.2448
+        },
+        {
+          "broadening_ry": 0.04,
+          "lambda_ep": 3.4342,
+          "dos_ef_states_ry": 3.2323,
+          "omega_log_k": 425.7482
+        },
+        {
+          "broadening_ry": 0.045,
+          "lambda_ep": 3.3141,
+          "dos_ef_states_ry": 3.1715,
+          "omega_log_k": 432.7555
+        },
+        {
+          "broadening_ry": 0.05,
+          "lambda_ep": 3.2076,
+          "dos_ef_states_ry": 3.1096,
+          "omega_log_k": 438.6931
+        }
+      ],
+      "lambda_ep": 3.8671,
+      "omega_log_k": 391.6614,
+      "epw_summary": {},
+      "blocker_reason": "soft_harmonic_boundary_mode (min=-708.5 cm-1; anharmonic SSCHA shifts lambda down)"
+    },
+    "d3s_im3m_200gpa": {
+      "has_real_dfpt_epw_data": true,
+      "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+      "upf_sha256s": {
+        "H.upf": "38add5ec2a81b907d7ae0891de1d8353c5d60f4b53b27ed854f05c2a955d7ddf",
+        "S.upf": "7dcddbca51ad05414445cc784264d39f139300f47897ae96740f49d6ba96daa7"
+      },
+      "input_sha256": "cddb61158ec3120da98407e1b1ad482c1717a30bc8c5ab08afa39c4a7ac0239e",
+      "dft_pressure_gpa": 200.418,
+      "phonon_stats": {
+        "n_vals": 4956,
+        "min_cm1": -503.4886,
+        "max_cm1": 1243.8234,
+        "n_imaginary_lt_m5_cm1": 31
+      },
+      "lambda_broadening_table": [
+        {
+          "broadening_ry": 0.005,
+          "lambda_ep": 8.4779,
+          "dos_ef_states_ry": 3.7603,
+          "omega_log_k": 208.454
+        },
+        {
+          "broadening_ry": 0.01,
+          "lambda_ep": 5.3512,
+          "dos_ef_states_ry": 3.1144,
+          "omega_log_k": 232.8223
+        },
+        {
+          "broadening_ry": 0.015,
+          "lambda_ep": 4.5325,
+          "dos_ef_states_ry": 3.1627,
+          "omega_log_k": 258.3312
+        },
+        {
+          "broadening_ry": 0.02,
+          "lambda_ep": 4.0809,
+          "dos_ef_states_ry": 3.2411,
+          "omega_log_k": 279.1227
+        },
+        {
+          "broadening_ry": 0.025,
+          "lambda_ep": 3.8474,
+          "dos_ef_states_ry": 3.2969,
+          "omega_log_k": 294.3025
+        },
+        {
+          "broadening_ry": 0.03,
+          "lambda_ep": 3.6883,
+          "dos_ef_states_ry": 3.3096,
+          "omega_log_k": 305.1012
+        },
+        {
+          "broadening_ry": 0.035,
+          "lambda_ep": 3.5485,
+          "dos_ef_states_ry": 3.283,
+          "omega_log_k": 313.0654
+        },
+        {
+          "broadening_ry": 0.04,
+          "lambda_ep": 3.4181,
+          "dos_ef_states_ry": 3.2323,
+          "omega_log_k": 319.3118
+        },
+        {
+          "broadening_ry": 0.045,
+          "lambda_ep": 3.2988,
+          "dos_ef_states_ry": 3.1715,
+          "omega_log_k": 324.4565
+        },
+        {
+          "broadening_ry": 0.05,
+          "lambda_ep": 3.193,
+          "dos_ef_states_ry": 3.1096,
+          "omega_log_k": 328.8139
+        }
+      ],
+      "lambda_ep": 3.8474,
+      "omega_log_k": 294.3025,
+      "epw_summary": {},
+      "blocker_reason": "soft_harmonic_boundary_mode (min=-503.5 cm-1; anharmonic SSCHA shifts lambda down)"
+    },
+    "lah10_fm3m_170gpa": {
+      "has_real_dfpt_epw_data": false,
+      "code_version": "QE-7.6 (conda mattercu_abinitio, phy-gpus)",
+      "upf_sha256s": {
+        "La.upf": "7a5b05be056c96292827043b6c564de17805566e789d043250c57bba1cd10c57",
+        "H.upf": "38add5ec2a81b907d7ae0891de1d8353c5d60f4b53b27ed854f05c2a955d7ddf"
+      },
+      "input_sha256": "0bd5237d7c1d863ed665d34ae067ffc1288812690a705e16dafff220f8ddbd09",
+      "dft_pressure_gpa": 142.299,
+      "phonon_stats": {
+        "n_vals": 4785,
+        "min_cm1": -364.0434,
+        "max_cm1": 2109.958,
+        "n_imaginary_lt_m5_cm1": 129
+      },
+      "lambda_broadening_table": [],
+      "lambda_ep": null,
+      "omega_log_k": null,
+      "epw_summary": {},
+      "blocker_reason": "harmonic_dfpt_imaginary_modes (129 modes, min=-364.0 cm-1); requires anharmonic SSCHA"
+    }
+  }
+}

@@ -65,6 +65,8 @@ examples/output/
 !benchmarks/results/fig27_issue29_dsl_pilot.png
 !benchmarks/results/issue30_gqmc_pilot_summary.json
 !benchmarks/results/fig28_issue30_gqmc_pilot.png
+!benchmarks/results/issue31_sc3_validation_summary.json
+!benchmarks/results/fig29_issue31_sc3_predictive_loop.png
 !benchmarks/results/abinitio_smnio2_phy_summary.json
 !benchmarks/results/abinitio_secno_op_exp_summary.json
 !benchmarks/results/secno_open_source_data_metrics.json
