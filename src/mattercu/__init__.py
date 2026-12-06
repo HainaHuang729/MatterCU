@@ -26,6 +26,47 @@ _CONSTANTS_EXPORTS = {
 
 _LAZY_SYMBOLS: dict[str, tuple[str, str]] = {
     **{
+        name: ("mattercu.contracts.mpf", name)
+        for name in (
+            "ObservationLineageRecord",
+            "SpecimenConditionSpec",
+            "InputTierSpec",
+            "NestedPhysicsLevelSpec",
+            "IdentifiabilityReport",
+            "CrossExperimentTransferResult",
+            "MPFParetoPoint",
+            "MPFStudyReport",
+        )
+    },
+    **{
+        name: ("mattercu.mpf", name)
+        for name in (
+            "secno_specimen_catalog",
+            "secno_lineage_manifest",
+            "audit_source_data_directory",
+            "default_input_tiers",
+            "enforce_tier_anti_leakage",
+            "load_secno_ccby_xas",
+            "load_secno_ccby_rixs_fig1f",
+            "load_secno_ccby_dispersions",
+            "default_nested_hierarchy",
+            "MPFForwardModel",
+            "analyze_identifiability",
+            "fit_hierarchical_mpf_posterior",
+            "run_mpf_cross_experiment_study",
+            "PREDECLARED_ACCURACY_THRESHOLDS",
+        )
+    },
+    "CuO4BathConfig": ("mattercu.quantum.cuprate_bath", "CuO4BathConfig"),
+    "CuO4BathRIXSModel": ("mattercu.quantum.cuprate_bath", "CuO4BathRIXSModel"),
+    "evaluate_secno_exchange_closure": ("mattercu.rixs.secno_closure", "evaluate_secno_exchange_closure"),
+    "evaluate_secno_dd_ct_ablation": ("mattercu.rixs.secno_closure", "evaluate_secno_dd_ct_ablation"),
+    "compute_dynamical_magnetic_rixs": ("mattercu.rixs.secno_closure", "compute_dynamical_magnetic_rixs"),
+    "evaluate_secno_dynamical_waterfalls": (
+        "mattercu.rixs.secno_closure",
+        "evaluate_secno_dynamical_waterfalls",
+    ),
+    **{
         name: ("mattercu.contracts.sc", name)
         for name in (
             "TcMeasurement",
@@ -452,6 +493,7 @@ _SUBMODULES = frozenset(
         "hamiltonian",
         "inference",
         "montecarlo",
+        "mpf",
         "phase",
         "platform",
         "quantum",
@@ -474,7 +516,7 @@ __all__ = [
     "MU_B_MEV_PER_T",
     "DEFAULT_G_FACTOR",
     "VALID_DATA_CATEGORIES",
-] + list(_LAZY_SYMBOLS.keys())
+] + ["mpf", *_LAZY_SYMBOLS]
 
 
 def __getattr__(name: str) -> Any:

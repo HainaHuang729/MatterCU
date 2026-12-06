@@ -1,7 +1,7 @@
-"""Microscopic multi-bath CuO4 + O-2p Anderson/CT RIXS model in the 1-hole Fock space.
+"""Local one-hole RIXS with discretized O 2p and optional rare-earth 5d channels.
 
 Models `3d^9 + sum_{alpha, k} 3d^10 L_{alpha, k}` exact Kramers-Heisenberg L3 RIXS
-(dimension `10 * (1 + n_bath_per_orbital)` in the valence 1-hole sector and `6` in the
+(dimension `10 * (1 + n_O + n_R)` in the valence 1-hole sector and `6` in the
 `2p^5 3d^10` core-excited sector). Because the extended O-2p band is discretized explicitly
 with normalized hybridization weights (`sum_k |V_{alpha, k}|^2 = V_alpha^2`), both the
 hybridization-renormalized dd crystal field and the broad high-energy O-2p charge-transfer
@@ -73,9 +73,20 @@ def _as_5x5_hermitian(val: Sequence[float] | np.ndarray, name: str) -> np.ndarra
     return 0.5 * (arr + arr.conj().T)
 
 
+def _hybridization_matrix(val: np.ndarray | Sequence[float] | float, name: str) -> np.ndarray:
+    arr = np.asarray(val, dtype=np.complex128)
+    if arr.ndim == 0:
+        return complex(arr) * np.eye(5, dtype=np.complex128)
+    if arr.shape == (5,):
+        return np.diag(arr)
+    if arr.shape == (5, 5):
+        return arr.copy()
+    raise ValueError(f"{name} must be scalar, (5,), or (5, 5), got {arr.shape}.")
+
+
 @dataclass(frozen=True)
 class CuO4BathConfig:
-    """Validated microscopic parameters for the CuO4 + discretized O-2p bath RIXS model."""
+    """One-hole d shell with independent oxygen and rare-earth bath parameters."""
 
     bare_cf_hole_ev: np.ndarray | Sequence[float] = (0.3920, 0.3127, 0.3127, 0.0, 0.4208)
     v_pd_ev: np.ndarray | Sequence[float] | float = (1.375, 0.90, 0.90, 2.39, 1.32)
@@ -92,6 +103,19 @@ class CuO4BathConfig:
     local_frame_rotation: np.ndarray | None = None
     data_category: str = "dft_computed"
     parameter_source: str = "ab_initio"
+    rare_earth_cf_ev: np.ndarray | Sequence[float] | None = None
+    v_dr_ev: np.ndarray | Sequence[float] | float | None = None
+    rare_earth_delta_ev: float | None = None
+    rare_earth_bandwidth_ev: float = 1.6
+    n_rare_earth_bath_per_orbital: int = 0
+    orbital_self_energy_ev: np.ndarray | Sequence[float] | None = None
+
+    def __post_init__(self) -> None:
+        for count in (self.n_bath_per_orbital, self.n_rare_earth_bath_per_orbital):
+            if not isinstance(count, (int, np.integer)) or count < 0:
+                raise ValueError("Bath counts must be non-negative integers.")
+        if self.n_rare_earth_bath_per_orbital and (self.rare_earth_delta_ev is None or self.v_dr_ev is None):
+            raise ValueError("An enabled rare-earth bath needs rare_earth_delta_ev and v_dr_ev.")
 
     @classmethod
     def from_wannier_11wf_summary(
@@ -242,10 +266,105 @@ class CuO4BathConfig:
             bare -= bare[3]
         return replace(base_cfg, bare_cf_hole_ev=bare)
 
+    @classmethod
+    def from_wannier_16wf_ni_o_r(
+        cls,
+        wannier_5wf: Mapping[str, Any],
+        wannier_11wf: Mapping[str, Any],
+        wannier_16wf: Mapping[str, Any],
+        *,
+        delta_ct_ev: float | None = None,
+        delta_r_ev: float | None = None,
+        ligand_bandwidth_ev: float = 2.6,
+        rare_earth_bandwidth_ev: float = 1.6,
+        n_bath_per_orbital: int = 12,
+        n_rare_earth_bath_per_orbital: int = 6,
+        include_o_bath: bool = True,
+        include_rare_earth: bool = True,
+        orbital_self_energy_ev: np.ndarray | Sequence[float] | None = None,
+        edge_energy_ev: float = 853.0,
+        zeta_3d_ev: float = 0.083,
+        zeta_2p_ev: float = 11.51,
+        gamma_ev: float = 0.50,
+        parameter_source: str = "ab_initio_16wf",
+    ) -> CuO4BathConfig:
+        """Build a local Ni model in Wannier order (z2, xz, yz, x2-y2, xy).
+
+        With oxygen, match the 5-WF poles using the 11-WF O bath. Without
+        oxygen, use the 16-WF Ni onsite field. R levels represent positive
+        electron-transfer costs eps_R - eps_Ni[x2-y2] in this effective basis.
+        The OP summary archives only two scalars of the Ni-Sm 5x5 hopping
+        matrix. The z2 element is known. Assigning the reported maximum to
+        x2-y2 is a diagonal proxy. Its Schur hybridization is frequency
+        dependent, but the archive does not determine the full lattice H(R).
+        """
+        ed = np.asarray(wannier_16wf["onsite_ni_d_ev"], dtype=float)
+        if ed.shape != (5,):
+            raise ValueError("onsite_ni_d_ev must contain five orbital energies.")
+        if n_bath_per_orbital < 0 or n_rare_earth_bath_per_orbital < 0:
+            raise ValueError("Bath counts must be non-negative.")
+        common = dict(
+            ligand_bandwidth_ev=ligand_bandwidth_ev,
+            edge_energy_ev=edge_energy_ev,
+            zeta_3d_ev=zeta_3d_ev,
+            zeta_2p_ev=zeta_2p_ev,
+            gamma_ev=gamma_ev,
+            parameter_source=parameter_source,
+        )
+        if include_o_bath and n_bath_per_orbital:
+            # The older Cu factory accepts fallback hoppings. Require Ni data here.
+            missing = {
+                "t_dx2y2_ox_px_ev",
+                "t_dz2_ox_px_ev",
+                "t_dxz_ox_pz_ev",
+                "t_dxy_ox_py_ev",
+            } - wannier_11wf.keys()
+            if missing:
+                raise ValueError(f"Missing 11-WF Ni-O hoppings: {sorted(missing)}")
+            if delta_ct_ev is None:
+                delta_ct_ev = (
+                    wannier_11wf["onsite_d_electron_ev"][3] - wannier_11wf["onsite_p_electron_ev"][1]
+                )
+            base = cls.from_wannier_5wf_11wf_hybrid(
+                wannier_5wf,
+                wannier_11wf,
+                delta_ct_ev=delta_ct_ev,
+                n_bath_per_orbital=n_bath_per_orbital,
+                **common,
+            )
+        else:
+            base = cls(
+                bare_cf_hole_ev=float(ed[3]) - ed,
+                n_bath_per_orbital=0,
+                v_pd_ev=0.0,
+                delta_ct_ev=0.0,
+                **common,
+            )
+        if include_rare_earth and n_rare_earth_bath_per_orbital:
+            er = np.asarray(wannier_16wf["onsite_sm_d_ev"], dtype=float)
+            if er.shape != (5,):
+                raise ValueError("onsite_sm_d_ev must contain five orbital energies.")
+            center = float(np.mean(er))
+            base = replace(
+                base,
+                rare_earth_cf_ev=er - center,
+                rare_earth_delta_ev=center - float(ed[3]) if delta_r_ev is None else delta_r_ev,
+                v_dr_ev=(
+                    abs(wannier_16wf["t_nidz2_smdz2_000_ev"]),
+                    0,
+                    0,
+                    wannier_16wf["max_abs_ni_sm_ev"],
+                    0,
+                ),
+                rare_earth_bandwidth_ev=rare_earth_bandwidth_ev,
+                n_rare_earth_bath_per_orbital=n_rare_earth_bath_per_orbital,
+            )
+        return replace(base, orbital_self_energy_ev=orbital_self_energy_ev)
+
 
 @dataclass
 class CuO4BathRIXSModel(EigenstateKH):
-    """Exact 1-hole Kramers-Heisenberg CuO4 + discretized O-2p bath RIXS/XAS solver."""
+    """Exact one-hole Kramers-Heisenberg solver for a d shell coupled to O and R baths."""
 
     config: CuO4BathConfig = field(default_factory=CuO4BathConfig)
 
@@ -257,15 +376,7 @@ class CuO4BathRIXSModel(EigenstateKH):
         self.parameter_source = str(cfg.parameter_source)
 
         self._cf_5x5 = _as_5x5_hermitian(cfg.bare_cf_hole_ev, "bare_cf_hole_ev")
-        v_arr = np.asarray(cfg.v_pd_ev, dtype=np.complex128)
-        if v_arr.ndim == 0:
-            self._v_pd_5x5 = complex(v_arr) * np.eye(5, dtype=np.complex128)
-        elif v_arr.shape == (5,):
-            self._v_pd_5x5 = np.diag(v_arr)
-        elif v_arr.shape == (5, 5):
-            self._v_pd_5x5 = v_arr.copy()
-        else:
-            raise ValueError(f"v_pd_ev must be scalar, (5,), or (5, 5), got {v_arr.shape}.")
+        self._v_pd_5x5 = _hybridization_matrix(cfg.v_pd_ev, "v_pd_ev")
 
         if cfg.ligand_cf_ev is None:
             self._lig_cf_5x5 = np.zeros((5, 5), dtype=np.complex128)
@@ -306,21 +417,43 @@ class CuO4BathRIXSModel(EigenstateKH):
         """Instantiate ``CuO4BathRIXSModel`` with 5-WF DFT dd poles matched to 11-WF O-2p bath."""
         return cls(config=CuO4BathConfig.from_wannier_5wf_11wf_hybrid(wannier_5wf, wannier_11wf, **kwargs))
 
+    @classmethod
+    def from_wannier_16wf_ni_o_r(
+        cls,
+        wannier_5wf: Mapping[str, Any],
+        wannier_11wf: Mapping[str, Any],
+        wannier_16wf: Mapping[str, Any],
+        **kwargs: Any,
+    ) -> CuO4BathRIXSModel:
+        """Instantiate the Ni/O/R model from the archived Wannier summaries."""
+        return cls(
+            config=CuO4BathConfig.from_wannier_16wf_ni_o_r(wannier_5wf, wannier_11wf, wannier_16wf, **kwargs)
+        )
+
     def _build_bath_cluster(self) -> None:
         cfg = self.config
-        offsets, weights = discretize_ligand_bath(
-            cfg.ligand_bandwidth_ev,
-            cfg.n_bath_per_orbital,
-            profile=cfg.bath_profile,
+        offsets, weights = (
+            discretize_ligand_bath(
+                cfg.ligand_bandwidth_ev,
+                cfg.n_bath_per_orbital,
+                profile=cfg.bath_profile,
+            )
+            if cfg.n_bath_per_orbital
+            else (np.empty(0), np.empty(0))
         )
         self._bath_offsets_ev = offsets
         self._bath_weights = weights
-        n_bath = len(offsets)
-        dim_init = 10 * (1 + n_bath)
+        self._o_stop = 10 * (1 + len(offsets))
+        n_r = cfg.n_rare_earth_bath_per_orbital
+        dim_init = self._o_stop + 10 * n_r
 
         # 3d 1-hole Hamiltonian (matching ClusterParameters._build_1body_d_and_p exactly)
         ls_d = _spin_orbit_matrix(self._L_d)
         h_d = np.kron(self._cf_5x5, np.eye(2, dtype=np.complex128)) - float(cfg.zeta_3d_ev) * ls_d
+        if cfg.orbital_self_energy_ev is not None:
+            h_d = h_d + np.kron(
+                _as_5x5_hermitian(cfg.orbital_self_energy_ev, "orbital_self_energy_ev"), np.eye(2)
+            )
         if cfg.zeeman_splitting_ev != 0.0:
             h_d = h_d - float(cfg.zeeman_splitting_ev) * np.kron(np.eye(5), self._S_half[2])
         h_d = 0.5 * (h_d + h_d.conj().T)
@@ -330,19 +463,31 @@ class CuO4BathRIXSModel(EigenstateKH):
         h_p = -float(cfg.zeta_2p_ev) * ls_p
         h_p = 0.5 * (h_p + h_p.conj().T)
 
-        # Bath onsite center matches nio6_3d9_ct convention: trace(cf)/5 + delta_ct_ev
-        ct_center = float(np.real(np.trace(self._cf_5x5)) / 5.0) + float(cfg.delta_ct_ev)
         h_init = np.zeros((dim_init, dim_init), dtype=np.complex128)
         h_init[:10, :10] = h_d
 
-        v_so = np.kron(self._v_pd_5x5, np.eye(2, dtype=np.complex128))
-        lig_base_so = np.kron(self._lig_cf_5x5 + ct_center * np.eye(5, dtype=np.complex128), np.eye(2, dtype=np.complex128))
-        for k, (eps_k, w_k) in enumerate(zip(offsets, weights)):
-            sl = slice(10 * (k + 1), 10 * (k + 2))
-            h_init[sl, sl] = lig_base_so + float(eps_k) * np.eye(10, dtype=np.complex128)
-            coup = np.sqrt(float(w_k)) * v_so
-            h_init[:10, sl] = coup
-            h_init[sl, :10] = coup.conj().T
+        def add_bath(start, energies, quadrature, onsite, hopping):
+            eye2 = np.eye(2, dtype=np.complex128)
+            base_so, v_so = np.kron(onsite, eye2), np.kron(hopping, eye2)
+            for k, (eps_k, w_k) in enumerate(zip(energies, quadrature)):
+                sl = slice(start + 10 * k, start + 10 * (k + 1))
+                h_init[sl, sl] = base_so + float(eps_k) * np.eye(10, dtype=np.complex128)
+                coup = np.sqrt(float(w_k)) * v_so
+                h_init[:10, sl] = coup
+                h_init[sl, :10] = coup.conj().T
+
+        if len(offsets):
+            # O onsite center in the original nio6_3d9_ct convention.
+            ct_center = float(np.real(np.trace(self._cf_5x5)) / 5.0) + float(cfg.delta_ct_ev)
+            add_bath(10, offsets, weights, self._lig_cf_5x5 + ct_center * np.eye(5), self._v_pd_5x5)
+        if n_r:
+            er, wr = discretize_ligand_bath(cfg.rare_earth_bandwidth_ev, n_r, cfg.bath_profile)
+            if len(er) != n_r:  # Retain the configured multiplicity in the flat R-band limit.
+                er, wr = np.zeros(n_r), np.full(n_r, 1 / n_r)
+            onsite_r = cfg.rare_earth_delta_ev * np.eye(5, dtype=np.complex128)
+            if cfg.rare_earth_cf_ev is not None:
+                onsite_r += _as_5x5_hermitian(cfg.rare_earth_cf_ev, "rare_earth_cf_ev")
+            add_bath(self._o_stop, er, wr, onsite_r, _hybridization_matrix(cfg.v_dr_ev, "v_dr_ev"))
 
         h_init = 0.5 * (h_init + h_init.conj().T)
         self._H_init = h_init
@@ -381,21 +526,27 @@ class CuO4BathRIXSModel(EigenstateKH):
         if n_b == 0:
             h_eff = self._H_dd.copy()
         else:
-            inv_bath_v = linalg.solve(z * np.eye(n_b, dtype=np.complex128) - self._H_bath, self._V_d_bath.conj().T)
+            inv_bath_v = linalg.solve(
+                z * np.eye(n_b, dtype=np.complex128) - self._H_bath, self._V_d_bath.conj().T
+            )
             sigma = self._V_d_bath @ inv_bath_v
             h_eff = self._H_dd + sigma
         g_dd = linalg.inv(z * np.eye(10, dtype=np.complex128) - h_eff)
         return h_eff, g_dd
 
     def ground_state_character(self) -> dict[str, Any]:
-        """Return exact 3d vs ligand-bath hole breakdown and lowest excitation energies."""
+        """Return the ground-state hole weights on the d shell, oxygen and rare-earth baths."""
         v0_sq = np.abs(self.evecs_init[:, 0]) ** 2
         d_so_weights = v0_sq[:10]
         orb_weights = [float(d_so_weights[2 * m] + d_so_weights[2 * m + 1]) for m in range(5)]
         n_d = float(sum(orb_weights))
+        n_o = float(np.sum(v0_sq[10 : self._o_stop]))
+        n_r = float(np.sum(v0_sq[self._o_stop :]))
         return {
             "n_d_holes": n_d,
-            "n_ligand_holes": float(np.sum(v0_sq[10:])),
+            "n_o_ligand_holes": n_o,
+            "n_rare_earth_holes": n_r,
+            "n_ligand_holes": n_o + n_r,
             "orbital_hole_weights": {
                 "dz2": orb_weights[0],
                 "dxz": orb_weights[1],
@@ -405,12 +556,13 @@ class CuO4BathRIXSModel(EigenstateKH):
             },
             "dim_init": int(self._H_init.shape[0]),
             "n_bath_per_orbital": int(len(self._bath_offsets_ev)),
+            "n_rare_earth_bath_per_orbital": int(self.config.n_rare_earth_bath_per_orbital),
         }
 
     def projected_spin_basis(self, dimension: int) -> np.ndarray:
         """Identity and total-spin generators in the lowest ``dimension`` ground eigenstates."""
         v = self.evecs_init[:, :dimension]
-        n_blocks = 1 + len(self._bath_offsets_ev)
+        n_blocks = 1 + len(self._bath_offsets_ev) + self.config.n_rare_earth_bath_per_orbital
         eye_spatial = np.eye(5 * n_blocks, dtype=np.complex128)
         spins = [np.kron(eye_spatial, self._S_half[a]) for a in range(3)]
         return np.array([np.eye(dimension, dtype=np.complex128), *(v.conj().T @ op @ v for op in spins)])

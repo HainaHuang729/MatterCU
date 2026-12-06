@@ -73,6 +73,21 @@ where = ["src"]
     "benchmarks/results/s8_materials_discovery_summary.json",
 ]
 "share/mattercu/structures" = ["data/structures/*.cif"]
+"share/mattercu/data/benchmarks" = [
+    "data/benchmarks/secno_ccby_xas_fig1cd.csv",
+    "data/benchmarks/secno_ccby_rixs_fig1f.csv",
+    "data/benchmarks/secno_ccby_dispersions_fig3e.csv",
+    "data/benchmarks/yan2026_secno_moesm3_manifest.json",
+    "data/benchmarks/secno_op_fig2c.csv",
+    "data/benchmarks/secno_op_scan_conditions.csv",
+]
+"share/mattercu/benchmarks/results" = [
+    "benchmarks/results/abinitio_smnio2_phy_summary.json",
+    "benchmarks/results/abinitio_secno_op_exp_summary.json",
+    "benchmarks/results/smnio2_u5_froz_k13_exchange.out",
+    "benchmarks/results/secno_op_exp_u5_p018_exchange.out",
+    "benchmarks/results/secno_open_source_data_metrics.json",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

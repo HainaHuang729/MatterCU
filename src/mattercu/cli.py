@@ -119,6 +119,49 @@ def _spectral_summary(model, u_ev, temperature_k):
     )
 
 
+def _mpf_parser(sub):
+    mpf = sub.add_parser("mpf", help="Audit SECNO physics inputs and evaluate grouped predictions.")
+    actions = mpf.add_subparsers(dest="mpf_action", required=True)
+    audit = actions.add_parser("audit", help="Verify the bundled plotting tables and optional MOESM3 mount.")
+    audit.add_argument("--data-root", type=Path, help="Mounted directory containing the 25 workbooks.")
+    ident = actions.add_parser(
+        "identifiability", help="Estimate probe rank, global sensitivity and likelihood profiles."
+    )
+    ident.add_argument("--level", choices=("H1", "H2", "H3"), default="H1")
+    evaluate = actions.add_parser("evaluate", help="Evaluate all input tiers and grouped transfers.")
+    for action in (audit, ident, evaluate):
+        action.add_argument("--json", action="store_true", help="Print the complete machine-readable report.")
+
+
+def _run_mpf(args):
+    from mattercu import mpf
+
+    if args.mpf_action == "audit":
+        result = mpf.audit_source_data_directory(args.data_root)
+        summary = (
+            f"{result['status']} | {result['workbook_count']} workbooks | bundled CSV checksums verified"
+        )
+    elif args.mpf_action == "identifiability":
+        from mattercu.mpf.evaluation import PROBE_DESIGN
+
+        model = mpf.MPFForwardModel()
+        specimen = mpf.secno_specimen_catalog()["OP_SECNO"]
+        report = mpf.analyze_identifiability(
+            model, args.level, specimen, model.nominal_params(args.level, specimen), PROBE_DESIGN
+        )
+        result = report.to_dict()
+        summary = f"{args.level} | effective rank {report.effective_rank}/{len(report.parameter_names)} | {len(report.null_space_directions)} sloppy directions"
+    else:
+        study = mpf.run_mpf_cross_experiment_study()
+        result = study.to_dict()
+        frontier = ", ".join(p.model_id for p in study.pareto_frontier)
+        summary = (
+            f"{study.tier_a_conclusion}\nPareto frontier | {frontier}\nStudy SHA-256 | {study.study_sha256}"
+        )
+    print(json.dumps(result, indent=2, allow_nan=False) if args.json else summary)
+    return 0
+
+
 def _sc_parser(sub):
     sc = sub.add_parser("sc", help="Audit and execute condition-resolved superconductivity fingerprints.")
     actions = sc.add_subparsers(dest="sc_action", required=True)
@@ -269,7 +312,11 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     )
 
     _sc_parser(sub)
+    _mpf_parser(sub)
     args = parser.parse_args(argv)
+
+    if args.command == "mpf":
+        return _run_mpf(args)
 
     if args.command == "sc":
         return _run_sc(args)

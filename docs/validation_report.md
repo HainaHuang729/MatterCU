@@ -141,7 +141,7 @@ All ab-initio interfaces (`nickelsim.electronic` + `nickelsim.rixs.edrixs_interf
 - **CHPC Live Verification Suite**: `pytest tests/test_phase3_abinitio.py tests/test_electronic_and_sensitivity.py tests/test_rixs_pipeline.py -v` passed **`20/20`** in `6.66 s` (`HAS_PHONOPY=True`, `HAS_EDRIXS=True`).
 
 ### 12.3 Real-World Bugs Exposed & Fixed + Physical Caveats
-- **Interface & parser bugs caught on live CHPC outputs**: per-site AFM species/Hubbard expansion and `forces_ry_bohr` parsing in [`qe.py`](../src/nickelsim/electronic/qe.py); `exclude_bands`/`num_iter`/`dis_num_iter` in [`wannier90.py`](../src/nickelsim/electronic/wannier90.py); `POSCAR` alignment + dual-spin Wannier90/TB2J staging in [`workflow.py`](../src/nickelsim/electronic/workflow.py); `TB2J 0.9.22` vector-column parser in [`tb2j.py`](../src/nickelsim/electronic/tb2j.py); and `edrixs 0.3.0` driver API + core-hole resonance alignment + polarization averaging in [`edrixs_interface.py`](../src/nickelsim/rixs/edrixs_interface.py).
+- **Interface & parser bugs caught on live CHPC outputs**: per-site AFM species/Hubbard expansion and `forces_ry_bohr` parsing in [`qe.py`](../src/mattercu/electronic/qe.py); `exclude_bands`/`num_iter`/`dis_num_iter` in [`wannier90.py`](../src/mattercu/electronic/wannier90.py); `POSCAR` alignment + dual-spin Wannier90/TB2J staging in [`workflow.py`](../src/mattercu/electronic/workflow.py); `TB2J 0.9.22` vector-column parser in [`tb2j.py`](../src/mattercu/electronic/tb2j.py); and `edrixs 0.3.0` driver API + core-hole resonance alignment + polarization averaging in [`edrixs_interface.py`](../src/mattercu/rixs/edrixs_interface.py).
 - **Numerical diagnostic**: `Ni.pbe-spn-kjpaw` exhibited a PAW one-center charge-ringing artifact (`negative rho` up to `0.22` at `60/480 Ry` and `0.099` at `80/800 Ry`) upon inversion-symmetry breaking in the `2x2x1` supercell; switching `Ni` to `Ni.pbe-spn-rrkjus` removed the artifact cleanly.
 - **Physical caveats**: $4f$ electrons are treated in the Nd pseudopotential core; `E_FM < E_AFM` by `-52.43 meV` at `U = 5.0 eV` due to metallic Nd-$5d$ hybridization (and TB2J Green's function linear response gives antiferromagnetic `J1 = +44.67 meV` around the self-consistent AFM state); Phonopy displacements used the unrelaxed experimental $P4/mmm$ lattice; and as throughout NickelSim, no $T_c$ prediction is claimed from spin-wave or cluster models.
 
@@ -151,9 +151,9 @@ All ab-initio interfaces (`nickelsim.electronic` + `nickelsim.rixs.edrixs_interf
 
 The unified A/B/C RIXS prediction platform (`ab_initio`, `literature_constrained`, and `sample_constrained`) was implemented on top of NickelSim's existing Kramers–Heisenberg, LSWT, Phonopy, Electronic, and Uncertainty modules (audited in [`docs/rixs_prediction_audit.md`](rixs_prediction_audit.md)):
 
-- **Mode & Provenance Enforcement ([`prediction_config.py`](../src/nickelsim/rixs/prediction_config.py))**: Enforces mode-specific origins (`ab_initio_dft`, `ab_initio_crpa`, `ab_initio_lr`, `atomic_hartree_fock`, `literature_*`, `sample_*`, `target_spectrum_fit`), forbids target XAS edge alignment or empirical spectrum fitting in Mode A (`blind_prediction`), enforces DOI provenance in Mode B, and automatically marks target-fitted runs as `reproduction_or_calibration`.
-- **Ab-Initio Parameter Assembly ([`abinitio_params.py`](../src/nickelsim/electronic/abinitio_params.py))**: Adds theoretical Cowan/HF core-level reference tables (`Ni_L3`, `Ni_L2`, `Cu_L3`), QE `hp.x` DFPT $U/J$ I/O, `cRPA` parser with explicit double-counting (`FLL`/`AMF`), `Ni:d + O:p` Wannier downfolding, SHA-256 `AbInitioCacheManifest`, and strict `MissingMicroscopicParameterError` refusal unless `dry_run=True` (tagged `synthetic`).
-- **Slater–Condon & Ligand-Hole Cluster Multiplet Solver ([`cluster_multiplet.py`](../src/nickelsim/rixs/cluster_multiplet.py))**:
+- **Mode & Provenance Enforcement ([`prediction_config.py`](../src/mattercu/contracts/prediction_config.py))**: Enforces mode-specific origins (`ab_initio_dft`, `ab_initio_crpa`, `ab_initio_lr`, `atomic_hartree_fock`, `literature_*`, `sample_*`, `target_spectrum_fit`), forbids target XAS edge alignment or empirical spectrum fitting in Mode A (`blind_prediction`), enforces DOI provenance in Mode B, and automatically marks target-fitted runs as `reproduction_or_calibration`.
+- **Ab-Initio Parameter Assembly ([`abinitio_params.py`](../src/mattercu/electronic/abinitio_params.py))**: Adds theoretical Cowan/HF core-level reference tables (`Ni_L3`, `Ni_L2`, `Cu_L3`), QE `hp.x` DFPT $U/J$ I/O, `cRPA` parser with explicit double-counting (`FLL`/`AMF`), `Ni:d + O:p` Wannier downfolding, SHA-256 `AbInitioCacheManifest`, and strict `MissingMicroscopicParameterError` refusal unless `dry_run=True` (tagged `synthetic`).
+- **Slater–Condon & Ligand-Hole Cluster Multiplet Solver ([`cluster_multiplet.py`](../src/mattercu/quantum/cluster_multiplet.py))**:
   - Spherical $3d^8$ benchmark matches exact Racah degeneracies `[(0, 21), (1.326531, 5), (1.598639, 9), (2.072562, 9), (5.122449, 1)]` eV and $2p^5 3d^9$ degeneracies `[(0, 5), (0.338367, 21), (1.057143, 15), (1.700952, 9), (3.187347, 7), (3.196190, 3)]` eV.
   - **Live CUHK CHPC `EDRIXS 0.3.0` `3d^8` Slater–Condon Cross-Check**: `NiOClusterRIXSModel("atomic_3d8")` with full $(F^0_{dd}=6.0, F^2_{dd}=9.0, F^4_{dd}=5.6, F^0_{dp}=6.8, F^2_{dp}=5.6, G^1_{dp}=4.2, G^3_{dp}=2.4)$ eV and `C4v` crystal field matches live `edrixs.ed_1v1c_py(noccu=8)` across all 45 initial states to **`1.63e-13 eV`** (`25/25` CHPC pytest pass in `8.51 s`, `HAS_EDRIXS=True`, `HAS_PHONOPY=True`).
   - `nio6_3d8_ct` ($3d^8 + 3d^9\underline{L} + 3d^{10}\underline{L}^2$) produces $S=1$ triplet ground state with ligand-hole mixing (`w_d8 = 0.883`, `w_d9L = 0.115`) and preserves integrated area across `apply_instrument_response_2d`; `bilayer_ni2o_ct` reproduces the emergent interlayer $S=0 \to S=1 \to S=2$ Landé spin ladder (`3:1` interval ratio).
@@ -320,7 +320,7 @@ Run `python benchmarks/run_issue3_m4_emulator_benchmark.py` from an editable ins
 
 ## 17. Multi-source joint inversion, virtual CCD observation, error budget & transferability (Issue #3 M5)
 
-Implemented in [`joint_inversion.py`](../src/nickelsim/rixs/joint_inversion.py), tested in [`tests/test_issue3_m5_joint_inversion.py`](../tests/test_issue3_m5_joint_inversion.py), and archived via [`benchmarks/run_issue3_m5_joint_inversion_benchmark.py`](../benchmarks/run_issue3_m5_joint_inversion_benchmark.py) ([JSON archive](../benchmarks/results/issue3_m5_joint_inversion_benchmark.json) · [Figure 15](../benchmarks/results/fig15_issue3_m5_joint_inversion.png)):
+Implemented in [`joint_inversion.py`](../src/mattercu/inference/joint_inversion.py), tested in [`tests/test_issue3_m5_joint_inversion.py`](../tests/test_issue3_m5_joint_inversion.py), and archived via [`benchmarks/run_issue3_m5_joint_inversion_benchmark.py`](../benchmarks/run_issue3_m5_joint_inversion_benchmark.py) ([JSON archive](../benchmarks/results/issue3_m5_joint_inversion_benchmark.json) · [Figure 15](../benchmarks/results/fig15_issue3_m5_joint_inversion.png)):
 
 ### 17.1 Low-rank GP covariance & Woodbury identity
 - `WoodburyCovariance` represents correlated systematic uncertainties $K = D + U W U^T$ with positive-definiteness checks, Matrix Determinant Lemma $\log\det K$, and analytic Gaussian nuisance marginalization (`marginalize_linear_nuisance`).
@@ -983,3 +983,102 @@ The default replay matched the sealed bytes in a clean checkout. Adding an unrel
 ```text
 461 passed, 27 skipped, 4 warnings in 186.07s (0:03:06)
 ```
+
+<a id="issue22-issue24-secno-mpf"></a>
+
+## 29. Issues #22 & #24: SECNO microscopic RIXS gap closure & Minimal Predictive Physics Fingerprint (MPF)
+
+The zero-target-fit exchange overshoots the two measured anchors by **184.009 meV MAE**. Adding a Sm bath and static ED orbital shifts leaves the dominant inelastic peak **0.314 eV above** the 1.10 eV reference. Damping improves the predicted magnetic line shape. Across four input tiers and four nested models, **0 of 16** MPF points meet the predeclared accuracy thresholds. [Combined archive](../benchmarks/results/issue22_24_secno_mpf_summary.json) · [benchmark driver](../benchmarks/run_issue22_24_secno_mpf_benchmark.py)
+
+### 29.1 Specimens and public measurements
+
+Yan et al. (DOI `10.1038/s41467-026-73083-3`) released 25 MOESM3 plotting workbooks under CC BY 4.0. The manifest records workbook SHA-256 values, sheet names, row counts, team credits and reused literature data. Five bundled CSVs supply 323 XAS points (Figs. 1c,d), 773 high-energy RIXS points (Fig. 1f), 51 fitted poles with errors (Fig. 3e), 1,363 background-subtracted waterfall bins (Fig. 2c) and 26 scan conditions. Full detector frames are unavailable. [Workbook manifest and attribution](../data/benchmarks/yan2026_secno_moesm3_manifest.json) · [observation lineage and specimen conditions](../src/mattercu/mpf/dataset.py)
+
+The 51 poles comprise 26 from optimally doped SECNO (OP), nine from overdoped SECNO (OD) and 16 from optimally doped PSNO. Their nominal dopings are 0.19, 0.31 and 0.20, respectively. Independent carrier densities are unavailable. The SECNO scans used 30 K and 67 meV resolution. The PSNO scans used 16 K and 46 meV on a different substrate. The OP transport onset near 35 K belongs to a separate task. [Dispersion transcription](../data/benchmarks/secno_ccby_dispersions_fig3e.csv) · [source and input-tier contracts](../src/mattercu/contracts/mpf.py)
+
+### 29.2 Gap 1 · Exchange and the charged-cell control
+
+Mode A uses the OP nearest-neighbor hopping (−0.3994 eV), the parent next-neighbor hopping (0.096084 eV), a screened interaction of 4.5 eV and a harmonic ring term of 22.340 meV. The table scores the two measured poles, 127.1 meV at (0.44, 0) and 109.1 meV at (0.25, 0.25). The archive separately scores the zone-boundary proxy at (0.5, 0). Mode C reuses the two fitted exchange constants from #21. [Exchange construction and LSWT replay](../src/mattercu/rixs/secno_closure.py) · [#21 calibration](../benchmarks/results/secno_open_source_data_metrics.json)
+
+| Exchange input | J₁ / J₂ (meV) | Predicted poles at measured anchors (meV) | Anchor MAE (meV) |
+|---|---:|---:|---:|
+| A · Hubbard + ring, zero SECNO fits | 138.445 / 7.089 | 294.220 / 309.999 | **184.009** |
+| B · independent NdNiO₂ literature prior | 63.600 / −10.300 | 196.935 / 174.404 | 67.569 |
+| C · two SECNO fit points | 42.620 / −3.609 | 116.965 / 109.100 | 5.067 |
+
+Across the assumed 3.5–5.5 eV interaction range, Mode A still gives 240.7–374.8 meV at (0.5, 0). The OP static charged cell (`tot_charge=+0.36`, 0.18 holes per Ni) yields a ferromagnetic **Jc = −80.5852 meV**. Removing this nearest interlayer bond leaves the 151.072 meV pole at L = 0 unchanged. At the measured L values the OP TB2J replay has 191.739 meV MAE. The parent calculation using unscreened DFPT U = 9.3775 eV collapses to ferromagnetic **J₁ = −194.9302 meV**. Both artifacts remain in the exchange audit. [OP electronic archive](../benchmarks/results/abinitio_secno_op_exp_summary.json) · [parent electronic archive](../benchmarks/results/abinitio_smnio2_phy_summary.json)
+
+### 29.3 Gap 2 · Local charge transfer and the rare-earth bath
+
+The table gives the strongest inelastic peak in the 0.10–2.40 eV search window. The two archived Ni–Sm hopping amplitudes (0.139538 and 0.231264 eV) constrain a diagonal, one-hole bath. Ni+O+Sm carries **0.001283 Sm holes** and yields no resolved peak near 0.7 eV. The static Anderson ED shifts move its peak from 1.588 to **1.414 eV**. [Bath Hamiltonian](../src/mattercu/quantum/cuprate_bath.py) · [orbital shifts, integrated window weights and ground-state occupations](../benchmarks/results/issue22_24_secno_mpf_summary.json)
+
+| Local model | Peak (eV) | Residual from 1.10 eV |
+|---|---:|---:|
+| A · Ni only | 0.534 | −0.566 |
+| A · Ni+O | 1.580 | +0.480 |
+| A · Ni+Sm | 0.544 | −0.556 |
+| A · Ni+O+Sm | 1.588 | +0.488 |
+| A · Ni+O+Sm with ED shifts | 1.414 | **+0.314** |
+| C · 0.71 empirical scaling only | 1.104 | +0.004 |
+| C · charge-transfer energy of 3.8 eV only | 1.560 | +0.460 |
+| C · 0.71 scaling and 3.8 eV charge-transfer energy | 1.120 | +0.020 |
+
+The empirical comparisons use the Ni+O model. Passing the 0.71 scale to strict Mode A raises `ProvenanceViolationError`. The full 5×5 Ni–Sm hopping matrix, d⁸R charge sectors and self-consistent cRPA/DMFT screening remain open for #23 AAC. [Ablation and guard tests](../tests/test_issue22_secno_microscopic_gaps.py)
+
+### 29.4 Gap 3 · Magnetic waterfall line shapes
+
+All four models score the same 24 conditional holdouts among 26 OP scans over 25–340 meV. The causal damped harmonic oscillator (DHO) uses a fixed quality factor of one, with γ = ω₀/2. The score in nats is the cross entropy of jointly normalized observed and predicted intensity mass over the held-out bins. Each directional cosine averages the individual scan shapes. [Fig. 2c intensities](../data/benchmarks/secno_op_fig2c.csv) · [scan conditions](../data/benchmarks/secno_op_scan_conditions.csv)
+
+| Model | (H,0) cosine | (H,H) cosine | Weighted NLL (nats) | Maximum-position MAE (meV) |
+|---|---:|---:|---:|---:|
+| A · resolution-only LSWT | 0.2805 | 0.2369 | 19.1900 | 160.115 |
+| A · causal DHO | **0.6793** | **0.6030** | **7.5877** | 132.511 |
+| C · legacy 95 meV Gaussian | 0.9016 | 0.9101 | 7.5047 | 20.243 |
+| C · causal DHO | **0.9420** | **0.9601** | **7.2552** | 13.449 |
+
+The calibrated exchange gives the closest waterfall. The strict DHO still misses the magnetic intensity maxima by 132.5 meV on average. The archive retains every scan’s pole, maximum, relative weight, linewidth and score, including the DHO moment checks and the 46 meV resolution sensitivity. The evaluator regenerates the 104 intensity curves on their shared 2,201-point grid. [Waterfall evaluator](../src/mattercu/rixs/secno_closure.py)
+
+### 29.5 MPF identifiability, grouped transfer and adequacy
+
+Tier A uses archived electronic parameters and known conditions. Tier B adds the independent NdNiO₂ bandwidth prior. Tier C adds OP XAS. Tier D admits target-calibrated data. The 52 transfer records comprise 36 blind folds in A–C, 12 grouped Tier D folds and four in-sample Tier D reconstructions. The three outer destinations are OP RIXS, OP-to-OD poles and held-out PSNO poles. Only these outer folds enter the Pareto score. A shared OP momentum group across training and holdout raises `SplitLeakageError`. Supplying the fitted OP J₁ to Tier A raises `ProvenanceViolationError`. [Fold construction and scoring](../src/mattercu/mpf/evaluation.py) · [protocol and negative controls](../tests/test_issue24_mpf_identifiability_and_transfer.py)
+
+| Level | Prospective OP probe rank / named parameters | Tier A OP pole MAE (meV) | Pareto ranks A / B / C / D |
+|---|---:|---:|---:|
+| H0 · archived DFT | 0 / 0 | 27.743 | 1 / 2 / 1 / 2 |
+| H1 · one-band Hubbard + ring | 1 / 4 | 103.150 | 2 / 3 / 3 / 1 |
+| H2 · Ni, O and rare-earth baths | 2 / 8 | 103.150 | 3 / 4 / 3 / 1 |
+| H3 · orbital self-energy and dynamical response | 2 / 11 | 103.150 | 2 / 3 / 3 / 1 |
+
+H0 has no free parameters. H1–H3 each have fewer identifiable combinations than named parameters. The prospective design combines bandwidth and three XAS features at nominal OP coordinates. For H2, the actual Tier A, B and C fits identify 0, 1 and 2 combinations. The bandwidth prior reduces OP pole MAE from 103.150 to 81.635 meV. Adding XAS reduces the H2 peak error from 0.492 to 0.354 eV. The separate retrospective fit has log-pole RMSE 0.242 with specimen offsets and 0.270 when all specimens are forced identical. [Identifiability and partial pooling](../src/mattercu/mpf/identifiability.py) · [nested forward models](../src/mattercu/mpf/hierarchy.py)
+
+The predeclared OP limits are pole MAE ≤ 12 meV, peak error ≤ 0.12 eV, linewidth MAE ≤ 25 meV and relative-intensity cosine ≥ 0.85. The linewidth gate requires a paired width for every resolved observed scan. OD and PSNO supply pole targets only. All 16 Pareto points have `is_adequate=false`, including the five rank-one points. The recorded conclusion is **`no_adequate_blind_model_found_under_tier_a`**. These results support neither a universal minimal model nor a transport $T_c$ prediction. [Full thresholds, fold scores and Pareto points](../benchmarks/results/issue22_24_secno_mpf_summary.json)
+
+### 29.6 Reproduction and local verification
+
+The driver fixes the seed at 2401 and sets the four BLAS thread limits before importing the numerical libraries. Its provenance covers eight scientific source files, the driver itself and eleven bundled inputs. A fresh process recomputes both issues. Only the measured pre-pin verification record is copied from the archive during replay. Passing `--pytest-log` replaces that record with the summary and SHA-256 of the supplied passing transcript. [Archive driver](../benchmarks/run_issue22_24_secno_mpf_benchmark.py)
+
+Before the determinism fixes, changing numerical stacks moved the Mode C waterfall NLL by $4.0 \times 10^{-8}$ and some fitted MPF coordinates by $2.6 \times 10^{-6}$. Spin-flip intensities now use the projected spin-z basis of the ground doublet. The MPF solver uses finite differences in prior-width coordinates, keeps parameter updates finer than the fit tolerance and fixes the basis of an exactly degenerate kernel using the named coordinates. These choices remove sensitivity to the eigensolver’s doublet rotation and to last-bit differences amplified by differentiation. The study hash covers the MPF report fields. The archive checksum also covers the workbook manifest and executed negative controls. The test checks each study and transfer hash against its own data, compares two same-host replays byte for byte and requires an exact archive match when both the library versions and study hash match. Across stacks, it compares every discrete field and every numerical metric with relative and absolute tolerances of $10^{-10}$. [Replay and integrity assertions](../tests/test_issue24_mpf_identifiability_and_transfer.py)
+
+```sh
+replay=$(mktemp)
+.venv/bin/python benchmarks/run_issue22_24_secno_mpf_benchmark.py --output "$replay"
+cmp benchmarks/results/issue22_24_secno_mpf_summary.json "$replay"
+rm "$replay"
+set -- benchmarks/run_issue22_24_secno_mpf_benchmark.py src/mattercu/quantum/cuprate_bath.py \
+    src/mattercu/rixs/secno_closure.py src/mattercu/contracts/mpf.py src/mattercu/mpf \
+    tests/test_issue22_secno_microscopic_gaps.py tests/test_issue24_mpf_identifiability_and_transfer.py
+ruff check "$@"
+ruff format --check --line-length 110 "$@"
+PYTHONPATH="$PWD/src" .venv/bin/python -m pytest -q tests/test_issue22* tests/test_issue24*
+VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH="$PWD/src" .venv/bin/python -m pytest -q
+```
+
+The archive is **359,275 bytes** with SHA-256 `3ca0a2a1ba0957b56d2ca75e0f06228124819ab7dec86a843932573ab7defe4e`. Its pre-pin transcript ended with
+
+```text
+517 passed, 28 skipped, 4 warnings in 623.75s (0:10:23)
+```
+
+The reference macOS replay (Python 3.11.7, NumPy 1.26.4, SciPy 1.11.4) matched the archive byte for byte (`cmp` exit 0). Numerical and discrete replay checks also passed on a second OpenBLAS build (NumPy 1.25.2, SciPy 1.11.2) and on Apple Accelerate (NumPy 2.5.4, SciPy 1.18.1). Ruff lint exited 0 and the 110-column format check reported `11 files already formatted`.
+
+The default-thread #22/#24 tests reported `47 passed, 1 skipped in 183.23s (0:03:03)`. A separate run with the MOESM3 workbooks mounted verified their hashes and the numeric transcription. The post-pin full single-threaded suite, including S7, S8, SC0, SC1 and the #21 SECNO regression tests, finished with **517 passed, 28 skipped, 4 warnings** and zero failures. The skips cover the optional workbook mount and optional numerical backends. The warnings concern the deprecated `nickelsim` import and CLI.

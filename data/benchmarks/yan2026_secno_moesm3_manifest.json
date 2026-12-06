@@ -1,0 +1,621 @@
+{
+  "doi": "10.1038/s41467-026-73083-3",
+  "license": "CC BY 4.0",
+  "license_spdx": "CC-BY-4.0",
+  "full_detector_raw_data_public": false,
+  "source_data_scope": "MOESM3 contains figure plotting tables. Full raw synchrotron CCD/detector frames are outside this public archive.",
+  "author_team_provenance": [
+    "NUS SECNO growth/characterization",
+    "PSNO growth collaborators",
+    "TPS/Diamond RIXS teams"
+  ],
+  "prior_paper_citations": {
+    "Chow Nature 2025": "10.1038/s41586-025-08893-4",
+    "Ren Commun. Phys. 2023": "10.1038/s42005-023-01464-x",
+    "Lu Science 2021": "10.1126/science.abd7726"
+  },
+  "row_count_definition": "Number of nonempty worksheet rows, including labels. Worksheet extents also include blank/formatted rows.",
+  "paper_summaries": {
+    "lu_bandwidth": {
+      "doi": "10.1126/science.abd7726",
+      "specimen": "undoped NdNiO2",
+      "bandwidth_mev": 200,
+      "qualifier": "approximate published bandwidth; cross-material transfer prior"
+    },
+    "op_exchange": {
+      "j1_mev": 47.1,
+      "j1_error_mev": 4.7,
+      "j2_mev": -2.4,
+      "j2_error_mev": 3.6
+    },
+    "psno_exchange": {
+      "j1_mev": 59.2,
+      "j1_error_mev": 7.6,
+      "j2_mev": -1.6,
+      "j2_error_mev": 5.6
+    },
+    "spin_fit": {
+      "spin": 0.5,
+      "zc": 1.18
+    },
+    "rare_earth_interpretation_ev": 0.7,
+    "op_transport_onset_k": 35,
+    "conditions": "Yan et al., Methods, Film growth and RIXS experiments; the quoted thicknesses refer to the precursor films.",
+    "fig1f_setting": "847.8 eV is the nominal incident setting used by this benchmark. The workbook contains loss and intensity only; the article describes the resonance as approximately 847.5 eV."
+  },
+  "workbooks": [
+    {
+      "path": "Figure1/Figure1a.xlsx",
+      "sha256": "c9ee5d8cea52b879f5a23b8c6781d1f3649cf84b8e7eca9e9af39f905343594a",
+      "size_bytes": 11964,
+      "sheets": [
+        {
+          "name": "Sheet1",
+          "row_count": 107,
+          "worksheet_rows": 107
+        }
+      ],
+      "row_count": 107
+    },
+    {
+      "path": "Figure1/Figure1c.xlsx",
+      "sha256": "9b202efe7a805b0276c6ea3b613b11cf7813bc9bd6a042632545576e25a89c8a",
+      "size_bytes": 14084,
+      "sheets": [
+        {
+          "name": "Sheet1",
+          "row_count": 300,
+          "worksheet_rows": 300
+        }
+      ],
+      "row_count": 300
+    },
+    {
+      "path": "Figure1/Figure1d.xlsx",
+      "sha256": "b038d8a2064bda148b01a4a7ad26c27d9c0ab33709efa8f6e74fefa17285f6fd",
+      "size_bytes": 8549,
+      "sheets": [
+        {
+          "name": "Sheet1",
+          "row_count": 23,
+          "worksheet_rows": 23
+        }
+      ],
+      "row_count": 23
+    },
+    {
+      "path": "Figure1/Figure1e.xlsx",
+      "sha256": "bde4260fc6a1c4ff00b1f936e6ea567b305e568bce7599a524a86b7afb7d3b27",
+      "size_bytes": 649124,
+      "sheets": [
+        {
+          "name": "846.5",
+          "row_count": 2317,
+          "worksheet_rows": 2317
+        },
+        {
+          "name": "846.75",
+          "row_count": 2317,
+          "worksheet_rows": 2317
+        },
+        {
+          "name": "847.0",
+          "row_count": 2317,
+          "worksheet_rows": 2317
+        },
+        {
+          "name": "847.25",
+          "row_count": 2317,
+          "worksheet_rows": 2317
+        },
+        {
+          "name": "847.5",
+          "row_count": 2317,
+          "worksheet_rows": 2317
+        },
+        {
+          "name": "847.75",
+          "row_count": 2317,
+          "worksheet_rows": 2317
+        },
+        {
+          "name": "848.0",
+          "row_count": 2317,
+          "worksheet_rows": 2317
+        },
+        {
+          "name": "848.25",
+          "row_count": 2317,
+          "worksheet_rows": 2317
+        },
+        {
+          "name": "848.5",
+          "row_count": 2317,
+          "worksheet_rows": 2317
+        },
+        {
+          "name": "848.75",
+          "row_count": 2317,
+          "worksheet_rows": 2317
+        },
+        {
+          "name": "849.0",
+          "row_count": 2317,
+          "worksheet_rows": 2317
+        }
+      ],
+      "row_count": 25487
+    },
+    {
+      "path": "Figure1/Figure1f.xlsx",
+      "sha256": "396cf63f0b6bd987917d828aa94fa579ed996d5c554180426f974073525eb258",
+      "size_bytes": 27721,
+      "sheets": [
+        {
+          "name": "Sheet1",
+          "row_count": 773,
+          "worksheet_rows": 773
+        }
+      ],
+      "row_count": 773
+    },
+    {
+      "path": "Figure1/Figure1g.xlsx",
+      "sha256": "e72d9fc57b104f60df1af138bded53dd969986b8c5b2b354f87fa88742032773",
+      "size_bytes": 8291,
+      "sheets": [
+        {
+          "name": "Sheet1",
+          "row_count": 11,
+          "worksheet_rows": 11
+        }
+      ],
+      "row_count": 11
+    },
+    {
+      "path": "Figure2/Figure2a.xlsx",
+      "sha256": "05ff1cc417833828e534571306620b689893a6ab5ca6ccf47dbcfe96396af9ba",
+      "size_bytes": 9359,
+      "sheets": [
+        {
+          "name": "Sheet1",
+          "row_count": 43,
+          "worksheet_rows": 43
+        }
+      ],
+      "row_count": 43
+    },
+    {
+      "path": "Figure2/Figure2b.xlsx",
+      "sha256": "de838977df6edcaf951123475e5e4a3b8ced8f5b2c29beb9c8c8b5621e14f52a",
+      "size_bytes": 9572,
+      "sheets": [
+        {
+          "name": "Sheet1",
+          "row_count": 48,
+          "worksheet_rows": 48
+        }
+      ],
+      "row_count": 48
+    },
+    {
+      "path": "Figure2/Figure2c.xlsx",
+      "sha256": "be308dcae2a5fdf1d4ad23b09bc20258f5cb37a82274e10f278accf4fe45f933",
+      "size_bytes": 43054,
+      "sheets": [
+        {
+          "name": "hh",
+          "row_count": 52,
+          "worksheet_rows": 53
+        },
+        {
+          "name": "h0",
+          "row_count": 56,
+          "worksheet_rows": 67
+        },
+        {
+          "name": "peak energy",
+          "row_count": 15,
+          "worksheet_rows": 15
+        }
+      ],
+      "row_count": 123
+    },
+    {
+      "path": "Figure2/Figure2d.xlsx",
+      "sha256": "eed8f4c1d3d78279421c0733790761075bfa29036b631924355ee4879e4a2fcf",
+      "size_bytes": 53324,
+      "sheets": [
+        {
+          "name": "peak energy",
+          "row_count": 16,
+          "worksheet_rows": 16
+        },
+        {
+          "name": "hh intensity map",
+          "row_count": 113,
+          "worksheet_rows": 113
+        },
+        {
+          "name": "h0 intensity map",
+          "row_count": 113,
+          "worksheet_rows": 114
+        }
+      ],
+      "row_count": 242
+    },
+    {
+      "path": "Figure2/Figure2e.xlsx",
+      "sha256": "26b3374ecd203f303f16d537da68bfa80a4cf8244fd6237e95b5763b9115b9e2",
+      "size_bytes": 38087,
+      "sheets": [
+        {
+          "name": "peak energy",
+          "row_count": 9,
+          "worksheet_rows": 10
+        },
+        {
+          "name": "h0 intensity map",
+          "row_count": 113,
+          "worksheet_rows": 114
+        },
+        {
+          "name": "hh intensity map",
+          "row_count": 113,
+          "worksheet_rows": 114
+        }
+      ],
+      "row_count": 235
+    },
+    {
+      "path": "Figure3/Figure3a.xlsx",
+      "sha256": "8b1b9c5ff71fe66983e18c1bda5d4c5dc26c3c61f449dab4ca5024a1b6acf1d0",
+      "size_bytes": 10768,
+      "sheets": [
+        {
+          "name": "Sheet1",
+          "row_count": 88,
+          "worksheet_rows": 88
+        }
+      ],
+      "row_count": 88
+    },
+    {
+      "path": "Figure3/Figure3b.xlsx",
+      "sha256": "3c161cb8ac8df1a0b7e1cc2a169b533cb4306dfdf45223d5a68b7a328fc15534",
+      "size_bytes": 10193,
+      "sheets": [
+        {
+          "name": "Sheet1",
+          "row_count": 57,
+          "worksheet_rows": 57
+        }
+      ],
+      "row_count": 57
+    },
+    {
+      "path": "Figure3/Figure3c.xlsx",
+      "sha256": "5eb5f418d454ca5b849f10407ad5f78f3d815d6a0855f6a0b268b7468b06719e",
+      "size_bytes": 11261,
+      "sheets": [
+        {
+          "name": "Sheet1",
+          "row_count": 88,
+          "worksheet_rows": 88
+        }
+      ],
+      "row_count": 88
+    },
+    {
+      "path": "Figure3/Figure3d.xlsx",
+      "sha256": "7412f54339c4854fefd7d93dbaeff7ddc0144dfbcf839b345e6759edccd651ba",
+      "size_bytes": 10322,
+      "sheets": [
+        {
+          "name": "Sheet1",
+          "row_count": 60,
+          "worksheet_rows": 60
+        }
+      ],
+      "row_count": 60
+    },
+    {
+      "path": "Figure3/Figure3e.xlsx",
+      "sha256": "712f5d276a6952c58c0542e6aff09a2e677fd0b4d3885b3dd178c70c5de60fe9",
+      "size_bytes": 13441,
+      "sheets": [
+        {
+          "name": "SECNO_OP_h0",
+          "row_count": 14,
+          "worksheet_rows": 14
+        },
+        {
+          "name": "SECNO_OP_hh",
+          "row_count": 12,
+          "worksheet_rows": 12
+        },
+        {
+          "name": "SECNO_OD_h0",
+          "row_count": 5,
+          "worksheet_rows": 5
+        },
+        {
+          "name": "SECNO_OD_hh",
+          "row_count": 4,
+          "worksheet_rows": 4
+        },
+        {
+          "name": "PSNO_OP_h0",
+          "row_count": 8,
+          "worksheet_rows": 8
+        },
+        {
+          "name": "PSNO_OP_hh",
+          "row_count": 8,
+          "worksheet_rows": 8
+        }
+      ],
+      "row_count": 51
+    },
+    {
+      "path": "Supplementary_Figure/Sfig1.xlsx",
+      "sha256": "091608547952baa71262737575d9920798423248744a2dffa31aa8dc8b9a309e",
+      "size_bytes": 21003,
+      "sheets": [
+        {
+          "name": "a",
+          "row_count": 41,
+          "worksheet_rows": 41
+        },
+        {
+          "name": "b",
+          "row_count": 39,
+          "worksheet_rows": 39
+        },
+        {
+          "name": "c",
+          "row_count": 60,
+          "worksheet_rows": 60
+        },
+        {
+          "name": "d",
+          "row_count": 94,
+          "worksheet_rows": 94
+        },
+        {
+          "name": "e",
+          "row_count": 57,
+          "worksheet_rows": 57
+        },
+        {
+          "name": "f",
+          "row_count": 56,
+          "worksheet_rows": 56
+        }
+      ],
+      "row_count": 347
+    },
+    {
+      "path": "Supplementary_Figure/Sfig2.xlsx",
+      "sha256": "ad283a5fc4a04da4808b519c7a91432935e17487c06701e6a8ee3f82542d504d",
+      "size_bytes": 14658,
+      "sheets": [
+        {
+          "name": "0.20",
+          "row_count": 58,
+          "worksheet_rows": 632
+        },
+        {
+          "name": "0.29",
+          "row_count": 58,
+          "worksheet_rows": 506
+        },
+        {
+          "name": "0.38",
+          "row_count": 58,
+          "worksheet_rows": 603
+        }
+      ],
+      "row_count": 174
+    },
+    {
+      "path": "Supplementary_Figure/Sfig3.xlsx",
+      "sha256": "47bf46c623f2d8839f78082a349faf09261b96a4b47e5f20d15c6f750c0eeae1",
+      "size_bytes": 11336,
+      "sheets": [
+        {
+          "name": "a",
+          "row_count": 15,
+          "worksheet_rows": 15
+        },
+        {
+          "name": "b",
+          "row_count": 15,
+          "worksheet_rows": 15
+        }
+      ],
+      "row_count": 30
+    },
+    {
+      "path": "Supplementary_Figure/Sfig4.xlsx",
+      "sha256": "2da4725e9e7e63ec56e9dd5240ea1bdbf4b4da4cc7568a4140c0088d6156bc5d",
+      "size_bytes": 22964,
+      "sheets": [
+        {
+          "name": "0.05",
+          "row_count": 59,
+          "worksheet_rows": 59
+        },
+        {
+          "name": "0.2",
+          "row_count": 59,
+          "worksheet_rows": 59
+        },
+        {
+          "name": "0.04",
+          "row_count": 59,
+          "worksheet_rows": 59
+        },
+        {
+          "name": "0.08",
+          "row_count": 59,
+          "worksheet_rows": 59
+        },
+        {
+          "name": "0.15",
+          "row_count": 59,
+          "worksheet_rows": 59
+        },
+        {
+          "name": "0.23",
+          "row_count": 59,
+          "worksheet_rows": 59
+        }
+      ],
+      "row_count": 354
+    },
+    {
+      "path": "Supplementary_Figure/Sfig5.xlsx",
+      "sha256": "19ecbfd01403dc9472ff3d75f3c7d073457fa9f127591c638923ccce70188d6e",
+      "size_bytes": 15375,
+      "sheets": [
+        {
+          "name": "a",
+          "row_count": 43,
+          "worksheet_rows": 43
+        },
+        {
+          "name": "b",
+          "row_count": 44,
+          "worksheet_rows": 44
+        },
+        {
+          "name": "c",
+          "row_count": 43,
+          "worksheet_rows": 43
+        },
+        {
+          "name": "d",
+          "row_count": 43,
+          "worksheet_rows": 43
+        }
+      ],
+      "row_count": 173
+    },
+    {
+      "path": "Supplementary_Figure/Sfig6.xlsx",
+      "sha256": "334efafe2048a4c9b8f1f5c7c33c7225f643816d8b9d08f98f8bc4d49af449ce",
+      "size_bytes": 16249,
+      "sheets": [
+        {
+          "name": "a",
+          "row_count": 33,
+          "worksheet_rows": 42
+        },
+        {
+          "name": "b",
+          "row_count": 43,
+          "worksheet_rows": 52
+        },
+        {
+          "name": "c",
+          "row_count": 26,
+          "worksheet_rows": 30
+        },
+        {
+          "name": "d",
+          "row_count": 26,
+          "worksheet_rows": 30
+        }
+      ],
+      "row_count": 128
+    },
+    {
+      "path": "Supplementary_Figure/Sfig7.xlsx",
+      "sha256": "7d1eba71f610949a1fd3de3e0caaf02c87ba2cc2dc93d937e6783d79b7c0af7e",
+      "size_bytes": 12010,
+      "sheets": [
+        {
+          "name": "a",
+          "row_count": 26,
+          "worksheet_rows": 36
+        },
+        {
+          "name": "b",
+          "row_count": 26,
+          "worksheet_rows": 36
+        }
+      ],
+      "row_count": 52
+    },
+    {
+      "path": "Supplementary_Figure/Sfig8.xlsx",
+      "sha256": "517ae74dd6c4a20d3b90f4463c64f5dc7f96b90e6479a88aa3864aeb3a9891e0",
+      "size_bytes": 9392,
+      "sheets": [
+        {
+          "name": "Sheet1",
+          "row_count": 15,
+          "worksheet_rows": 16
+        }
+      ],
+      "row_count": 15
+    },
+    {
+      "path": "Supplementary_Figure/Sfig9.xlsx",
+      "sha256": "808c70cf16abc85a0a3743eda098eeb5c9752ffbf6c98b7834b08feec1314b63",
+      "size_bytes": 57892,
+      "sheets": [
+        {
+          "name": "SECNO OP",
+          "row_count": 36,
+          "worksheet_rows": 36
+        },
+        {
+          "name": "PSNO OP",
+          "row_count": 39,
+          "worksheet_rows": 39
+        },
+        {
+          "name": "SECNO OD",
+          "row_count": 49,
+          "worksheet_rows": 49
+        }
+      ],
+      "row_count": 124
+    }
+  ],
+  "bundled_csvs": {
+    "secno_ccby_dispersions_fig3e.csv": {
+      "sha256": "5e15d7ef81d2613a8b4350beb39477f8ee9276a39a5e76f48ff1ac0fc787a684",
+      "size_bytes": 2618,
+      "row_count": 51
+    },
+    "secno_ccby_rixs_fig1f.csv": {
+      "sha256": "0efe6195ea65097f7b7a899540aaf6a4ea78c344fb5019ef307a5b84f81d39ef",
+      "size_bytes": 34813,
+      "row_count": 773
+    },
+    "secno_ccby_xas_fig1cd.csv": {
+      "sha256": "3ff4da64d311d0ffae45449ca100ec8ab808761c986031675ebf8b2fdb7f1a29",
+      "size_bytes": 11596,
+      "row_count": 323
+    },
+    "secno_op_fig2c.csv": {
+      "sha256": "5481c303e98eca48124edd1830270002d0a1feb44aad6c39f26a74048abcd801",
+      "size_bytes": 60362,
+      "row_count": 1363
+    },
+    "secno_op_scan_conditions.csv": {
+      "sha256": "3029f44f85dc350918debc878d41b2d8b635512e7ac9fcd20a70d4da7bb99293",
+      "size_bytes": 1783,
+      "row_count": 26
+    }
+  },
+  "benchmark_assumptions": {
+    "legacy_empirical_dd_scale": 0.71,
+    "source": "MatterCU Issue 22 target-calibrated comparator"
+  },
+  "source_url": "https://www.nature.com/articles/s41467-026-73083-3",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/"
+}

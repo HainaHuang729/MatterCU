@@ -60,6 +60,9 @@ mattercu discovery --fixture compact_oxide_s8
 mattercu sc audit --json
 mattercu sc catalog --json
 mattercu sc run-pilot --max-cost L1
+mattercu mpf audit --json
+mattercu mpf identifiability --level H2 --json
+mattercu mpf evaluate --json
 ```
 
 ## Implemented Capabilities (`v0.6.0`) vs Remaining Work
@@ -156,6 +159,12 @@ Across six isolated native holdouts, the final emulator had **6.67 meV peak MAE*
   - **`FP0` & `FP1`**: `8`-database audit matrix + `3` non-original literature comparators (Pavarini PRL 2001, Kowalski PNAS 2021, Imada PRX 2023), `54` versioned descriptors (`439/864` applicable across the 16-condition pilot, `277 missing_upstream`, `84 not_applicable`, `64 planned` L3), `10` checksummed raw NPZ spectra, Slurm worker replay, and 5-domain matched-accuracy gates (explicitly preserving the `0.659167 eV` $\mathrm{NdNiO_2}$ cross-archive Wannier mismatch failure and `not_implemented_deferred` EPC/pairing gate) ([Validation §28](docs/validation_report.md#sc0-sc1-fingerprint-atlas) · [SC0/SC1 archive](benchmarks/results/sc0_sc1_fingerprint_atlas_summary.json)).
 
 **Explicitly Remaining / Unverified**: Independent cRPA (`#11`); full 3D vacancy supercells (`2×2×2`/`3×3×2`), full convex-hull stability & multi-material phonon/phase-diagram sweeps (`#17`); live TRIQS CT-HYB / GW-BSE / two-particle RIXS vertex (`#16`); and MatterCU-SC `FP2`/`FP3` (wider 20–40 -> 100–300 condition live HPC atlas), `SC2` (grouped statistical correlations/ablations), `SC3` (finite-temperature pairing & EPC/Eliashberg), and `SC4` (independent out-of-sample screening) (`#18`, `#19`). Zero experimental discovery claim, no universal $T_c$ formula, and no macroscopic $T_c$ prediction claim.
+
+## Issues #22 & #24 · SECNO Microscopic Closure & MPF
+
+The zero-target-fit Hubbard + ring model misses the two measured magnetic poles by 184.009 meV MAE. A Ni+O+Sm bath with static ED shifts places the local inelastic peak at 1.414 eV, 0.314 eV above the reference. `mattercu mpf evaluate` scores 52 transfers. All 16 tier/model combinations fall short of the predeclared thresholds, including every blind Tier A model. [Validation §29](docs/validation_report.md#issue22-issue24-secno-mpf) · [benchmark archive](benchmarks/results/issue22_24_secno_mpf_summary.json)
+
+**Explicit remaining bounds.** The public release contains 25 plotting workbooks and omits full detector frames. The full 5×5 Ni–Sm hopping matrix, d⁸R charge sectors and self-consistent cRPA/DMFT screening remain open for #23 AAC. The study establishes no universal minimal model. Predicting transport $T_c$ remains a separate task.
 
 ## License
 
