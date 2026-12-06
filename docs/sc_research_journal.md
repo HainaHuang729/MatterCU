@@ -43,7 +43,7 @@
 
 # MatterCU Digital Superconductor Lab — Pilot 1 (Issue #29, DSL0–DSL5)
 
-> **Experiment ID**: `issue29_dsl_bounded_pilot_v1` · **Input Spec SHA-256**: `b4c290f9f1b70837...` · **Sealed Scientific SHA-256**: `091c079dd5176fdb844c63b967ebf02cc8b87241e4fa1a92c28ee2befa336fa1`
+> **Experiment ID**: `issue29_dsl_bounded_pilot_v1` · **Input Spec SHA-256**: `b4c290f9f1b70837...` · **Sealed Scientific SHA-256**: `603b1b520d3f6e97fad2f616372f6eae4e8b6e09de8a21a0a2b828b207704942`
 > **Tier Discipline**: Tier A (`DSL3`/TDGL phenomenology), Tier B (`DSL0`/`DSL1`/`DSL2`/`DSL4` models & ED), Tier C (`DSL5` material bounds — `room_temp_ambient_material_claimed = False`, `macroscopic_tc_claimed_from_finite_ed = False`).
 
 ## DSL0–DSL5 Quantitative Summary

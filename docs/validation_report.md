@@ -1278,4 +1278,4 @@ Sealed archive: [issue28_sc_research_cycle1_summary.json](../benchmarks/results/
 
 ![MatterCU Issue #29 Digital Superconductor Lab](../benchmarks/results/fig27_issue29_dsl_pilot.png)
 
-Sealed archive: [issue29_dsl_pilot_summary.json](../benchmarks/results/issue29_dsl_pilot_summary.json) (`483,221` bytes, file SHA-256 `fda7de1da736aeb8ff271d0b26aa4aabcd4b513f1f96e0c6e1329d2ab2c2a7fe`, `scientific_payload_sha256 = 091c079dd5176fdb844c63b967ebf02cc8b87241e4fa1a92c28ee2befa336fa1`). [Pilot script](../benchmarks/run_issue29_dsl_pilot.py) · [Research journal](sc_research_journal.md) · [Issue #29 tests](../tests/test_issue29_digital_superconductor_lab.py)
+Sealed archive: [issue29_dsl_pilot_summary.json](../benchmarks/results/issue29_dsl_pilot_summary.json) (`483,193` bytes, file SHA-256 `534532eb7a196ea1cca1f2e4c2219b385dfc8aef27165f7272a91cbd5384ff84`, `scientific_payload_sha256 = 603b1b520d3f6e97fad2f616372f6eae4e8b6e09de8a21a0a2b828b207704942`). [Pilot script](../benchmarks/run_issue29_dsl_pilot.py) · [Research journal](sc_research_journal.md) · [Issue #29 tests](../tests/test_issue29_digital_superconductor_lab.py)

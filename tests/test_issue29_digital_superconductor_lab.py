@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import json
 import math
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -219,9 +220,17 @@ def test_cli_sc_digital_lab_dry_run_replay_and_sealed_archive(tmp_path: Path) ->
 
     r1 = tmp_path / "dsl_run1.json"
     r2 = tmp_path / "dsl_run2.json"
+    single_env = {
+        **os.environ,
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1",
+    }
     subprocess.run(
         [sys.executable, "-m", "mattercu.cli", "sc", "digital-lab", "--out-json", str(r1)],
         cwd=REPO_ROOT,
+        env=single_env,
         capture_output=True,
         text=True,
         check=True,
@@ -239,6 +248,7 @@ def test_cli_sc_digital_lab_dry_run_replay_and_sealed_archive(tmp_path: Path) ->
             str(r2),
         ],
         cwd=REPO_ROOT,
+        env=single_env,
         capture_output=True,
         text=True,
         check=True,

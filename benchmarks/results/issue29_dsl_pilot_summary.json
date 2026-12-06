@@ -551,7 +551,7 @@
       }
     ]
   },
-  "code_commit": "cfc511a47fee",
+  "code_commit": "73a4ee171c94",
   "coherence_stiffness_dsl2": {
     "checks": {
       "ed_normal_u0_isothermal_vs_drude": {
@@ -7362,110 +7362,110 @@
     "bilayer_8site_sweep": [
       {
         "U_over_t": -0.0,
-        "d_wave_pair_corr": 9.367806894472003e-33,
-        "double_occupancy": 0.06250000000000006,
-        "ground_energy_t": -8.000000000000005,
-        "interlayer_pair_corr": 0.2500000000000001,
-        "pair_binding_t": 1.7763568394002505e-15,
+        "d_wave_pair_corr": 3.149128347561009e-32,
+        "double_occupancy": 0.0625,
+        "ground_energy_t": -8.000000000000002,
+        "interlayer_pair_corr": 0.25,
+        "pair_binding_t": 5.329070518200751e-15,
         "t_perp_over_t": 0.0
       },
       {
         "U_over_t": -2.0,
-        "d_wave_pair_corr": 1.3796136174268437e-32,
-        "double_occupancy": 0.11209457099942999,
-        "ground_energy_t": -9.37169233110861,
-        "interlayer_pair_corr": 0.22737232533439491,
-        "pair_binding_t": -0.6858461655542705,
+        "d_wave_pair_corr": 1.283718511733031e-32,
+        "double_occupancy": 0.11209457099943039,
+        "ground_energy_t": -9.37169233110865,
+        "interlayer_pair_corr": 0.22737232533439558,
+        "pair_binding_t": -0.6858461655543096,
         "t_perp_over_t": 0.0
       },
       {
         "U_over_t": -4.0,
-        "d_wave_pair_corr": 9.396434069530978e-32,
-        "double_occupancy": 0.1661478461313883,
-        "ground_energy_t": -11.612847703646164,
-        "interlayer_pair_corr": 0.1692165935758749,
-        "pair_binding_t": -1.8064238518230482,
+        "d_wave_pair_corr": 5.422362012043966e-32,
+        "double_occupancy": 0.16614784613138778,
+        "ground_energy_t": -11.612847703646128,
+        "interlayer_pair_corr": 0.16921659357587437,
+        "pair_binding_t": -1.8064238518230127,
         "t_perp_over_t": 0.0
       },
       {
         "U_over_t": -8.0,
-        "d_wave_pair_corr": 2.935041576383919e-30,
-        "double_occupancy": 0.22044311219217944,
-        "ground_energy_t": -17.97583682973969,
-        "interlayer_pair_corr": 0.09739188766006025,
-        "pair_binding_t": -4.987918414869807,
+        "d_wave_pair_corr": 5.113951897365573e-31,
+        "double_occupancy": 0.2204431121921792,
+        "ground_energy_t": -17.975836829739613,
+        "interlayer_pair_corr": 0.09739188766005968,
+        "pair_binding_t": -4.987918414869728,
         "t_perp_over_t": 0.0
       },
       {
         "U_over_t": -0.0,
-        "d_wave_pair_corr": 1.4922795850613901e-31,
-        "double_occupancy": 0.06250000000000022,
-        "ground_energy_t": -8.00000000000002,
-        "interlayer_pair_corr": 0.25000000000000067,
-        "pair_binding_t": -7.105427357601002e-15,
+        "d_wave_pair_corr": 3.2171048526935036e-32,
+        "double_occupancy": 0.06249999999999998,
+        "ground_energy_t": -8.000000000000004,
+        "interlayer_pair_corr": 0.24999999999999986,
+        "pair_binding_t": 7.105427357601002e-15,
         "t_perp_over_t": 0.5
       },
       {
         "U_over_t": -2.0,
-        "d_wave_pair_corr": 4.8948271580526466e-05,
-        "double_occupancy": 0.11571794899775578,
-        "ground_energy_t": -9.40081413078623,
-        "interlayer_pair_corr": 0.20462565016549422,
-        "pair_binding_t": -0.4456056707879199,
+        "d_wave_pair_corr": 4.894827158052552e-05,
+        "double_occupancy": 0.11571794899775589,
+        "ground_energy_t": -9.400814130786248,
+        "interlayer_pair_corr": 0.20462565016549433,
+        "pair_binding_t": -0.44560567078793767,
         "t_perp_over_t": 0.5
       },
       {
         "U_over_t": -4.0,
-        "d_wave_pair_corr": 0.0005065074034554765,
-        "double_occupancy": 0.1686790440083021,
-        "ground_energy_t": -11.699035379626398,
-        "interlayer_pair_corr": 0.14322882382870067,
-        "pair_binding_t": -1.4166664284164767,
+        "d_wave_pair_corr": 0.0005065074034554835,
+        "double_occupancy": 0.16867904400830233,
+        "ground_energy_t": -11.699035379626405,
+        "interlayer_pair_corr": 0.14322882382870078,
+        "pair_binding_t": -1.4166664284164838,
         "t_perp_over_t": 0.5
       },
       {
         "U_over_t": -8.0,
-        "d_wave_pair_corr": 0.0015586149081352465,
-        "double_occupancy": 0.21972833459321495,
-        "ground_energy_t": -18.072803332369805,
-        "interlayer_pair_corr": 0.08235306926167314,
-        "pair_binding_t": -4.52927090652571,
+        "d_wave_pair_corr": 0.0015586149081352413,
+        "double_occupancy": 0.2197283345932148,
+        "ground_energy_t": -18.07280333236974,
+        "interlayer_pair_corr": 0.08235306926167245,
+        "pair_binding_t": -4.529270906525646,
         "t_perp_over_t": 0.5
       },
       {
         "U_over_t": -0.0,
-        "d_wave_pair_corr": 0.002348806969888753,
-        "double_occupancy": 0.07035850185786194,
-        "ground_energy_t": -8.000000000000018,
-        "interlayer_pair_corr": 0.19493922136560854,
-        "pair_binding_t": -1.2434497875801753e-14,
+        "d_wave_pair_corr": 0.0025268038479830377,
+        "double_occupancy": 0.06113383788536811,
+        "ground_energy_t": -8.00000000000001,
+        "interlayer_pair_corr": 0.13527530331577547,
+        "pair_binding_t": -5.329070518200751e-15,
         "t_perp_over_t": 1.0
       },
       {
         "U_over_t": -2.0,
-        "d_wave_pair_corr": 0.0021172453323919952,
-        "double_occupancy": 0.1360261916069127,
-        "ground_energy_t": -9.844217376132276,
-        "interlayer_pair_corr": 0.14480682743561255,
-        "pair_binding_t": -0.8680194129574748,
+        "d_wave_pair_corr": 0.0021172453323920182,
+        "double_occupancy": 0.13602619160691368,
+        "ground_energy_t": -9.844217376132345,
+        "interlayer_pair_corr": 0.14480682743561374,
+        "pair_binding_t": -0.8680194129575458,
         "t_perp_over_t": 1.0
       },
       {
         "U_over_t": -4.0,
-        "d_wave_pair_corr": 0.0061967780563761815,
-        "double_occupancy": 0.17127823646375195,
-        "ground_energy_t": -12.314071821320322,
-        "interlayer_pair_corr": 0.11653451844061177,
-        "pair_binding_t": -1.8955039065577104,
+        "d_wave_pair_corr": 0.006196778056376169,
+        "double_occupancy": 0.17127823646375173,
+        "ground_energy_t": -12.31407182132028,
+        "interlayer_pair_corr": 0.11653451844061158,
+        "pair_binding_t": -1.8955039065576678,
         "t_perp_over_t": 1.0
       },
       {
         "U_over_t": -8.0,
-        "d_wave_pair_corr": 0.012027611899008323,
-        "double_occupancy": 0.21466018063685427,
-        "ground_energy_t": -18.58281374122266,
-        "interlayer_pair_corr": 0.0684685400117565,
-        "pair_binding_t": -4.6056633204559425,
+        "d_wave_pair_corr": 0.012027611899008566,
+        "double_occupancy": 0.2146601806368546,
+        "ground_energy_t": -18.58281374122269,
+        "interlayer_pair_corr": 0.06846854001175665,
+        "pair_binding_t": -4.605663320455971,
         "t_perp_over_t": 1.0
       }
     ],
@@ -7518,7 +7518,7 @@
     "checks": {
       "atomic_t_1e_4_err": 0.0,
       "decoupled_bilayer_4site_err": 0.0,
-      "decoupled_bilayer_8site_err": 3.375077994860476e-14,
+      "decoupled_bilayer_8site_err": 8.348877145181177e-14,
       "jw_vs_hubbard_2x2_err": 2.6645352591003757e-15,
       "max_2site_analytic_err": 6.661338147750939e-16,
       "max_half_filling_shiba_sc_cdw_diff": 8.104628079763643e-15
@@ -7699,11 +7699,11 @@
       "dsl4_transport": false,
       "dsl5_autonomous": false
     },
-    "peak_rss_mb": 234.328,
-    "wall_time_s": 3.588
+    "peak_rss_mb": 228.047,
+    "wall_time_s": 4.4391
   },
   "schema_version": "dsl_v1",
-  "scientific_payload_sha256": "091c079dd5176fdb844c63b967ebf02cc8b87241e4fa1a92c28ee2befa336fa1",
+  "scientific_payload_sha256": "603b1b520d3f6e97fad2f616372f6eae4e8b6e09de8a21a0a2b828b207704942",
   "spec": {
     "boundary_condition": "OBC_and_PBC_with_peierls_twist_and_gl_natural_em_boundaries",
     "data_category": "synthetic",
@@ -16230,7 +16230,7 @@
       "independent_reference": "Full spin-orbital Jordan-Wigner matrix & decoupled layer additivity",
       "notes": "",
       "passed": true,
-      "residual": 3.375077994860476e-14,
+      "residual": 8.348877145181177e-14,
       "stage_id": "DSL1",
       "tolerance": 1e-12
     },
