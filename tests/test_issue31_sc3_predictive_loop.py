@@ -153,10 +153,17 @@ def test_sc3_pilot_cache_h5_cli_replay_and_sealed_archive(tmp_path: Path) -> Non
         assert "p0a_parity/tc_primary_k" in f
         assert "p0b_dqmc_fss/ds_over_pi_mean" in f
 
-    cold_json = tmp_path / "cold_sc3.json"
-    cold_json.write_text(json.dumps(cold.to_dict(), indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    sub1_json = tmp_path / "cli_sub1_sc3.json"
+    subprocess.run(
+        [sys.executable, "-m", "mattercu.cli", "sc3", "run", "--out-json", str(sub1_json)],
+        cwd=REPO_ROOT,
+        env=single_env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     rep = subprocess.run(
-        [sys.executable, "-m", "mattercu.cli", "sc3", "run", "--compare-scientific", str(cold_json)],
+        [sys.executable, "-m", "mattercu.cli", "sc3", "run", "--compare-scientific", str(sub1_json)],
         cwd=REPO_ROOT,
         env=single_env,
         capture_output=True,
@@ -164,6 +171,17 @@ def test_sc3_pilot_cache_h5_cli_replay_and_sealed_archive(tmp_path: Path) -> Non
         check=True,
     )
     assert "replay_match=True" in rep.stdout
+    sub1 = json.loads(sub1_json.read_text(encoding="utf-8"))
+    assert math.isclose(
+        sub1["p0a_conventional_epc"]["summary_metrics"]["mae_holdout_k"],
+        cold.p0a_conventional_epc["summary_metrics"]["mae_holdout_k"],
+        abs_tol=1e-10,
+    )
+    assert math.isclose(
+        sub1["p0b_manybody_validation"]["dqmc_fss"]["attractive_fss_stiffness"][0]["ds_over_pi_mean"],
+        cold.p0b_manybody_validation["dqmc_fss"]["attractive_fss_stiffness"][0]["ds_over_pi_mean"],
+        abs_tol=1e-10,
+    )
 
     # Sealed archive cross-check (tolerant across macOS Accelerate vs Linux OpenBLAS)
     arch_path = REPO_ROOT / "benchmarks" / "results" / "issue31_sc3_validation_summary.json"
