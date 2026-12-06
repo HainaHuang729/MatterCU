@@ -7,8 +7,10 @@ from typing import Any, Sequence
 
 import numpy as np
 from scipy.optimize import brentq
+from scipy.sparse import coo_matrix
+from scipy.sparse.linalg import eigsh
 
-from mattercu.hamiltonian.hubbard import HubbardModel, _hop_sign, _sector_basis
+from mattercu.hamiltonian.hubbard import HubbardEDResult, HubbardModel, _hop_sign, _sector_basis
 
 try:
     from threadpoolctl import threadpool_limits
@@ -511,6 +513,137 @@ def independent_jw_hubbard_ground_energy(
     return float(evals[0])
 
 
+def _solve_hubbard_sector_deterministic(
+    hm: HubbardModel,
+    n_up: int,
+    n_down: int,
+    n_eigenvalues: int = 4,
+) -> tuple[np.ndarray, np.ndarray, list[int], list[int]]:
+    """Solve `HubbardModel` sector with seeded deterministic ARPACK `v0` when `dim > 512`."""
+    n = int(hm.n_sites)
+    up_states, up_map = _sector_basis(n, n_up)
+    dn_states, dn_map = _sector_basis(n, n_down)
+    n_u, n_d = len(up_states), len(dn_states)
+    dim = n_u * n_d
+    nn_hop, nnn_hop, nn_v = hm._build_bonds()
+    hops = nn_hop + nnn_hop
+
+    rows: list[int] = []
+    cols: list[int] = []
+    vals: list[float] = []
+    for iu, bu in enumerate(up_states):
+        for idn, bd in enumerate(dn_states):
+            idx = iu * n_d + idn
+            diag = float(hm.U) * float((bu & bd).bit_count())
+            if nn_v:
+                for a, b, v_val in nn_v:
+                    na = ((bu >> a) & 1) + ((bd >> a) & 1)
+                    nb = ((bu >> b) & 1) + ((bd >> b) & 1)
+                    diag += v_val * float(na * nb)
+            if abs(diag) > 1e-15:
+                rows.append(idx)
+                cols.append(idx)
+                vals.append(diag)
+
+    for iu, bu in enumerate(up_states):
+        for a, b, t_val in hops:
+            for p, q in ((a, b), (b, a)):
+                if ((bu >> q) & 1) and not ((bu >> p) & 1):
+                    ju = up_map[(bu ^ (1 << q)) | (1 << p)]
+                    val = -float(t_val) * _hop_sign(bu, p, q)
+                    base_r, base_c = ju * n_d, iu * n_d
+                    for idn in range(n_d):
+                        rows.append(base_r + idn)
+                        cols.append(base_c + idn)
+                        vals.append(val)
+
+    for idn, bd in enumerate(dn_states):
+        for a, b, t_val in hops:
+            for p, q in ((a, b), (b, a)):
+                if ((bd >> q) & 1) and not ((bd >> p) & 1):
+                    jdn = dn_map[(bd ^ (1 << q)) | (1 << p)]
+                    val = -float(t_val) * _hop_sign(bd, p, q)
+                    for iu in range(n_u):
+                        rows.append(iu * n_d + jdn)
+                        cols.append(iu * n_d + idn)
+                        vals.append(val)
+
+    k = min(int(n_eigenvalues), dim)
+    with threadpool_limits(limits=1):
+        if dim == 1:
+            mat = coo_matrix((vals, (rows, cols)), shape=(1, 1), dtype=np.float64).toarray()
+            return (
+                np.array([float(mat[0, 0])], dtype=np.float64),
+                np.ones((1, 1), dtype=np.float64),
+                up_states,
+                dn_states,
+            )
+        if dim <= 512 or k >= dim - 1:
+            mat = coo_matrix((vals, (rows, cols)), shape=(dim, dim), dtype=np.float64).toarray()
+            mat = 0.5 * (mat + mat.T)
+            evals, evecs = np.linalg.eigh(mat)
+            return evals[:k], evecs[:, :k], up_states, dn_states
+        sp = coo_matrix((vals, (rows, cols)), shape=(dim, dim), dtype=np.float64).tocsr()
+        sp = 0.5 * (sp + sp.T)
+        v0 = np.random.default_rng(0).standard_normal(dim)
+        evals, evecs = eigsh(sp, k=k, which="SA", v0=v0)
+    order = np.argsort(evals)
+    return evals[order], evecs[:, order], up_states, dn_states
+
+
+def _solve_bilayer_2x2_deterministic(
+    hm: HubbardModel,
+    *,
+    n_up: int = 2,
+    n_down: int = 2,
+    compute_pair_binding: bool = True,
+) -> HubbardEDResult:
+    """Solve 8-site `bilayer_2x2` `HubbardModel` with seeded `eigsh(..., v0=...)` without modifying `hubbard.py`."""
+    evals, evecs, up_states, dn_states = _solve_hubbard_sector_deterministic(
+        hm, n_up, n_down, n_eigenvalues=4
+    )
+    docc, occ, s_corr, total_s2 = hm._compute_observables(evecs[:, 0], up_states, dn_states)
+    pair_bind: float | None = None
+    if compute_pair_binding and n_up >= 1 and n_down >= 1:
+        e_n = float(evals[0])
+        e_nm2 = float(_solve_hubbard_sector_deterministic(hm, n_up - 1, n_down - 1, 1)[0][0])
+        e_nm1 = min(
+            float(_solve_hubbard_sector_deterministic(hm, n_up - 1, n_down, 1)[0][0]),
+            float(_solve_hubbard_sector_deterministic(hm, n_up, n_down - 1, 1)[0][0]),
+        )
+        pair_bind = e_n + e_nm2 - 2.0 * e_nm1
+    w8 = 1.0 / np.sqrt(8.0)
+    d_bonds = [
+        (0, 1, w8),
+        (2, 3, w8),
+        (0, 2, -w8),
+        (1, 3, -w8),
+        (4, 5, w8),
+        (6, 7, w8),
+        (4, 6, -w8),
+        (5, 7, -w8),
+    ]
+    d_wave_corr = hm._compute_pair_correlation(evecs[:, 0], up_states, dn_states, n_up, n_down, d_bonds)
+    rung_bonds = [(k, k + 4, 0.5) for k in range(4)]
+    il_corr = hm._compute_pair_correlation(evecs[:, 0], up_states, dn_states, n_up, n_down, rung_bonds)
+    return HubbardEDResult(
+        ground_state_energy=float(evals[0]),
+        eigenvalues=evals,
+        n_up=n_up,
+        n_down=n_down,
+        hilbert_dim=len(up_states) * len(dn_states),
+        double_occupancy=docc,
+        orbital_occupations=occ,
+        spin_correlations=s_corr,
+        total_spin_squared=total_s2,
+        pair_binding_energy=pair_bind,
+        d_wave_pair_correlation=d_wave_corr,
+        data_category=hm.data_category,
+        reference=hm.reference,
+        metadata={"geometry": hm.geometry, "n_sites": hm.n_sites, "interlayer_pair_correlation": il_corr},
+    )
+
+
 def run_dsl1_hubbard_experiments(
     *,
     u_abs_grid: Sequence[float] = (0.0, 2.0, 4.0, 8.0),
@@ -570,8 +703,11 @@ def run_dsl1_hubbard_experiments(
     )
     decoupled_4site_err = abs(e_bi_decoupled - 2.0 * e_dimer_single)
 
-    hm_bi8 = HubbardModel(t=1.0, U=-4.0, n_sites=8, geometry="bilayer_2x2", t_perp=0.0).solve(
-        n_up=2, n_down=2
+    hm_bi8 = _solve_bilayer_2x2_deterministic(
+        HubbardModel(t=1.0, U=-4.0, n_sites=8, geometry="bilayer_2x2", t_perp=0.0),
+        n_up=2,
+        n_down=2,
+        compute_pair_binding=False,
     )
     decoupled_8site_err = abs(float(hm_bi8.ground_state_energy) - 2.0 * float(hm_2x2.ground_state_energy))
 
@@ -633,8 +769,11 @@ def run_dsl1_hubbard_experiments(
     bilayer_8site_sweep = []
     for tp_val in t_perp_grid:
         for u_val in [-float(x) for x in u_abs_grid]:
-            hm8 = HubbardModel(t=1.0, U=u_val, n_sites=8, geometry="bilayer_2x2", t_perp=tp_val).solve(
-                n_up=2, n_down=2, compute_pair_binding=True
+            hm8 = _solve_bilayer_2x2_deterministic(
+                HubbardModel(t=1.0, U=u_val, n_sites=8, geometry="bilayer_2x2", t_perp=tp_val),
+                n_up=2,
+                n_down=2,
+                compute_pair_binding=True,
             )
             bilayer_8site_sweep.append(
                 {

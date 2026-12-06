@@ -58,8 +58,7 @@ def _diagonalize_sector(
         return evals[:k], evecs[:, :k]
     sp = coo_matrix((vals, (rows, cols)), shape=(dim, dim), dtype=np.float64).tocsr()
     sp = 0.5 * (sp + sp.T)
-    v0 = np.random.default_rng(0).standard_normal(dim)
-    evals, evecs = eigsh(sp, k=k, which="SA", v0=v0)
+    evals, evecs = eigsh(sp, k=k, which="SA")
     order = np.argsort(evals)
     return evals[order], evecs[:, order]
 

@@ -551,7 +551,7 @@
       }
     ]
   },
-  "code_commit": "73a4ee171c94",
+  "code_commit": "8c03a59bc6fc",
   "coherence_stiffness_dsl2": {
     "checks": {
       "ed_normal_u0_isothermal_vs_drude": {
@@ -7699,8 +7699,8 @@
       "dsl4_transport": false,
       "dsl5_autonomous": false
     },
-    "peak_rss_mb": 228.047,
-    "wall_time_s": 4.4391
+    "peak_rss_mb": 238.797,
+    "wall_time_s": 8.4233
   },
   "schema_version": "dsl_v1",
   "scientific_payload_sha256": "603b1b520d3f6e97fad2f616372f6eae4e8b6e09de8a21a0a2b828b207704942",
