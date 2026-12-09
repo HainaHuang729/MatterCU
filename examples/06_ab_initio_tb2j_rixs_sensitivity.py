@@ -13,8 +13,8 @@ from __future__ import annotations
 from pathlib import Path
 import numpy as np
 
-import nickelsim as ns
-from nickelsim.electronic import (
+import mattercu as ns
+from mattercu.electronic import (
     HamiltonianBuilder,
     ModelDownfolding,
     TB2JBond,
@@ -22,7 +22,7 @@ from nickelsim.electronic import (
     parse_tb2j_exchange,
     parse_wannier90_hr,
 )
-from nickelsim.rixs import (
+from mattercu.rixs import (
     AtomicRIXSModel,
     CollectiveResponse,
     ScatteringOperator,
@@ -31,7 +31,7 @@ from nickelsim.rixs import (
     geometry_for_inplane_q,
     quantify_rixs_sensitivity,
 )
-from nickelsim.spectroscopy import LSWTSolver
+from mattercu.spectroscopy import LSWTSolver
 
 
 def main() -> None:

@@ -855,7 +855,7 @@ def _run_sc3(args):
 def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     parser = argparse.ArgumentParser(
         prog=prog,
-        description="MatterCU (formerly NickelSim): Unified high-performance computational platform for quantum materials.",
+        description="MatterCU: Unified high-performance computational platform for quantum materials.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -965,7 +965,7 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
         return 0
 
     if args.command == "info":
-        print(f"MatterCU v{mc.__version__} (formerly NickelSim)")
+        print(f"MatterCU v{mc.__version__}")
         print(
             "Active Modules: structure, electronic (QE/Wannier90/TB2J/Phonopy/EOS), hamiltonian (Spin/Hubbard ED), "
             "spin (LLG/JAX), montecarlo (Numba/PT), spectroscopy (LSWT/FFT/INS/Altermagnet), rixs (EDRIXS/Schur/AD/Emulator), "

@@ -8,9 +8,9 @@ import numpy as np
 import pytest
 from scipy.integrate import trapezoid
 
-import nickelsim as ns
-from nickelsim import cli
-from nickelsim.electronic import (
+import mattercu as ns
+from mattercu import cli
+from mattercu.electronic import (
     ATOMIC_CORE_REFERENCE_TABLE,
     AbInitioCacheManifest,
     MissingMicroscopicParameterError,
@@ -21,8 +21,8 @@ from nickelsim.electronic import (
     parse_crpa_uj,
     parse_qe_hp_output,
 )
-from nickelsim.electronic.phonopy_io import PhononBandResult
-from nickelsim.rixs import (
+from mattercu.electronic.phonopy_io import PhononBandResult
+from mattercu.rixs import (
     HAS_EDRIXS,
     AtomicRIXSModel,
     CollectiveResponse,

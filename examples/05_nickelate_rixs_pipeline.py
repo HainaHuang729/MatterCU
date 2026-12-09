@@ -15,8 +15,8 @@ from __future__ import annotations
 from pathlib import Path
 import numpy as np
 
-import nickelsim as ns
-from nickelsim.rixs import (
+import mattercu as ns
+from mattercu.rixs import (
     AtomicRIXSModel,
     CollectiveResponse,
     RIXSGeometry,
@@ -24,7 +24,7 @@ from nickelsim.rixs import (
     VirtualSpectrometer,
     geometry_for_inplane_q,
 )
-from nickelsim.spectroscopy import LSWTSolver
+from mattercu.spectroscopy import LSWTSolver
 
 
 def main() -> None:

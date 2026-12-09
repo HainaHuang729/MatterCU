@@ -19,7 +19,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-import nickelsim as ns
+import mattercu as ns
 
 
 def run_phase4_benchmark() -> dict[str, Any]:

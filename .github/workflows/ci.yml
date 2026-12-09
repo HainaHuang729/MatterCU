@@ -27,9 +27,7 @@ jobs:
         run: pytest -v
       - name: Run quick Phase 1 validation
         run: python benchmarks/validate_phase1.py --quick
-      - name: Verify MatterCU CLI and legacy NickelSim shim
+      - name: Verify MatterCU CLI
         run: |
           mattercu info
           mattercu doctor --json > /dev/null
-          nickelsim info
-          nickelsim doctor --json > /dev/null

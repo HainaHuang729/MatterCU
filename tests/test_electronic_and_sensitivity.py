@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import nickelsim as ns
-from nickelsim.electronic import (
+import mattercu as ns
+from mattercu.electronic import (
     HamiltonianBuilder,
     MissingMicroscopicParameterError,
     ModelDownfolding,
@@ -20,8 +20,8 @@ from nickelsim.electronic import (
     parse_wannier90_hr,
     write_wannier90_hr,
 )
-from nickelsim.hamiltonian.spin import dm_matrix
-from nickelsim.rixs import (
+from mattercu.hamiltonian.spin import dm_matrix
+from mattercu.rixs import (
     AtomicRIXSModel,
     CollectiveResponse,
     RIXSGeometry,
@@ -30,7 +30,7 @@ from nickelsim.rixs import (
     compare_ab_initio_vs_fitted,
     quantify_rixs_sensitivity,
 )
-from nickelsim.spectroscopy import LSWTSolver
+from mattercu.spectroscopy import LSWTSolver
 
 
 def test_wannier90_hr_roundtrip_and_bloch_dispersion(tmp_path: Path) -> None:

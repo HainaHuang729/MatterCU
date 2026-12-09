@@ -18,8 +18,8 @@ from typing import Any
 
 import numpy as np
 
-import nickelsim as ns
-from nickelsim.electronic import (
+import mattercu as ns
+from mattercu.electronic import (
     AbInitioPipeline,
     AbInitioWorkflowConfig,
     generate_wannier90_win,

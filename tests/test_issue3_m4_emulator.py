@@ -10,14 +10,14 @@ from runpy import run_path
 import numpy as np
 import pytest
 
-from nickelsim import (
+from mattercu import (
     BilayerEmbeddingConfig, BilayerEmbeddingModel, FidelitySpec, FrozenExperimentalBenchmark,
     IncompatibleFidelityError, MultiFidelityRIXSEmulator, OutOfDistributionError, ParameterBounds,
     PhysicsConstrainedSpectralRepresentation, ProvenanceViolationError, RIXSGeometry,
     ResMLPBackbone, SplitIsolationContract, SplitLeakageError, generate_qmc_design,
     run_closed_loop_verification, select_active_learning_batch, validate_fidelity_compatibility,
 )
-from nickelsim.rixs import emulator as em
+from mattercu.rixs import emulator as em
 
 
 def test_fidelity_channel_and_energy_axes() -> None:

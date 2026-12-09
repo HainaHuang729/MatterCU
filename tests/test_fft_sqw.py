@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-import nickelsim as ns
-from nickelsim.spectroscopy import (
+import mattercu as ns
+from mattercu.spectroscopy import (
     LSWTSolver,
     compute_dynamical_structure_factor,
     compute_static_structure_factor,

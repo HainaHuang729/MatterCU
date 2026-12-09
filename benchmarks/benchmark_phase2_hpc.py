@@ -17,10 +17,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-import nickelsim as ns
-from nickelsim.backends import HAS_NUMBA
-from nickelsim.montecarlo import MonteCarloSimulator
-from nickelsim.phase import PhaseDiagramEngine
+import mattercu as ns
+from mattercu.backends import HAS_NUMBA
+from mattercu.montecarlo import MonteCarloSimulator
+from mattercu.phase import PhaseDiagramEngine
 
 
 def run_phase2_benchmark() -> dict[str, Any]:

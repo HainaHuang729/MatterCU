@@ -111,7 +111,7 @@ def main() -> None:
     import numpy as np
     import scipy
 
-    from nickelsim.rixs import NiOClusterRIXSModel, benchmark_schur_vs_dense, run_la3ni2o7_1p6ev_ablation
+    from mattercu.rixs import NiOClusterRIXSModel, benchmark_schur_vs_dense, run_la3ni2o7_1p6ev_ablation
 
     baseline = NiOClusterRIXSModel(model_type="bilayer_ni2o_ct")
     frozen = {
@@ -136,8 +136,8 @@ def main() -> None:
     for name, row in ablation["variants"].items():
         if row["schur_spectrum_max_abs_error"] >= 1e-10:
             raise ArithmeticError(f"Embedded Schur spectrum disagrees with dense ED for {name}")
-    inputs = ("src/nickelsim/rixs/cluster_multiplet.py", "src/nickelsim/rixs/schur_embedding.py",
-              "src/nickelsim/rixs/bilayer_embedding.py", "benchmarks/run_issue3_schur_embedding_benchmark.py")
+    inputs = ("src/mattercu/rixs/cluster_multiplet.py", "src/mattercu/rixs/schur_embedding.py",
+              "src/mattercu/rixs/bilayer_embedding.py", "benchmarks/run_issue3_schur_embedding_benchmark.py")
     report = {
         "issue": 3,
         "reference_model_revision": "4e67476",

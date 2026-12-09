@@ -132,7 +132,6 @@ def test_canonical_and_legacy_shim_object_identity() -> None:
     import mattercu.rixs.differentiable
     import mattercu.rixs.emulator
     import mattercu.rixs.gpu_backend
-    import nickelsim as ns
 
     assert mattercu.rixs.cluster_multiplet.NiOClusterRIXSModel is mattercu.quantum.NiOClusterRIXSModel
     assert mattercu.rixs.bilayer_embedding.BilayerEmbeddingModel is mattercu.quantum.BilayerEmbeddingModel
@@ -142,4 +141,3 @@ def test_canonical_and_legacy_shim_object_identity() -> None:
     assert mattercu.rixs.gpu_backend.BatchRIXSExecutor is mattercu.backends.BatchRIXSExecutor
     assert mc.MultiFidelityRIXSEmulator is mattercu.emulator.MultiFidelityRIXSEmulator
     assert mc.run_inverse_materials_design is mattercu.discovery.run_inverse_materials_design
-    assert ns.MultiFidelityRIXSEmulator is mc.MultiFidelityRIXSEmulator

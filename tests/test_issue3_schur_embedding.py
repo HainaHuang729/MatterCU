@@ -8,8 +8,8 @@ from scipy.integrate import trapezoid
 from scipy.sparse import csr_matrix
 from scipy.sparse.linalg import LinearOperator
 
-import nickelsim as ns
-from nickelsim.rixs import VALID_CLUSTER_MODELS, NiOClusterRIXSModel
+import mattercu as ns
+from mattercu.rixs import VALID_CLUSTER_MODELS, NiOClusterRIXSModel
 
 
 # Complex polarizations distinguish the retarded left vertex from its advanced adjoint.

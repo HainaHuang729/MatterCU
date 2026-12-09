@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 from scipy.optimize import brentq
 
-from nickelsim.backends.jax_backend import HAS_JAX
-from nickelsim.rixs.bilayer_embedding import BilayerEmbeddingConfig, BilayerEmbeddingModel
-from nickelsim.rixs.differentiable import (
+from mattercu.backends.jax_backend import HAS_JAX
+from mattercu.rixs.bilayer_embedding import BilayerEmbeddingConfig, BilayerEmbeddingModel
+from mattercu.rixs.differentiable import (
     SUPPORTED_AD_PARAMETERS,
     CandidateProbeExperiment,
     DifferentiableRIXSModel,
@@ -19,7 +19,7 @@ from nickelsim.rixs.differentiable import (
     rank_next_experiments_by_eig,
     run_hmc_posterior,
 )
-from nickelsim.rixs.gpu_backend import (
+from mattercu.rixs.gpu_backend import (
     BatchCheckpointStore,
     BatchRIXSExecutor,
     DLPackBuffer,
@@ -29,9 +29,9 @@ from nickelsim.rixs.gpu_backend import (
     from_dlpack_capsule,
     to_dlpack_capsule,
 )
-from nickelsim.rixs.prediction_config import ProvenanceViolationError
-from nickelsim.rixs.spectrometer import RIXSGeometry
-from nickelsim.uncertainty.inference import compute_split_rhat
+from mattercu.rixs.prediction_config import ProvenanceViolationError
+from mattercu.rixs.spectrometer import RIXSGeometry
+from mattercu.uncertainty.inference import compute_split_rhat
 
 
 ATOMIC = BilayerEmbeddingConfig(model_type="single_site_atomic_3d8", zeeman_splitting_ev=0.0)
@@ -372,7 +372,7 @@ def test_workspace_limit_chunks_batch_and_rejects_oversize_model():
 
 
 def test_automatic_cpu_fallback_and_explicit_gpu_request(monkeypatch):
-    import nickelsim.rixs.gpu_backend as backend
+    import mattercu.rixs.gpu_backend as backend
 
     monkeypatch.setattr(backend, "HAS_JAX", False)
     assert BatchRIXSExecutor(device="auto").hardware_info["backend_library"] == "numpy"

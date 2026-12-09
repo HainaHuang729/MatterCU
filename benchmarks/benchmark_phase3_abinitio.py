@@ -19,17 +19,17 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-import nickelsim as ns
-from nickelsim.electronic import (
+import mattercu as ns
+from mattercu.electronic import (
     BirchMurnaghanEOS,
     HarrisonSuperexchangeModel,
     PressureStrainWorkflow,
     compute_harmonic_phonons_from_force_constants,
 )
-from nickelsim.hamiltonian import ExchangeBond, SpinHamiltonian
-from nickelsim.phase import PhaseDiagramEngine
-from nickelsim.spectroscopy import LSWTSolver, altermagnetic_magnon_chirality
-from nickelsim.structure import Material, Site, chain_1d
+from mattercu.hamiltonian import ExchangeBond, SpinHamiltonian
+from mattercu.phase import PhaseDiagramEngine
+from mattercu.spectroscopy import LSWTSolver, altermagnetic_magnon_chirality
+from mattercu.structure import Material, Site, chain_1d
 
 
 def run_phase3_benchmark() -> dict[str, Any]:

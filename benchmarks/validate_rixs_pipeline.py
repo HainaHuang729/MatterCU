@@ -16,8 +16,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-import nickelsim as ns
-from nickelsim.rixs import (
+import mattercu as ns
+from mattercu.rixs import (
     AtomicRIXSModel,
     CollectiveResponse,
     ScatteringOperator,
@@ -26,7 +26,7 @@ from nickelsim.rixs import (
     direct_cluster_kramers_heisenberg_rixs,
     geometry_for_inplane_q,
 )
-from nickelsim.spectroscopy import LSWTSolver
+from mattercu.spectroscopy import LSWTSolver
 
 
 def run_rixs_validation() -> dict[str, Any]:

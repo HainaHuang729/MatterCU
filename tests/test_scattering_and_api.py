@@ -8,8 +8,8 @@ import sys
 import numpy as np
 import pytest
 
-import nickelsim as ns
-from nickelsim.spectroscopy import convolve_resolution, ins_intensity, magnetic_form_factor, rixs_sqw_approximation
+import mattercu as ns
+from mattercu.spectroscopy import convolve_resolution, ins_intensity, magnetic_form_factor, rixs_sqw_approximation
 
 
 def test_ins_polarization_form_factor_and_resolution() -> None:
@@ -68,8 +68,8 @@ def test_high_level_section7_api_and_stubs(tmp_path: Path) -> None:
     with pytest.raises(NotImplementedError):
         ns.Simulation(model, backend="cuda")
 
-    from nickelsim.electronic import run_edrixs_spectrum
-    from nickelsim.rixs import HAS_EDRIXS
+    from mattercu.electronic import run_edrixs_spectrum
+    from mattercu.rixs import HAS_EDRIXS
 
     if not HAS_EDRIXS:
         with pytest.raises(ImportError):
@@ -77,7 +77,7 @@ def test_high_level_section7_api_and_stubs(tmp_path: Path) -> None:
 
 
 def test_cli_info_and_validate() -> None:
-    from nickelsim.cli import main
+    from mattercu.cli import main
 
     assert main(["info"]) == 0
     assert main(["validate"]) == 0

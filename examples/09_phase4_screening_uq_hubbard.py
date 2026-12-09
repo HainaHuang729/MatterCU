@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-import nickelsim as ns
+import mattercu as ns
 
 
 def main() -> None:

@@ -129,10 +129,10 @@ def main() -> None:
     for key in thread_env:
         os.environ[key] = "1"
     os.environ["MPLBACKEND"] = "Agg"
-    from nickelsim.rixs.gpu_backend import benchmark_ad_and_gpu_parity
+    from mattercu.rixs.gpu_backend import benchmark_ad_and_gpu_parity
 
     data = benchmark_ad_and_gpu_parity(args.device, batch_sizes=(1, 2, 4, 8, 16, 32))
-    sources = [Path(__file__).resolve()] + [ROOT / "src/nickelsim/rixs" / (mod + ".py")
+    sources = [Path(__file__).resolve()] + [ROOT / "src/mattercu/rixs" / (mod + ".py")
                for mod in ("differentiable", "gpu_backend", "cluster_multiplet", "bilayer_embedding",
                            "spectrometer")]
     data["reproducibility"] = {

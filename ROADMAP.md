@@ -1,6 +1,6 @@
 # MatterCU Development Roadmap (formerly NickelSim)
 
-Issues #2 (A/B/C RIXS), #3 (CU-Suite RIXS algorithms & GPU/emulator), #4 (Unified Quantum Materials Platform), and #5 (`NickelSim -> MatterCU` rebrand) are unified under the single modular `mattercu` repository architecture (`src/mattercu/`), with a tested deprecated `nickelsim` compatibility shim retained until `v1.0.0`.
+Issues #2 (A/B/C RIXS), #3 (CU-Suite RIXS algorithms & GPU/emulator), #4 (Unified Quantum Materials Platform), and #5 (`NickelSim -> MatterCU` rebrand) are unified under the single modular `mattercu` repository architecture (`src/mattercu/`). The legacy `nickelsim` compatibility shim and CLI have now been retired in favor of `mattercu`.
 
 - **Phase 1 — Minimal Viable Scientific Kernel (`v0.1.0` — Completed)**
   - General lattice & periodic boundary conditions (CIF/POSCAR/XYZ, supercells, strain, doping).
@@ -15,7 +15,7 @@ Issues #2 (A/B/C RIXS), #3 (CU-Suite RIXS algorithms & GPU/emulator), #4 (Unifie
   - CPU reference $2p \leftrightarrow 3d$ Kramers–Heisenberg engine (`AtomicRIXSModel`, $3d^9$ & $3d^8$) and `ScatteringOperator` rank-(0,1) projection.
   - Sublattice-resolved `CollectiveResponse` (LSWT, LLG FFT, exact dimer ED, Sunny.jl / SpinW export adapters) with coherent contraction.
   - `VirtualSpectrometer` with soft X-ray scattering geometry, $\pi/\sigma/C_L/C_R$ polarizations, resolution convolution, and versioned HDF5 outputs.
-  - Independent parameter & downfolding workflow (`nickelsim.electronic`: Wannier90 `*_hr.dat`, TB2J `exchange.out`/JSON, Quantum ESPRESSO `pw.x` I/O, `ModelDownfolding`, `HamiltonianBuilder`) and RIXS sensitivity quantification (`quantify_rixs_sensitivity`, `compare_ab_initio_vs_fitted`).
+  - Independent parameter & downfolding workflow (`mattercu.electronic`: Wannier90 `*_hr.dat`, TB2J `exchange.out`/JSON, Quantum ESPRESSO `pw.x` I/O, `ModelDownfolding`, `HamiltonianBuilder`) and RIXS sensitivity quantification (`quantify_rixs_sensitivity`, `compare_ab_initio_vs_fitted`).
 
 - **Phase 2 — High-Performance Computing & Phase Diagrams (`v0.3.0` — Completed)**
   - Numba JIT (`@njit(cache=True, nogil=True)`) graph-colored Metropolis & over-relaxation kernels (`~7.7–9.1×` CPU speedup, up to `7.59M` spin updates/s) + optional JAX XLA/GPU LLG backend (`JAXLLGSimulator`).
@@ -37,7 +37,7 @@ Issues #2 (A/B/C RIXS), #3 (CU-Suite RIXS algorithms & GPU/emulator), #4 (Unifie
 - **Unified Platform, Discovery & MatterCU Rebrand (`v0.6.0` — Issues #2, #3, #4, #5)**
   - **Issues #2 & #3**: Unified A/B/C RIXS engine, Feshbach/Schur + Block Lanczos solver, 23-parameter AD/Fisher/HMC/EIG, NVIDIA L40S JAX CUDA backend (`2.22e-16` parity), ResMLP+ARD-GP multi-fidelity emulator, and Woodbury GP + virtual Poisson CCD + SBC joint inversion.
   - **Issue #4 (M0, M2, M4, M5)**: CU-Suite-inspired `mattercu.platform` contracts, plugin registry (`solver=9`, `observable=5`, `instrument=2`, `inference=6`), `mattercu doctor`, distinct $2p$ XPS / Fleury–Loudon Raman / INS models, cross-material M4 extrapolation (`La3Ni2O7`, `NdNiO2`, `La2CuO4`, $d$-wave altermagnet) with explicit negative results, and M5 Pareto inverse design + 6-channel beamtime EIG/OOD optimizer.
-  - **Issue #5**: Official rebrand from `NickelSim` to **MatterCU (Matter Computing Unified)** (`mattercu` package & CLI + `nickelsim` deprecated compatibility shim until `v1.0.0`). Remaining planned / unverified work: live CHPC `La3Ni2O7` `hp.x`+Wannier run (#2 Mode A), blind evaluation against raw beamline `La3Ni2O7` counts, native ARPES/DMFT solvers.
+  - **Issue #5**: Official rebrand from `NickelSim` to **MatterCU (Matter Computing Unified)** (`mattercu` package & CLI; the deprecated `nickelsim` shim/CLI has subsequently been retired). Remaining planned / unverified work: live CHPC `La3Ni2O7` `hp.x`+Wannier run (#2 Mode A), blind evaluation against raw beamline `La3Ni2O7` counts, native ARPES/DMFT solvers.
 
 - **Wave 2 — Physics-First Hardening, HPC, Correlated Electrons & Discovery (`Issues #9–#17` — Stage Milestones Archived & Verified in CI)**
   - **S0–S5 (`#9–#14`)**: Strict P0 provenance & `<= 1 meV` numerical convergence (`S0`), matrix-free Fock Krylov unified solvers (`S1`/`S3`), live QE/Wannier/phonon closure (`S2`), microscopic two-magnon & vibronic RIXS channels (`S4`), and full-channel UQ (`S5`) ([Validation §§21–24](docs/validation_report.md#s2-first-principles-closure)).

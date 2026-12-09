@@ -16,9 +16,9 @@ from typing import Any
 
 import numpy as np
 
-import nickelsim as ns
-from nickelsim.backends.jax_backend import HAS_JAX, JAXLLGSimulator, require_jax
-from nickelsim.spin import LLGSimulator
+import mattercu as ns
+from mattercu.backends.jax_backend import HAS_JAX, JAXLLGSimulator, require_jax
+from mattercu.spin import LLGSimulator
 
 
 def _query_gpu_name() -> str:

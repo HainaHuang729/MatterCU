@@ -7,19 +7,19 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import nickelsim as ns
-from nickelsim.electronic import BirchMurnaghanEOS
-from nickelsim.hamiltonian import HubbardModel, MultiOrbitalHubbardModel, SpinHamiltonian
-from nickelsim.screening import (
+import mattercu as ns
+from mattercu.electronic import BirchMurnaghanEOS
+from mattercu.hamiltonian import HubbardModel, MultiOrbitalHubbardModel, SpinHamiltonian
+from mattercu.screening import (
     CandidateGenerator,
     CandidateMaterial,
     MaterialsScreener,
     ScreeningCriteria,
     pareto_non_dominated_ranks,
 )
-from nickelsim.spectroscopy import LSWTSolver
-from nickelsim.structure import ndnio2, square_lattice_2d
-from nickelsim.uncertainty import (
+from mattercu.spectroscopy import LSWTSolver
+from mattercu.structure import ndnio2, square_lattice_2d
+from mattercu.uncertainty import (
     BayesianOptimizer,
     GaussianProcessSurrogate,
     SimulationBasedInference,

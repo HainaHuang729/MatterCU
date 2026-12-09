@@ -8,8 +8,8 @@ from __future__ import annotations
 from pathlib import Path
 import numpy as np
 
-import nickelsim as ns
-from nickelsim.montecarlo import MonteCarloSimulator, estimate_tc_binder_crossing
+import mattercu as ns
+from mattercu.montecarlo import MonteCarloSimulator, estimate_tc_binder_crossing
 
 
 def main() -> None:

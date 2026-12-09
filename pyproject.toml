@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mattercu"
 version = "0.6.0"
-description = "MatterCU (formerly NickelSim): A unified high-performance computational platform for quantum materials, many-body physics, virtual spectroscopy, Bayesian inference, and materials discovery."
+description = "MatterCU: A unified high-performance computational platform for quantum materials, many-body physics, virtual spectroscopy, Bayesian inference, and materials discovery."
 readme = "README.md"
 license = {text = "BSD-3-Clause"}
 requires-python = ">=3.10"
 authors = [
-    {name = "MatterCU Contributors (formerly NickelSim Contributors)"}
+    {name = "MatterCU Contributors"}
 ]
 keywords = [
     "condensed-matter-physics",
@@ -52,7 +52,6 @@ dev = ["h5py>=3.8", "pytest>=7.0", "ruff>=0.4"]
 
 [project.scripts]
 mattercu = "mattercu.cli:main"
-nickelsim = "nickelsim.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/HainaHuang729/MatterCU"

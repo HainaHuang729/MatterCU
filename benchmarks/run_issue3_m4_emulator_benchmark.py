@@ -33,10 +33,10 @@ from scipy.spatial.distance import cdist
 from mattercu.contracts import ValidatedModelRecord
 from mattercu.contracts.hashing import canonical_hash, file_hash
 
-from nickelsim.rixs.bilayer_embedding import BilayerEmbeddingConfig, BilayerEmbeddingModel
-from nickelsim.rixs.schur_embedding import FeshbachSchurSolver
-from nickelsim.rixs.spectrometer import RIXSGeometry
-from nickelsim.rixs.emulator import (
+from mattercu.rixs.bilayer_embedding import BilayerEmbeddingConfig, BilayerEmbeddingModel
+from mattercu.rixs.schur_embedding import FeshbachSchurSolver
+from mattercu.rixs.spectrometer import RIXSGeometry
+from mattercu.rixs.emulator import (
     FidelitySpec, MultiFidelityRIXSEmulator, ParameterBounds, SplitIsolationContract,
     generate_qmc_design, run_closed_loop_verification, select_active_learning_batch,
 )
@@ -168,7 +168,7 @@ def _archive_native(
 
 def run_benchmark() -> dict[str, Any]:
     """Fit fixed-budget baselines and two acquisition rounds before holdout evaluation."""
-    from nickelsim.rixs.emulator import _spectral_metrics
+    from mattercu.rixs.emulator import _spectral_metrics
 
     bounds, high, base = make_problem()
     x0, xcal, pool, xtest = _design(bounds)
@@ -364,8 +364,8 @@ def main() -> None:
     """Run all native solves, write the verification archive and render Figure 14."""
     started = perf_counter()
     data = run_benchmark()
-    sources = [Path(__file__).resolve(), ROOT / "src/nickelsim/uncertainty/gp.py"]
-    sources.extend(ROOT / f"src/nickelsim/rixs/{name}.py" for name in
+    sources = [Path(__file__).resolve(), ROOT / "src/mattercu/uncertainty/gp.py"]
+    sources.extend(ROOT / f"src/mattercu/rixs/{name}.py" for name in
                    ("emulator", "bilayer_embedding", "schur_embedding", "cluster_multiplet", "spectrometer"))
     data["reproducibility"] = {
         "python": platform.python_version(), "platform": platform.platform(),

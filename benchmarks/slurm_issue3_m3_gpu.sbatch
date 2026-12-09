@@ -21,7 +21,7 @@ case "${1:-}" in
     *) echo "Usage: sbatch $0 [--cpu-fallback]" >&2; exit 2 ;;
 esac
 
-scratch=$(mktemp -d "${SLURM_TMPDIR:-${TMPDIR:-/tmp}}/nickelsim-m3-XXXXXX")
+scratch=$(mktemp -d "${SLURM_TMPDIR:-${TMPDIR:-/tmp}}/mattercu-m3-XXXXXX")
 export TMPDIR="$scratch" MPLCONFIGDIR="$scratch/matplotlib"
 if [[ "$device" == gpu ]]; then
     python -c 'import jax; print(jax.devices("gpu"))'

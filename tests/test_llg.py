@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import numpy as np
 
-import nickelsim as ns
+import mattercu as ns
 
 
 def test_implicit_midpoint_conservation_and_larmor_convergence() -> None:

@@ -6,11 +6,11 @@ from pathlib import Path
 import tempfile
 import numpy as np
 
-import nickelsim as ns
-from nickelsim.hamiltonian import ExchangeBond, SpinHamiltonian
-from nickelsim.phase import PhaseDiagramEngine
-from nickelsim.spectroscopy import LSWTSolver, altermagnetic_magnon_chirality
-from nickelsim.structure import Material, Site
+import mattercu as ns
+from mattercu.hamiltonian import ExchangeBond, SpinHamiltonian
+from mattercu.phase import PhaseDiagramEngine
+from mattercu.spectroscopy import LSWTSolver, altermagnetic_magnon_chirality
+from mattercu.structure import Material, Site
 
 
 def main() -> None:

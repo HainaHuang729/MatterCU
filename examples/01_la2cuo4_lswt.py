@@ -8,8 +8,8 @@ from __future__ import annotations
 from pathlib import Path
 import numpy as np
 
-import nickelsim as ns
-from nickelsim.spectroscopy import LSWTSolver, ins_intensity, square_2d_path
+import mattercu as ns
+from mattercu.spectroscopy import LSWTSolver, ins_intensity, square_2d_path
 
 
 def main() -> None:

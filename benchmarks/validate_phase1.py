@@ -21,9 +21,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-import nickelsim as ns
-from nickelsim.montecarlo import MonteCarloSimulator, estimate_tc_binder_crossing
-from nickelsim.spectroscopy import (
+import mattercu as ns
+from mattercu.montecarlo import MonteCarloSimulator, estimate_tc_binder_crossing
+from mattercu.spectroscopy import (
     KPath,
     LSWTSolver,
     compute_dynamical_structure_factor,
@@ -285,7 +285,7 @@ def run_validation(quick: bool = False) -> dict[str, Any]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run NickelSim Phase 1 validation benchmarks.")
+    parser = argparse.ArgumentParser(description="Run MatterCU Phase 1 validation benchmarks.")
     parser.add_argument("--quick", action="store_true", help="Run reduced grid sizes for fast CI checks.")
     args = parser.parse_args()
     run_validation(quick=args.quick)

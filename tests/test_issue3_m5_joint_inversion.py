@@ -5,8 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import nickelsim as ns
-from nickelsim.rixs.prediction_config import ProvenanceViolationError
+import mattercu as ns
+from mattercu.rixs.prediction_config import ProvenanceViolationError
 
 
 def test_woodbury_matches_dense_cholesky_and_nuisance_marginalization() -> None:

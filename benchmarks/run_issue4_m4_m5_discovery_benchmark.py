@@ -12,7 +12,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from nickelsim.platform import (
+from mattercu.platform import (
     InverseDesignTarget,
     optimize_experimental_beamtime,
     run_cross_material_extrapolation,

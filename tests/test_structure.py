@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import nickelsim as ns
-from nickelsim.structure import (
+import mattercu as ns
+from mattercu.structure import (
     alpha_fe2o3,
     bilayer_square_lattice,
     la2cuo4,

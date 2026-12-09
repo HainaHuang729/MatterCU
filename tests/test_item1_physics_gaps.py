@@ -5,9 +5,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import nickelsim as ns
-from nickelsim.hamiltonian import HubbardModel, SpinHamiltonian
-from nickelsim.spin import SpinLatticeSimulator
+import mattercu as ns
+from mattercu.hamiltonian import HubbardModel, SpinHamiltonian
+from mattercu.spin import SpinLatticeSimulator
 
 
 def test_hubbard_singlet_and_dwave_pair_correlations() -> None:
@@ -101,8 +101,8 @@ def test_spin_lattice_forces_conservation_and_exchange_striction() -> None:
         data_category="analytical_benchmark",
     )
     # Build 2-site open dimer using 2 sublattices with bond (0, 1, (0,0,0)) along x
-    from nickelsim.hamiltonian import ExchangeBond
-    from nickelsim.structure import Material, Site
+    from mattercu.hamiltonian import ExchangeBond
+    from mattercu.structure import Material, Site
 
     m_pair = Material(
         lattice=np.diag([12.0, 12.0, 12.0]),

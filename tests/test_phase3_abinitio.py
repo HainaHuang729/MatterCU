@@ -8,8 +8,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import nickelsim as ns
-from nickelsim.electronic import (
+import mattercu as ns
+from mattercu.electronic import (
     AbInitioCouplingTable,
     AbInitioPipeline,
     AbInitioWorkflowConfig,
@@ -34,9 +34,9 @@ from nickelsim.electronic import (
     parse_qe_vc_relax_output,
     parse_tb2j_exchange,
 )
-from nickelsim.hamiltonian import ExchangeBond, SpinHamiltonian, relax_ground_state
-from nickelsim.phase import PhaseDiagramEngine
-from nickelsim.rixs import (
+from mattercu.hamiltonian import ExchangeBond, SpinHamiltonian, relax_ground_state
+from mattercu.phase import PhaseDiagramEngine
+from mattercu.rixs import (
     HAS_EDRIXS,
     AtomicRIXSModel,
     EDRIXSConfig,
@@ -48,8 +48,8 @@ from nickelsim.rixs import (
     parse_edrixs_output,
     run_edrixs_spectrum,
 )
-from nickelsim.spectroscopy import LSWTSolver, altermagnetic_magnon_chirality
-from nickelsim.structure import (
+from mattercu.spectroscopy import LSWTSolver, altermagnetic_magnon_chirality
+from mattercu.structure import (
     Material,
     Site,
     alpha_fe2o3,

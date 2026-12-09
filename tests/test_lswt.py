@@ -5,8 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import nickelsim as ns
-from nickelsim.spectroscopy import KPath, LSWTSolver, UnstableMagneticStateError, square_2d_path
+import mattercu as ns
+from mattercu.spectroscopy import KPath, LSWTSolver, UnstableMagneticStateError, square_2d_path
 
 
 def test_1d_fm_chain_exact_dispersion_and_sum_rule() -> None:

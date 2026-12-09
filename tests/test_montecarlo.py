@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-import nickelsim as ns
-from nickelsim.montecarlo import (
+import mattercu as ns
+from mattercu.montecarlo import (
     MonteCarloSimulator,
     estimate_tc_binder_crossing,
     integrated_autocorrelation_time,

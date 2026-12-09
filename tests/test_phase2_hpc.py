@@ -6,15 +6,15 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import nickelsim as ns
-from nickelsim.backends import HAS_JAX, HAS_NUMBA, resolve_backend
-from nickelsim.montecarlo import (
+import mattercu as ns
+from mattercu.backends import HAS_JAX, HAS_NUMBA, resolve_backend
+from mattercu.montecarlo import (
     MonteCarloSimulator,
     ParallelTemperingSimulator,
     estimate_tc_binder_crossing,
     geometric_temperature_ladder,
 )
-from nickelsim.phase import PhaseDiagramEngine, PhaseDiagramResult
+from mattercu.phase import PhaseDiagramEngine, PhaseDiagramResult
 
 
 def test_backend_resolution() -> None:
@@ -124,8 +124,8 @@ def test_phase_diagram_engine_linear_j_scaling_and_hdf5(tmp_path: Path) -> None:
 @pytest.mark.skipif(not HAS_JAX, reason="jax not installed")
 def test_jax_llg_matches_cpu_implicit_midpoint() -> None:
     """Verify JAXLLGSimulator matches CPU Implicit-Midpoint LLG trajectory to < 1e-11."""
-    from nickelsim.backends.jax_backend import JAXLLGSimulator
-    from nickelsim.spin import LLGSimulator
+    from mattercu.backends.jax_backend import JAXLLGSimulator
+    from mattercu.spin import LLGSimulator
 
     ham = ns.SpinHamiltonian.heisenberg_square(J1=10.0, spin=1.0, Kz=-0.5, magnetic_cell="sqrt2")
     rng = np.random.default_rng(7)

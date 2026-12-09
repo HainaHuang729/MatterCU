@@ -1,4 +1,4 @@
-"""Verification tests for the forward RIXS pipeline (`nickelsim.rixs`)."""
+"""Verification tests for the forward RIXS pipeline (`mattercu.rixs`)."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import nickelsim as ns
-from nickelsim.rixs import (
+import mattercu as ns
+from mattercu.rixs import (
     AtomicRIXSModel,
     CollectiveResponse,
     RIXSGeometry,
@@ -21,7 +21,7 @@ from nickelsim.rixs import (
     dipole_transition_dp,
     direct_cluster_kramers_heisenberg_rixs,
 )
-from nickelsim.spectroscopy import LSWTSolver
+from mattercu.spectroscopy import LSWTSolver
 
 
 def test_dipole_and_angular_momentum_algebraic_identities() -> None:

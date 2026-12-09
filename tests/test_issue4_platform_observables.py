@@ -7,9 +7,9 @@ import json
 import numpy as np
 import pytest
 
-import nickelsim as ns
-from nickelsim.cli import main as cli_main
-from nickelsim.rixs.prediction_config import ProvenanceViolationError
+import mattercu as ns
+from mattercu.cli import main as cli_main
+from mattercu.rixs.prediction_config import ProvenanceViolationError
 
 
 def test_platform_contracts_and_blind_anti_leakage(tmp_path) -> None:
