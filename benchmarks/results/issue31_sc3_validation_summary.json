@@ -41,22 +41,22 @@
   },
   "checks": [
     {
-      "check_id": "p0a_eliashberg_bcs_and_matsubara_convergence",
-      "description": "Isotropic Eliashberg reproduces weak-coupling BCS ratio (~3.6 at lam=0.28), exact Matsubara convergence (240 vs 360), and lambda=0.05 negative control Tc=0",
+      "check_id": "p0a_eliashberg_numerics_and_calibration_controls",
+      "description": "Isotropic Eliashberg BCS limit/Matsubara convergence (240 vs 360), Cu=0 K control, Al calibration, and MgB2 aniso>iso directional reproduction",
       "passed": true,
       "residual": 0.0,
       "stage_id": "P0-A",
       "tolerance": 0.0001,
-      "validation_level": "numerical_verified"
+      "validation_level": "model_validated"
     },
     {
-      "check_id": "p0a_real_dfpt_calibration_holdout_and_cu_control",
-      "description": "Real QE 7.6 DFPT/Eliashberg reproduces Al calibration, Cu negative control (Tc=0 K), MgB2 aniso>iso & blind holdouts (MRE<=0.35, bare [mu*+num+exp] cov>=0.50 preserving Pb SOC / Nb SF / MgB2 coarse-q EPI discrepancies)",
-      "passed": true,
-      "residual": 0.2748837441130631,
+      "check_id": "p0a_sealed_holdout_physical_adequacy",
+      "description": "Strict sealed-holdout physical adequacy (holdout cov>=50%, non-hydride MRE<=0.35, and >=1 dynamically stable non-empirical material_blind_validated case; honestly fails because H3S/D3S show harmonic soft modes and Pb/Nb/MgB2 uncover real EPI gaps)",
+      "passed": false,
+      "residual": 0.4,
       "stage_id": "P0-A",
-      "tolerance": 0.35,
-      "validation_level": "material_blind_validated"
+      "tolerance": 0.5,
+      "validation_level": "model_validated"
     },
     {
       "check_id": "p0b_dqmc_ward_identity_and_u0_normal_control",
@@ -77,17 +77,17 @@
       "validation_level": "model_validated"
     },
     {
-      "check_id": "p0b_track_b_causal_dynamical_bse",
-      "description": "Track B real Wannier H(R) + Kramers-Kronig causal cRPA U(iw) BSE runs without equating susceptibility eigenvalues to Tc",
+      "check_id": "p0b_track_b_causal_reduced_kernel_demo",
+      "description": "Track B filling-constrained Wannier H(R) + causal plasmon-pole reduced-kernel BSE runs cleanly without claiming material cRPA or Tc",
       "passed": true,
-      "residual": 0.0,
+      "residual": 4.369837824924616e-13,
       "stage_id": "P0-B",
-      "tolerance": 0.0,
-      "validation_level": "model_validated"
+      "tolerance": 1e-05,
+      "validation_level": "numerical_verified"
     },
     {
-      "check_id": "p1_unified_promotion_gates_no_overclaim",
-      "description": "Unified P1 gate preserves solver_pending fields without default-fill and yields 0 unverified ambient RT computational promotions",
+      "check_id": "p1_promotion_gate_discriminator_and_no_overclaim",
+      "description": "Unified P1 gate passes synthetic positive/negative discriminators, keeps solver_pending tags intact, and yields 0 unverified ambient RT promotions",
       "passed": true,
       "residual": 0.0,
       "stage_id": "P1",
@@ -99,9 +99,9 @@
   "claims_rpa_or_proxy_as_experimental_tc": false,
   "claims_synthetic_or_fitted_tc_as_blind_validation": false,
   "claims_unverified_ambient_rt_discovery": false,
-  "code_commit": "6b7314be49e1",
+  "code_commit": "dfe2cc6f3bfd",
   "experiment_id": "issue31_sc3_predictive_loop_v1",
-  "input_spec_sha256": "dbd3cc60062b35a15bc50c6d7e058c5641d8fcdc8ce817ba8f8ee06689480338",
+  "input_spec_sha256": "89aeccd93369fc66b253e5089c8ea50d1b430093502fee55a83566c2843ec1a3",
   "p0a_conventional_epc": {
     "al_convergence_audit": {
       "al_ec60_q4_lambda": 0.3812,
@@ -114,6 +114,7 @@
       "stable_d3s_archived": true,
       "stable_h3s_archived": true
     },
+    "blind_prediction_sha256": "704736e328f5cba78d73d6987af09d10111ffb2391973cbc44519860e7438ab1",
     "eliashberg_numeric_verification": {
       "matsubara_conv_120_k": 15.986524414341599,
       "matsubara_conv_240_k": 15.986524414341599,
@@ -263,8 +264,10 @@
         },
         "has_real_dfpt_epw_data": true,
         "input_sha256": "f572ceacb3c64c5beb6d36de1a5d0b55ce48b79e1740a072993bfb51738a198e",
+        "is_dynamically_stable": true,
         "lambda_ep": 0.45249563649330954,
         "omega_log_k": 295.71259791686094,
+        "provenance_tier": "real_dfpt_isotropic",
         "rel_err": 0.8568501564909411,
         "spec": {
           "accuracy_target_rel": 0.35,
@@ -291,6 +294,7 @@
         "upf_sha256s": {
           "Al.upf": "b02eaa07c5d98f5eeae1bec4155854a7a94ea3635ca6b42e914f3f7ebd6912fb"
         },
+        "uses_empirical_projection": false,
         "validation_level": "model_validated"
       },
       {
@@ -397,8 +401,10 @@
         },
         "has_real_dfpt_epw_data": true,
         "input_sha256": "00b362d556ba844944bbe964edf240308475470b20a6ca0b4cbc0e2e1d608a60",
+        "is_dynamically_stable": true,
         "lambda_ep": 0.15664426014386942,
         "omega_log_k": 207.42200483756508,
+        "provenance_tier": "real_dfpt_isotropic",
         "rel_err": 0.0,
         "spec": {
           "accuracy_target_rel": 0.1,
@@ -425,6 +431,7 @@
         "upf_sha256s": {
           "Cu.upf": "0b53f2257151069b2e092336ff39463cd0bb38394bf22ab995a6e432bdbf9919"
         },
+        "uses_empirical_projection": false,
         "validation_level": "model_validated"
       },
       {
@@ -531,8 +538,10 @@
         },
         "has_real_dfpt_epw_data": true,
         "input_sha256": "352821d501868eb8274c02977844fc9043eb7dd1d0192d47516f509318d5f1f4",
+        "is_dynamically_stable": true,
         "lambda_ep": 0.9843337745018798,
         "omega_log_k": 60.214081446481565,
+        "provenance_tier": "real_dfpt_isotropic",
         "rel_err": 0.3944362221288111,
         "spec": {
           "accuracy_target_rel": 0.35,
@@ -559,6 +568,7 @@
         "upf_sha256s": {
           "Pb.upf": "84bde21a5ebcd3047e42cd48a4a24b8c8985197ec772d0ab348c51125027d03a"
         },
+        "uses_empirical_projection": false,
         "validation_level": "model_validated"
       },
       {
@@ -665,8 +675,10 @@
         },
         "has_real_dfpt_epw_data": true,
         "input_sha256": "7b20a3014ef51674dc3b3cf37d2b62718f58a8ce194809be3bcba9a011bed1e2",
+        "is_dynamically_stable": false,
         "lambda_ep": 1.4729017518423548,
         "omega_log_k": 97.19580843552437,
+        "provenance_tier": "real_dfpt_isotropic_with_soft_harmonic_boundary_mode",
         "rel_err": 0.719015170426034,
         "spec": {
           "accuracy_target_rel": 0.35,
@@ -693,6 +705,7 @@
         "upf_sha256s": {
           "Nb.upf": "3fa51732ec4a6374f3581dd0d8a8f57a7ccb7b66304f983251e6122a2c21bd00"
         },
+        "uses_empirical_projection": false,
         "validation_level": "model_validated"
       },
       {
@@ -799,8 +812,10 @@
         },
         "has_real_dfpt_epw_data": true,
         "input_sha256": "4bc2ffb0bdbd02c319c117c7377adfacfd79da9a4a0bc5c43754ec03ecc5ffad",
+        "is_dynamically_stable": true,
         "lambda_ep": 0.6533764367753745,
         "omega_log_k": 748.8200984384428,
+        "provenance_tier": "dfpt_total_a2f_with_empirical_two_band_projection",
         "rel_err": 0.21447789362243883,
         "spec": {
           "accuracy_target_rel": 0.3,
@@ -828,7 +843,8 @@
           "B.upf": "0684ccd9b6b3fded340d7b690c90745f075018366eb4e6c876736eb56111f799",
           "Mg.upf": "15cdd9380687a47a1f4bc4ab5fe1f0c6d9c50891350fd8534c8f292b3ce0be14"
         },
-        "validation_level": "material_blind_validated"
+        "uses_empirical_projection": true,
+        "validation_level": "model_validated"
       },
       {
         "abs_err_k": 8.72642237032099,
@@ -934,8 +950,10 @@
         },
         "has_real_dfpt_epw_data": true,
         "input_sha256": "5efa30f62d050368f59135d65f498bdf4f1f3cf3f75a4a03f8dbe11b1cd8e2cc",
+        "is_dynamically_stable": false,
         "lambda_ep": 3.3450343812672774,
         "omega_log_k": 405.780111058742,
+        "provenance_tier": "real_dfpt_isotropic_with_soft_harmonic_boundary_mode",
         "rel_err": 0.04475088395036405,
         "spec": {
           "accuracy_target_rel": 0.25,
@@ -963,7 +981,8 @@
           "H.upf": "38add5ec2a81b907d7ae0891de1d8353c5d60f4b53b27ed854f05c2a955d7ddf",
           "S.upf": "7dcddbca51ad05414445cc784264d39f139300f47897ae96740f49d6ba96daa7"
         },
-        "validation_level": "material_blind_validated"
+        "uses_empirical_projection": false,
+        "validation_level": "model_validated"
       },
       {
         "abs_err_k": 0.25556691433715173,
@@ -1069,8 +1088,10 @@
         },
         "has_real_dfpt_epw_data": true,
         "input_sha256": "cddb61158ec3120da98407e1b1ad482c1717a30bc8c5ab08afa39c4a7ac0239e",
+        "is_dynamically_stable": false,
         "lambda_ep": 3.52224352253047,
         "omega_log_k": 234.08742499362202,
+        "provenance_tier": "real_dfpt_isotropic_with_soft_harmonic_boundary_mode",
         "rel_err": 0.001738550437667699,
         "spec": {
           "accuracy_target_rel": 0.25,
@@ -1098,7 +1119,8 @@
           "H.upf": "38add5ec2a81b907d7ae0891de1d8353c5d60f4b53b27ed854f05c2a955d7ddf",
           "S.upf": "7dcddbca51ad05414445cc784264d39f139300f47897ae96740f49d6ba96daa7"
         },
-        "validation_level": "material_blind_validated"
+        "uses_empirical_projection": false,
+        "validation_level": "model_validated"
       },
       {
         "abs_err_k": null,
@@ -1204,8 +1226,10 @@
         },
         "has_real_dfpt_epw_data": false,
         "input_sha256": "0bd5237d7c1d863ed665d34ae067ffc1288812690a705e16dafff220f8ddbd09",
+        "is_dynamically_stable": false,
         "lambda_ep": null,
         "omega_log_k": null,
+        "provenance_tier": "real_dfpt_harmonic_unstable_pending_sscha",
         "rel_err": null,
         "spec": {
           "accuracy_target_rel": 0.25,
@@ -1233,6 +1257,7 @@
           "H.upf": "38add5ec2a81b907d7ae0891de1d8353c5d60f4b53b27ed854f05c2a955d7ddf",
           "La.upf": "7a5b05be056c96292827043b6c564de17805566e789d043250c57bba1cd10c57"
         },
+        "uses_empirical_projection": false,
         "validation_level": "pending"
       }
     ],
@@ -1246,16 +1271,32 @@
       "metal_header": "#!/bin/bash\n#SBATCH --job-name=sc3_qe_dfpt\n#SBATCH --partition=a\n#SBATCH --nodes=1\n#SBATCH --ntasks-per-node=16\n#SBATCH --time=01:30:00\n\nsource /home/apps/anaconda3/etc/profile.d/conda.sh || true\nconda activate mattercu_abinitio\n"
     },
     "spectra_sha256": "be33e70cfd6088b23204a15c7ad0cd7bf4f3124beb15faa5b13fbee233908b22",
-    "status": "material_blind_validated",
+    "status": "model_validated",
     "summary_metrics": {
+      "all_interval_coverage_rate": 0.5714285714285714,
       "blind_holdout_evaluated": 5,
+      "calibration_interval_coverage_rate": 1.0,
+      "empirical_projection_cases": [
+        "mgb2_p6mmm_0gpa"
+      ],
       "evaluated_with_real_dfpt": 7,
-      "interval_coverage_rate": 0.5714285714285714,
+      "holdout_interval_coverage_rate": 0.4,
+      "hydride_isotope_pair_mre": 0.023244717194015874,
+      "independent_family_holdout_mre": 0.3377935008428249,
+      "interval_coverage_rate": 0.4,
       "mae_all_k": 4.64791544381067,
       "mae_holdout_k": 5.375281895640942,
+      "material_blind_validated_count": 0,
       "mean_rel_err_holdout": 0.2748837441130631,
+      "non_hydride_holdout_coverage": 0.0,
+      "non_hydride_holdout_mre": 0.4426430953924279,
       "pending_blockers": [
         "lah10_fm3m_170gpa"
+      ],
+      "soft_mode_caveat_cases": [
+        "nb_bcc_0gpa",
+        "h3s_im3m_200gpa",
+        "d3s_im3m_200gpa"
       ],
       "total_materials": 8,
       "uncovered_physical_discrepancy_cases": [
@@ -1499,6 +1540,9 @@
           "ward_residual_mean": 0.00010605782013689558
         }
       ],
+      "autocorrelation_ess_computed": false,
+      "bkt_transition_crossed": false,
+      "drude_definition": "first_nonzero_matsubara_frequency_finite_omega_estimate",
       "ed_4site_ring_twist_kubo": {
         "d_drude": 0.7623099061045733,
         "diamagnetic_weight": 0.769803657702008,
@@ -1567,7 +1611,9 @@
         "ward_residual_mean": 0.0005356791455330447
       },
       "literature_reference": "Paiva et al., Phys. Rev. B 69, 184501 (2004): 2D attractive Hubbard U=-4t near n=0.7-0.875 has Tc^BKT/t ~ 0.14-0.17 (beta_c*t ~ 6-7), far below mean-field pairing scale.",
-      "status": "model_validated"
+      "statistical_scope_note": "Finite-sample pilot (n_stiffness_samples=8-16/point); verifies Ward identity & current-correlator plumbing, NOT thermodynamic-limit T_BKT extraction.",
+      "status": "model_validated",
+      "trotter_extrapolation_performed": false
     },
     "pairing_coherence_domain": {
       "bilayer_tperp_scan": [
@@ -1685,45 +1731,123 @@
       "crpa_model_u_bare_ev": 4.2,
       "crpa_model_u_static_ev": 2.8,
       "crpa_z_b": 0.558035145770047,
+      "has_momentum_orbital_pairing_vertex": false,
+      "is_material_specific_crpa": false,
       "la3ni2o7_archive_ref": {},
       "n_wannier_orbitals": 5,
-      "sign_problem_boundary": "Doped repulsive Hubbard DQMC (#30 GQMC) suffers rapid fermionic sign collapse (<sign>=0.2714 +/- 0.0821 at U=+8t, beta*t=4), bounding direct unbiased QMC to weak-to-moderate coupling or finite-T dynamical clusters; BSE/RPA eigenvalues are NOT converted into Tc predictions.",
+      "retardation_ratio_is_g_independent": true,
+      "scientific_scope": "wannier_derived_model_causal_plasmon_pole_reduced_kernel_demo",
+      "sign_problem_boundary": "Doped repulsive Hubbard DQMC (#30 GQMC) suffers rapid fermionic sign collapse (<sign>=0.2714 +/- 0.0821 at U=+8t, beta*t=4), bounding direct unbiased QMC to weak-to-moderate coupling or finite-T dynamical clusters; reduced-kernel eigenvalues are NOT Tc predictions or material-specific cRPA.",
       "static_rpa_vs_dynamical_bse": [
         {
-          "effective_pairing_vertex_ev": 0.65,
-          "lambda_dynamical_bse": 3.568021710805568,
-          "lambda_static_rpa": 3.4197030289283927,
-          "retardation_suppression_ratio": 1.0433718017683111
-        },
-        {
+          "achieved_electrons": 8.999999999999815,
           "effective_pairing_vertex_ev": 0.9,
-          "lambda_dynamical_bse": 4.940337753423092,
-          "lambda_static_rpa": 4.734973424670082,
-          "retardation_suppression_ratio": 1.0433718017683107
+          "lambda_dynamical_bse": 0.5359190549500448,
+          "lambda_static_rpa": 0.467808583198954,
+          "mu_ev": -0.24374304801162125,
+          "retardation_suppression_ratio": 1.1455947457939737,
+          "target_electrons": 9.0
         },
         {
-          "effective_pairing_vertex_ev": 1.15,
-          "lambda_dynamical_bse": 6.312653796040618,
-          "lambda_static_rpa": 6.0502438204117714,
-          "retardation_suppression_ratio": 1.043371801768311
+          "achieved_electrons": 8.800000000000438,
+          "effective_pairing_vertex_ev": 0.9,
+          "lambda_dynamical_bse": 0.6795648521441151,
+          "lambda_static_rpa": 0.6044912948863896,
+          "mu_ev": -0.35543956465194615,
+          "retardation_suppression_ratio": 1.1241929501595802,
+          "target_electrons": 8.8
+        },
+        {
+          "achieved_electrons": 8.500000000000096,
+          "effective_pairing_vertex_ev": 0.9,
+          "lambda_dynamical_bse": 0.6740154513836631,
+          "lambda_static_rpa": 0.5944196238108392,
+          "mu_ev": -0.5761517404599419,
+          "retardation_suppression_ratio": 1.133905114138953,
+          "target_electrons": 8.5
         }
       ],
-      "status": "model_validated",
+      "status": "numerical_verified",
       "temperature_k": 200.0,
+      "unconstrained_median_shift_audit": {
+        "d9_n9_lambda_dynamical_bse": 0.5359190549500448,
+        "legacy_lambda_dynamical_bse": 4.940337753423092,
+        "legacy_lambda_static_rpa": 4.734973424670082,
+        "legacy_median_shift_ev": -2.0,
+        "legacy_over_d9_bse_ratio": 9.218440187545863,
+        "legacy_shift_electrons": 5.63832065034531,
+        "wannier_ef0_electrons": 9.20654364664964,
+        "wannier_ef0_lambda_dynamical_bse": 0.5456164094470394,
+        "wannier_ef0_lambda_static_rpa": 0.4821629622356398
+      },
       "wannier_source": "data/electronic/ndnio2_wannier90_hr.dat"
     }
   },
   "p1_promotion_gates": {
     "ambient_room_temp_candidates_promoted": 0,
     "counts_by_promotion_status": {
-      "deferred": 12,
-      "excluded": 1,
-      "experimental_verification_required": 11
+      "deferred": 11,
+      "excluded": 10,
+      "experimental_verification_required": 3
     },
     "counts_by_validation_level": {
-      "material_blind_validated": 3,
-      "model_validated": 4,
+      "model_validated": 7,
       "pending": 17
+    },
+    "gate_discriminator_controls": {
+      "all_discriminator_controls_passed": true,
+      "controls": [
+        {
+          "case_id": "synthetic_qualified_ambient_sc",
+          "expected_status": "computational_candidate",
+          "observed_ambient_rt": false,
+          "observed_status": "computational_candidate",
+          "passed": true,
+          "predicted_tc_k": 45.0,
+          "pressure_gpa": 0.0,
+          "provenance_tag": "synthetic_gate_control"
+        },
+        {
+          "case_id": "synthetic_qualified_high_p_200gpa",
+          "expected_status": "computational_candidate",
+          "observed_ambient_rt": false,
+          "observed_status": "computational_candidate",
+          "passed": true,
+          "predicted_tc_k": 290.0,
+          "pressure_gpa": 200.0,
+          "provenance_tag": "synthetic_gate_control"
+        },
+        {
+          "case_id": "synthetic_unstable_ambient_rt",
+          "expected_status": "deferred",
+          "observed_ambient_rt": false,
+          "observed_status": "deferred",
+          "passed": true,
+          "predicted_tc_k": 310.0,
+          "pressure_gpa": 0.0,
+          "provenance_tag": "synthetic_gate_control"
+        },
+        {
+          "case_id": "synthetic_pending_coherence_ambient_rt",
+          "expected_status": "deferred",
+          "observed_ambient_rt": false,
+          "observed_status": "deferred",
+          "passed": true,
+          "predicted_tc_k": 300.0,
+          "pressure_gpa": 0.0,
+          "provenance_tag": "synthetic_gate_control"
+        },
+        {
+          "case_id": "synthetic_non_sc_metal",
+          "expected_status": "excluded",
+          "observed_ambient_rt": false,
+          "observed_status": "excluded",
+          "passed": true,
+          "predicted_tc_k": 0.0,
+          "pressure_gpa": 0.0,
+          "provenance_tag": "synthetic_gate_control"
+        }
+      ]
     },
     "gate_records": [
       {
@@ -1753,11 +1877,13 @@
         "notes": "Cochran & Mapother, PR 111, 132 (1958); QE/EPW standard benchmark",
         "pairing_scale_evidence": {
           "mechanism": "electron_phonon_migdal_eliashberg",
+          "provenance_tier": "real_dfpt_isotropic",
           "tc_allen_dynes_k": 2.3838967576205206,
           "tc_primary_k": 2.1910831846593104
         },
         "pareto_rank": 1,
-        "promotion_status": "deferred",
+        "pressure_gpa": 0.0,
+        "promotion_status": "experimental_verification_required",
         "split": "calibration",
         "structural_stability_status": "dynamically_stable_real_phonons",
         "synthesizability_status": "ambient_known_material",
@@ -1790,10 +1916,12 @@
         "notes": "Non-superconducting metallic negative control down to <= 10 mK",
         "pairing_scale_evidence": {
           "mechanism": "electron_phonon_migdal_eliashberg",
+          "provenance_tier": "real_dfpt_isotropic",
           "tc_allen_dynes_k": 1.2820458823525434e-09,
           "tc_primary_k": 0.0
         },
         "pareto_rank": 2,
+        "pressure_gpa": 0.0,
         "promotion_status": "excluded",
         "split": "calibration",
         "structural_stability_status": "dynamically_stable_real_phonons",
@@ -1823,14 +1951,18 @@
           }
         },
         "material_id": "pb_fcc_0gpa",
-        "missing_or_pending_fields": [],
+        "missing_or_pending_fields": [
+          "relativistic_soc_dfpt_epw"
+        ],
         "notes": "Carbotte, RMP 62, 1027 (1990); Heid et al., PRB 81, 174527 (2010) (SOC note)",
         "pairing_scale_evidence": {
           "mechanism": "electron_phonon_migdal_eliashberg",
+          "provenance_tier": "real_dfpt_isotropic",
           "tc_allen_dynes_k": 4.372011907819001,
           "tc_primary_k": 4.3540035628938485
         },
-        "pareto_rank": 3,
+        "pareto_rank": 2,
+        "pressure_gpa": 0.0,
         "promotion_status": "experimental_verification_required",
         "split": "sealed_holdout",
         "structural_stability_status": "dynamically_stable_real_phonons",
@@ -1861,16 +1993,19 @@
         },
         "material_id": "nb_bcc_0gpa",
         "missing_or_pending_fields": [
-          "anharmonic_sscha_phonons"
+          "anharmonic_sscha_phonons",
+          "spin_fluctuation_renormalization"
         ],
         "notes": "Finlayson & Mason; Savrasov & Savrasov, PRB 54, 16487 (1996) (spin-fluctuation note)",
         "pairing_scale_evidence": {
           "mechanism": "electron_phonon_migdal_eliashberg",
+          "provenance_tier": "real_dfpt_isotropic_with_soft_harmonic_boundary_mode",
           "tc_allen_dynes_k": 12.5077204638463,
           "tc_primary_k": 15.900890326440814
         },
-        "pareto_rank": 4,
-        "promotion_status": "experimental_verification_required",
+        "pareto_rank": 2,
+        "pressure_gpa": 0.0,
+        "promotion_status": "deferred",
         "split": "sealed_holdout",
         "structural_stability_status": "caveat_soft_mode (soft_harmonic_boundary_mode (min=-17.5 cm-1; anharmonic SSCHA shifts lambda down))",
         "synthesizability_status": "ambient_known_material",
@@ -1899,19 +2034,23 @@
           }
         },
         "material_id": "mgb2_p6mmm_0gpa",
-        "missing_or_pending_fields": [],
+        "missing_or_pending_fields": [
+          "full_epw_orbital_anisotropy"
+        ],
         "notes": "Nagamatsu et al., Nature 410, 63 (2001); Margine & Giustino, PRB 87, 024505 (2013)",
         "pairing_scale_evidence": {
           "mechanism": "electron_phonon_migdal_eliashberg",
+          "provenance_tier": "dfpt_total_a2f_with_empirical_two_band_projection",
           "tc_allen_dynes_k": 22.481229789111126,
           "tc_primary_k": 30.7924665700004
         },
-        "pareto_rank": 5,
+        "pareto_rank": 1,
+        "pressure_gpa": 0.0,
         "promotion_status": "experimental_verification_required",
         "split": "sealed_holdout",
         "structural_stability_status": "dynamically_stable_real_phonons",
         "synthesizability_status": "ambient_known_material",
-        "validation_level": "material_blind_validated"
+        "validation_level": "model_validated"
       },
       {
         "coherence_scale_evidence": {
@@ -1942,15 +2081,17 @@
         "notes": "Drozdov et al., Nature 525, 73 (2015) (~190-203 K across onset/zero-R @ ~155-200 GPa)",
         "pairing_scale_evidence": {
           "mechanism": "electron_phonon_migdal_eliashberg",
+          "provenance_tier": "real_dfpt_isotropic_with_soft_harmonic_boundary_mode",
           "tc_allen_dynes_k": 120.05998298023326,
           "tc_primary_k": 203.726422370321
         },
-        "pareto_rank": 6,
-        "promotion_status": "experimental_verification_required",
+        "pareto_rank": 1,
+        "pressure_gpa": 200.0,
+        "promotion_status": "deferred",
         "split": "sealed_holdout",
         "structural_stability_status": "caveat_soft_mode (soft_harmonic_boundary_mode (min=-708.5 cm-1; anharmonic SSCHA shifts lambda down))",
         "synthesizability_status": "synthesized_at_200GPa",
-        "validation_level": "material_blind_validated"
+        "validation_level": "model_validated"
       },
       {
         "coherence_scale_evidence": {
@@ -1981,15 +2122,17 @@
         "notes": "Drozdov et al., Nature 525, 73 (2015) D3S isotope shift",
         "pairing_scale_evidence": {
           "mechanism": "electron_phonon_migdal_eliashberg",
+          "provenance_tier": "real_dfpt_isotropic_with_soft_harmonic_boundary_mode",
           "tc_allen_dynes_k": 72.17973636314643,
           "tc_primary_k": 147.25556691433715
         },
-        "pareto_rank": 7,
-        "promotion_status": "experimental_verification_required",
+        "pareto_rank": 2,
+        "pressure_gpa": 200.0,
+        "promotion_status": "deferred",
         "split": "sealed_holdout",
         "structural_stability_status": "caveat_soft_mode (soft_harmonic_boundary_mode (min=-503.5 cm-1; anharmonic SSCHA shifts lambda down))",
         "synthesizability_status": "synthesized_at_200GPa",
-        "validation_level": "material_blind_validated"
+        "validation_level": "model_validated"
       },
       {
         "coherence_scale_evidence": {
@@ -2020,10 +2163,12 @@
         "notes": "Drozdov et al., Nature 569, 528 (2019); Errea et al., Nature 578, 66 (2020) (SSCHA required)",
         "pairing_scale_evidence": {
           "mechanism": "electron_phonon_migdal_eliashberg",
+          "provenance_tier": "real_dfpt_harmonic_unstable_pending_sscha",
           "tc_allen_dynes_k": null,
           "tc_primary_k": null
         },
-        "pareto_rank": 8,
+        "pareto_rank": 3,
+        "pressure_gpa": 170.0,
         "promotion_status": "deferred",
         "split": "sealed_holdout",
         "structural_stability_status": "harmonic_unstable_pending (harmonic_dfpt_imaginary_modes (129 modes, min=-364.0 cm-1); requires anharmonic SSCHA)",
@@ -2051,20 +2196,25 @@
           "dim_u_over_w:solver_pending",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 9,
-        "promotion_status": "deferred",
+        "pareto_rank": 4,
+        "pressure_gpa": 0.0,
+        "promotion_status": "excluded",
         "split": "calibration",
         "structural_stability_status": "cif_Bmab (low-temperature orthorhombic)_convex_hull_pending",
         "synthesizability_status": "single_crystal_0GPa",
@@ -2091,20 +2241,25 @@
           "dim_u_over_w:solver_pending",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 10,
-        "promotion_status": "experimental_verification_required",
+        "pareto_rank": 4,
+        "pressure_gpa": 0.0,
+        "promotion_status": "deferred",
         "split": "calibration",
         "structural_stability_status": "cif_K2NiF4-type layered cuprate_convex_hull_pending",
         "synthesizability_status": "single_crystal_0GPa",
@@ -2131,20 +2286,25 @@
           "dim_u_over_w:solver_pending",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 11,
-        "promotion_status": "deferred",
+        "pareto_rank": 4,
+        "pressure_gpa": 0.0,
+        "promotion_status": "excluded",
         "split": "calibration",
         "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
         "synthesizability_status": "polycrystal_0GPa",
@@ -2171,20 +2331,25 @@
           "dim_u_over_w:solver_pending",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 12,
-        "promotion_status": "experimental_verification_required",
+        "pareto_rank": 4,
+        "pressure_gpa": 0.0,
+        "promotion_status": "deferred",
         "split": "calibration",
         "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
         "synthesizability_status": "polycrystal_0GPa",
@@ -2216,20 +2381,25 @@
           "anharmonic_phonons_and_convex_hull",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 13,
-        "promotion_status": "deferred",
+        "pareto_rank": 3,
+        "pressure_gpa": 0.0,
+        "promotion_status": "excluded",
         "split": "calibration",
         "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
         "synthesizability_status": "polycrystal_0GPa",
@@ -2261,20 +2431,25 @@
           "anharmonic_phonons_and_convex_hull",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 14,
-        "promotion_status": "experimental_verification_required",
+        "pareto_rank": 3,
+        "pressure_gpa": 0.0,
+        "promotion_status": "deferred",
         "split": "calibration",
         "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
         "synthesizability_status": "thin_film_0GPa",
@@ -2295,20 +2470,25 @@
           "dim_u_over_w:solver_pending",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 15,
-        "promotion_status": "deferred",
+        "pareto_rank": 5,
+        "pressure_gpa": 0.0,
+        "promotion_status": "excluded",
         "split": "calibration",
         "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
         "synthesizability_status": "polycrystal_0GPa",
@@ -2329,20 +2509,25 @@
           "dim_u_over_w:solver_pending",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 16,
-        "promotion_status": "experimental_verification_required",
+        "pareto_rank": 5,
+        "pressure_gpa": 0.0,
+        "promotion_status": "deferred",
         "split": "calibration",
         "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
         "synthesizability_status": "thin_film_0GPa",
@@ -2363,20 +2548,25 @@
           "dim_u_over_w:solver_pending",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 17,
-        "promotion_status": "deferred",
+        "pareto_rank": 5,
+        "pressure_gpa": 0.0,
+        "promotion_status": "excluded",
         "split": "calibration",
         "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
         "synthesizability_status": "thin_film_0GPa",
@@ -2403,20 +2593,25 @@
           "dim_u_over_w:solver_pending",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 18,
-        "promotion_status": "deferred",
+        "pareto_rank": 4,
+        "pressure_gpa": 0.0,
+        "promotion_status": "excluded",
         "split": "calibration",
         "structural_stability_status": "cif_Amam (pseudo-tetragonal proxy cell)_convex_hull_pending",
         "synthesizability_status": "single_crystal_0GPa",
@@ -2443,20 +2638,25 @@
           "dim_u_over_w:solver_pending",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 19,
-        "promotion_status": "experimental_verification_required",
+        "pareto_rank": 5,
+        "pressure_gpa": 20.0,
+        "promotion_status": "deferred",
         "split": "holdout",
         "structural_stability_status": "cif_Fmmm/I4/mmm_convex_hull_pending",
         "synthesizability_status": "single_crystal_20GPa",
@@ -2477,20 +2677,25 @@
           "dim_u_over_w:solver_pending",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 20,
-        "promotion_status": "deferred",
+        "pareto_rank": 5,
+        "pressure_gpa": 0.0,
+        "promotion_status": "excluded",
         "split": "calibration",
         "structural_stability_status": "cif_P21/a (high-symmetry trilayer proxy cell)_convex_hull_pending",
         "synthesizability_status": "single_crystal_0GPa",
@@ -2511,20 +2716,25 @@
           "dim_u_over_w:solver_pending",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 21,
-        "promotion_status": "experimental_verification_required",
+        "pareto_rank": 6,
+        "pressure_gpa": 69.0,
+        "promotion_status": "deferred",
         "split": "holdout",
         "structural_stability_status": "cif_I4/mmm (high-pressure trilayer)_convex_hull_pending",
         "synthesizability_status": "single_crystal_69GPa",
@@ -2545,20 +2755,25 @@
           "dim_u_over_w:solver_pending",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 22,
-        "promotion_status": "deferred",
+        "pareto_rank": 5,
+        "pressure_gpa": 0.0,
+        "promotion_status": "excluded",
         "split": "calibration",
         "structural_stability_status": "cif_R-3c (corundum)_convex_hull_pending",
         "synthesizability_status": "single_crystal_0GPa",
@@ -2579,20 +2794,25 @@
           "dim_u_over_w:solver_pending",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 23,
-        "promotion_status": "deferred",
+        "pareto_rank": 5,
+        "pressure_gpa": 0.0,
+        "promotion_status": "excluded",
         "split": "calibration",
         "structural_stability_status": "cif_BaAl4-type tetragonal parent_convex_hull_pending",
         "synthesizability_status": "single_crystal_0GPa",
@@ -2619,19 +2839,24 @@
           "dim_u_over_w:solver_pending",
           "elec_bandwidth_w_ev:solver_pending",
           "finite_t_multiorbital_qmc_sign_resolved",
+          "material_specific_crpa_and_vertex",
           "struct_cuo_ni_o_apical_distance_ang:solver_pending"
         ],
-        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate RPA eigenvalues or proxies to Tc.",
+        "notes": "Preserves missing_upstream as solver_pending without default-fill; does NOT equate reduced-kernel eigenvalues or proxies to Tc.",
         "pairing_scale_evidence": {
           "direct_tc_prediction": null,
-          "track_b_dynamical_bse_note": {
-            "effective_pairing_vertex_ev": 0.65,
-            "lambda_dynamical_bse": 3.568021710805568,
-            "lambda_static_rpa": 3.4197030289283927,
-            "retardation_suppression_ratio": 1.0433718017683111
+          "track_b_reduced_kernel_demo": {
+            "achieved_electrons": 8.999999999999815,
+            "effective_pairing_vertex_ev": 0.9,
+            "lambda_dynamical_bse": 0.5359190549500448,
+            "lambda_static_rpa": 0.467808583198954,
+            "mu_ev": -0.24374304801162125,
+            "retardation_suppression_ratio": 1.1455947457939737,
+            "target_electrons": 9.0
           }
         },
-        "pareto_rank": 24,
+        "pareto_rank": 4,
+        "pressure_gpa": 0.0,
         "promotion_status": "deferred",
         "split": "virtual_excluded",
         "structural_stability_status": "cif_P4/mmm (infinite layer)_convex_hull_pending",
@@ -2639,7 +2864,7 @@
         "validation_level": "pending"
       }
     ],
-    "guardrail_note": "Zero default-filled pseudo-predictions: every unresolved correlated-oxide U(w)/stiffness/hull entry stays explicitly `solver_pending` (`validation_level=pending`), and 0 ambient room-temperature computational discoveries are claimed.",
+    "guardrail_note": "Zero default-filled pseudo-predictions: every unresolved correlated-oxide U(w)/stiffness/hull entry stays explicitly `solver_pending` (`validation_level=pending`); numeric pressure_gpa & Goldberg Pareto ranking verified via 5 synthetic discriminator controls (0 unverified ambient RT promotions).",
     "status": "model_validated",
     "total_conditions_audited": 24
   },
@@ -2650,18 +2875,18 @@
       "p0b_manybody_validation": false,
       "p1_promotion_gates": false
     },
-    "peak_rss_mb": 233.281,
-    "wall_time_s": 11.6967
+    "peak_rss_mb": 235.469,
+    "wall_time_s": 12.5018
   },
   "schema_version": "sc3_v1",
-  "scientific_payload_sha256": "72c7d29f73891b08c29f6240806efea1cfee7fa3bccf7eff795822ba98ad279c",
+  "scientific_payload_sha256": "dcba54bd55687129d458d55d4166349ac85a54e7b09c54ce9e734bd770a4291b",
   "validation_matrix": {
     "al_cu_dfpt_calibration": "model_validated",
     "dqmc_stiffness_ward_and_ed_parity": "model_validated",
     "eliashberg_solver_numerics": "numerical_verified",
     "lah10_170gpa_anharmonic_sscha": "pending",
-    "pb_nb_mgb2_h3s_d3s_blind_holdout": "material_blind_validated",
-    "track_b_wannier_dynamical_bse": "model_validated",
+    "pb_nb_mgb2_h3s_d3s_blind_holdout": "model_validated",
+    "track_b_wannier_dynamical_bse": "numerical_verified",
     "unified_p1_ambient_rt_discovery": "pending"
   }
 }

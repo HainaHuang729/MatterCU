@@ -91,16 +91,20 @@ def plot_sc3_validation_figure(payload: dict, out_path: Path, spectra_path: Path
     ax.legend(fontsize=7.2, loc="upper left")
     m_sum = p0a["summary_metrics"]
     pend = ", ".join(m_sum["pending_blockers"]) or "none"
+    n_hold = int(m_sum["blind_holdout_evaluated"])
+    n_hold_cov = int(round(m_sum["holdout_interval_coverage_rate"] * n_hold))
     ax.text(
-        0.34,
+        0.31,
         0.04,
         (
-            f"Holdout MRE: {100.0 * m_sum['mean_rel_err_holdout']:.1f}%\n"
-            f"Interval cov: {100.0 * m_sum['interval_coverage_rate']:.0f}%\n"
-            f"Blocker pending: {pend}"
+            f"Holdout MRE: {100.0 * m_sum['mean_rel_err_holdout']:.1f}% | "
+            f"Non-H: {100.0 * m_sum['non_hydride_holdout_mre']:.1f}%\n"
+            f"Holdout cov: {100.0 * m_sum['holdout_interval_coverage_rate']:.0f}% ({n_hold_cov}/{n_hold}); "
+            f"All: {100.0 * m_sum['all_interval_coverage_rate']:.1f}%\n"
+            f"Blind-val: {m_sum['material_blind_validated_count']} | Pending: {pend}"
         ),
         transform=ax.transAxes,
-        fontsize=7.1,
+        fontsize=6.7,
         bbox={"boxstyle": "round,pad=0.28", "facecolor": "#f7f7f7", "edgecolor": "#cccccc"},
     )
 
@@ -240,16 +244,16 @@ def plot_sc3_validation_figure(payload: dict, out_path: Path, spectra_path: Path
     ax.legend(h1 + h2, l1 + l2, fontsize=7.0, loc="center right")
     bse_row = p0b["track_b_bse"]["static_rpa_vs_dynamical_bse"][0]
     ax.text(
-        0.38,
+        0.33,
         0.04,
         (
-            f"Track B NdNiO2 (W90+cRPA):\n"
+            f"Track B NdNiO2 (d^9 n={bse_row['achieved_electrons']:.1f}, reduced kernel):\n"
             f"$\\lambda_{{\\mathrm{{RPA}}}}={bse_row['lambda_static_rpa']:.2f}$, "
             f"$\\lambda_{{\\mathrm{{BSE}}}}={bse_row['lambda_dynamical_bse']:.2f}$\n"
-            "(not converted to Tc)"
+            "(not material cRPA; not Tc)"
         ),
         transform=ax.transAxes,
-        fontsize=6.9,
+        fontsize=6.6,
         bbox={"boxstyle": "round,pad=0.25", "facecolor": "#f7f7f7", "edgecolor": "#cccccc"},
     )
 
@@ -276,7 +280,11 @@ def plot_sc3_validation_figure(payload: dict, out_path: Path, spectra_path: Path
         ax.text(w_b + 0.2, b.get_y() + b.get_height() / 2.0, str(w_b), va="center", fontsize=7.4)
     ax.set_xlabel("Audited conditions count")
     ax.set_xlim(0.0, max(lvl_vals + promo_vals) + 3.0)
-    ax.set_title(r"(f) P1 Promotion Gates (ambient RT promoted = 0)")
+    n_disc_ok = sum(1 for c in p1["gate_discriminator_controls"]["controls"] if c["passed"])
+    n_disc_tot = len(p1["gate_discriminator_controls"]["controls"])
+    ax.set_title(
+        f"(f) P1 Gates ({n_disc_ok}/{n_disc_tot} discrim. pass; {p1['ambient_room_temp_candidates_promoted']} RT promoted)"
+    )
     ax.grid(alpha=0.3, axis="x")
     ax.legend(fontsize=7.2, loc="lower right")
 

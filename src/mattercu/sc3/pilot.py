@@ -38,7 +38,17 @@ except ImportError:  # pragma: no cover
 
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
+_DEFAULT_MANIFEST_PATH = _REPO_ROOT / "data/sc3_epc/sc3_epc_manifest.json"
+_DEFAULT_SPECTRA_PATH = _REPO_ROOT / "data/sc3_epc/a2f_spectra.json"
 _DEFAULT_L12_PATH = _REPO_ROOT / "data/sc3_epc/l12_dqmc_phy.json"
+_DEFAULT_W90_PATH = _REPO_ROOT / "data/electronic/ndnio2_wannier90_hr.dat"
+_SC3_CODE_PATHS = (
+    _REPO_ROOT / "src/mattercu/contracts/sc3.py",
+    _REPO_ROOT / "src/mattercu/sc3/conventional.py",
+    _REPO_ROOT / "src/mattercu/sc3/manybody.py",
+    _REPO_ROOT / "src/mattercu/sc3/promotion.py",
+    _REPO_ROOT / "src/mattercu/sc3/pilot.py",
+)
 
 
 def _resolve_git_commit() -> str:
@@ -142,31 +152,45 @@ def _build_checks_and_matrix(
     ed_st = fss["ed_4site_ring_twist_kubo"]
     twist_kubo_err = abs(ed_st["ds_twist"] - ed_st["ds_kubo"])
 
+    bse_rows = p0b["track_b_bse"]["static_rpa_vs_dynamical_bse"]
+    max_fill_err = max(abs(r["achieved_electrons"] - r["target_electrons"]) for r in bse_rows)
+    p0a_sum = p0a["summary_metrics"]
+    disc = p1["gate_discriminator_controls"]
+
     checks = (
         SC3StageCheck(
-            check_id="p0a_eliashberg_bcs_and_matsubara_convergence",
+            check_id="p0a_eliashberg_numerics_and_calibration_controls",
             stage_id="P0-A",
-            validation_level="numerical_verified",
-            description="Isotropic Eliashberg reproduces weak-coupling BCS ratio (~3.6 at lam=0.28), exact Matsubara convergence (240 vs 360), and lambda=0.05 negative control Tc=0",
+            validation_level="model_validated",
+            description=(
+                "Isotropic Eliashberg BCS limit/Matsubara convergence (240 vs 360), Cu=0 K control, "
+                "Al calibration, and MgB2 aniso>iso directional reproduction"
+            ),
             passed=num["matsubara_rel_diff_240_vs_360"] <= 1e-4
             and abs(num["weak_coupling_bcs_ratio"] - 3.6) <= 0.25
-            and num["subthreshold_zero_ctrl_tc_k"] == 0.0,
+            and num["subthreshold_zero_ctrl_tc_k"] == 0.0
+            and (cu_tc == 0.0)
+            and (al_tc is not None and 0.5 <= al_tc <= 2.5)
+            and (mgb2_ani is not None and mgb2_iso is not None and mgb2_ani > mgb2_iso),
             tolerance=1e-4,
             residual=float(num["matsubara_rel_diff_240_vs_360"]),
         ),
         SC3StageCheck(
-            check_id="p0a_real_dfpt_calibration_holdout_and_cu_control",
+            check_id="p0a_sealed_holdout_physical_adequacy",
             stage_id="P0-A",
-            validation_level="material_blind_validated",
-            description="Real QE 7.6 DFPT/Eliashberg reproduces Al calibration, Cu negative control (Tc=0 K), MgB2 aniso>iso & blind holdouts (MRE<=0.35, bare [mu*+num+exp] cov>=0.50 preserving Pb SOC / Nb SF / MgB2 coarse-q EPI discrepancies)",
-            passed=(cu_tc == 0.0)
-            and (al_tc is not None and 0.5 <= al_tc <= 2.5)
-            and (mgb2_ani is not None and mgb2_iso is not None and mgb2_ani > mgb2_iso)
-            and p0a["summary_metrics"]["blind_holdout_evaluated"] >= 5
-            and p0a["summary_metrics"]["mean_rel_err_holdout"] <= 0.35
-            and p0a["summary_metrics"]["interval_coverage_rate"] >= 0.50,
-            tolerance=0.35,
-            residual=float(p0a["summary_metrics"]["mean_rel_err_holdout"]),
+            validation_level="model_validated",
+            description=(
+                "Strict sealed-holdout physical adequacy (holdout cov>=50%, non-hydride MRE<=0.35, "
+                "and >=1 dynamically stable non-empirical material_blind_validated case; honestly fails "
+                "because H3S/D3S show harmonic soft modes and Pb/Nb/MgB2 uncover real EPI gaps)"
+            ),
+            passed=p0a_sum["blind_holdout_evaluated"] >= 5
+            and p0a_sum["mean_rel_err_holdout"] <= 0.35
+            and p0a_sum["non_hydride_holdout_mre"] <= 0.35
+            and p0a_sum["holdout_interval_coverage_rate"] >= 0.50
+            and p0a_sum["material_blind_validated_count"] >= 1,
+            tolerance=0.50,
+            residual=float(p0a_sum["holdout_interval_coverage_rate"]),
         ),
         SC3StageCheck(
             check_id="p0b_dqmc_ward_identity_and_u0_normal_control",
@@ -193,24 +217,27 @@ def _build_checks_and_matrix(
             residual=float(half_shiba_diff),
         ),
         SC3StageCheck(
-            check_id="p0b_track_b_causal_dynamical_bse",
+            check_id="p0b_track_b_causal_reduced_kernel_demo",
             stage_id="P0-B",
-            validation_level="model_validated",
-            description="Track B real Wannier H(R) + Kramers-Kronig causal cRPA U(iw) BSE runs without equating susceptibility eigenvalues to Tc",
+            validation_level="numerical_verified",
+            description="Track B filling-constrained Wannier H(R) + causal plasmon-pole reduced-kernel BSE runs cleanly without claiming material cRPA or Tc",
             passed=p0b["track_b_bse"]["causality_verified"] is True
             and p0b["track_b_bse"]["claims_eigenvalue_is_tc"] is False
-            and len(p0b["track_b_bse"]["static_rpa_vs_dynamical_bse"]) == 3,
-            tolerance=0.0,
-            residual=0.0,
+            and p0b["track_b_bse"]["is_material_specific_crpa"] is False
+            and len(bse_rows) == 3
+            and max_fill_err <= 1e-5,
+            tolerance=1e-5,
+            residual=float(max_fill_err),
         ),
         SC3StageCheck(
-            check_id="p1_unified_promotion_gates_no_overclaim",
+            check_id="p1_promotion_gate_discriminator_and_no_overclaim",
             stage_id="P1",
             validation_level="model_validated",
-            description="Unified P1 gate preserves solver_pending fields without default-fill and yields 0 unverified ambient RT computational promotions",
+            description="Unified P1 gate passes synthetic positive/negative discriminators, keeps solver_pending tags intact, and yields 0 unverified ambient RT promotions",
             passed=p1["ambient_room_temp_candidates_promoted"] == 0
             and p1["total_conditions_audited"] >= 15
-            and p1["counts_by_validation_level"].get("pending", 0) >= 1,
+            and p1["counts_by_validation_level"].get("pending", 0) >= 1
+            and disc["all_discriminator_controls_passed"] is True,
             tolerance=0.0,
             residual=0.0,
         ),
@@ -220,9 +247,9 @@ def _build_checks_and_matrix(
         "eliashberg_solver_numerics": "numerical_verified",
         "dqmc_stiffness_ward_and_ed_parity": "model_validated",
         "al_cu_dfpt_calibration": "model_validated",
-        "pb_nb_mgb2_h3s_d3s_blind_holdout": "material_blind_validated",
+        "pb_nb_mgb2_h3s_d3s_blind_holdout": "model_validated",
         "lah10_170gpa_anharmonic_sscha": "pending",
-        "track_b_wannier_dynamical_bse": "model_validated",
+        "track_b_wannier_dynamical_bse": "numerical_verified",
         "unified_p1_ambient_rt_discovery": "pending",
     }
     return checks, matrix
@@ -278,15 +305,22 @@ def run_issue31_sc3_validation_pilot(
 ) -> SC3ValidationReport:
     """Run full bounded Issue #31 SC3 predictive loop validation across P0-A, P0-B, and P1."""
     audit = audit_sc3_capabilities()
+    m_file = _DEFAULT_MANIFEST_PATH if manifest_path is None else Path(manifest_path)
+    s_file = _DEFAULT_SPECTRA_PATH if spectra_path is None else Path(spectra_path)
     l12_file = _DEFAULT_L12_PATH if l12_path is None else Path(l12_path)
     ext_l12 = json.loads(l12_file.read_text(encoding="utf-8")) if l12_file.exists() else None
 
+    from mattercu.contracts.hashing import canonical_hash, file_hash
+
     plan_tag_seed = {
-        "schema": "sc3_v1",
+        "schema": "sc3_v2",
         "mu_star": 0.10,
-        "has_l12": l12_file.exists(),
+        "manifest_sha256": file_hash(m_file) if m_file.exists() else None,
+        "spectra_sha256": file_hash(s_file) if s_file.exists() else None,
+        "l12_sha256": file_hash(l12_file) if l12_file.exists() else None,
+        "w90_sha256": file_hash(_DEFAULT_W90_PATH) if _DEFAULT_W90_PATH.exists() else None,
+        "code_sha256": {p.name: file_hash(p) for p in _SC3_CODE_PATHS if p.exists()},
     }
-    from mattercu.contracts.hashing import canonical_hash
 
     spec_sha = canonical_hash(plan_tag_seed)
     plan_tag = f"issue31_sc3_{spec_sha[:16]}"
@@ -355,6 +389,15 @@ def render_sc3_journal_section(report: SC3ValidationReport) -> str:
     fss = report.p0b_manybody_validation["dqmc_fss"]
     max_w_int = max(r["ward_residual_mean"] for r in fss["attractive_fss_stiffness"])
     p1 = report.p1_promotion_gates
+    n_checks_pass = sum(1 for c in report.checks if c.passed)
+    n_checks_tot = len(report.checks)
+    n_hold = int(p0a_sum["blind_holdout_evaluated"])
+    n_hold_cov = int(round(p0a_sum["holdout_interval_coverage_rate"] * n_hold))
+    n_all_eval = int(p0a_sum["evaluated_with_real_dfpt"])
+    n_all_cov = int(round(p0a_sum["all_interval_coverage_rate"] * n_all_eval))
+    bse0 = report.p0b_manybody_validation["track_b_bse"]["static_rpa_vs_dynamical_bse"][0]
+    disc_ok = sum(1 for c in p1["gate_discriminator_controls"]["controls"] if c["passed"])
+    disc_tot = len(p1["gate_discriminator_controls"]["controls"])
 
     lines = [
         "",
@@ -362,13 +405,13 @@ def render_sc3_journal_section(report: SC3ValidationReport) -> str:
         "",
         "# MatterCU SC3 Predictive Superconductivity Loop — Issue #31 (`P0-A`, `P0-B`, `P1`)",
         "",
-        f"> **Experiment ID**: `{report.experiment_id}` · **Sealed Scientific SHA-256**: `{report.scientific_payload_sha256}`",
-        "> **Epistemic Bounds**: fixed $\\mu^*=0.10$ (`[0.10, 0.13]` band, zero target-$T_c$ fitting), `0` unverified ambient-RT promotions, real QE 7.6 DFPT/EPW archives (`phy-gpus`).",
+        f"> **Experiment ID**: `{report.experiment_id}` · **Sealed Scientific SHA-256**: `{report.scientific_payload_sha256}` · **Stage Checks**: `{n_checks_pass}/{n_checks_tot}`",
+        "> **Epistemic Bounds**: decoupled target-blind prediction (`mu*=0.10`, `[0.10, 0.13]` band), `0` unverified ambient-RT promotions, strict soft-mode & empirical-projection gating (`material_blind_validated = 0`).",
         "",
         "## Quantitative Summary (`P0-A` / `P0-B` / `P1`)",
-        f"- **P0-A Real QE 7.6 Conventional EPC**: `{p0a_sum['evaluated_with_real_dfpt']}/{p0a_sum['total_materials']}` materials evaluated from live `phy-gpus` DFPT/EPW (`Al`, `Cu=0 K ctrl`, `Pb`, `Nb`, `MgB2`, `H3S`, `D3S`; `LaH10` tagged `pending` for harmonic/anharmonic SSCHA blocker); blind holdout mean relative error `{p0a_sum['mean_rel_err_holdout']:.3f}` (MAE `{p0a_sum['mae_holdout_k']:.2f} K`), interval coverage `{p0a_sum['interval_coverage_rate']:.2%}`; `MgB2` anisotropic (`{recs['mgb2_p6mmm_0gpa']['tc_aniso_eliashberg_k']:.2f} K`) vs isotropic (`{recs['mgb2_p6mmm_0gpa']['tc_iso_eliashberg_k']:.2f} K`).",
-        f"- **P0-B Fermionic DQMC Stiffness & Track B BSE**: Ward residual `<= {max_w_int:.4f}` across $L=4,6,8,12$ attractive Hubbard, `U=0` `8x8` normal control $D_s \\to 0$ with $D_{{\\mathrm{{Drude}}}} > 0$, fixed-$t$ counterexamples preserved (`|U|/t=1->4` vs `6->16`), and causal Wannier $U(i\\nu_n)$ BSE verified without $T_c$ overclaim.",
-        f"- **P1 Unified Promotion Gates**: `{p1['total_conditions_audited']}` conditions audited preserving explicit `solver_pending` tags (`ambient_room_temp_candidates_promoted = {p1['ambient_room_temp_candidates_promoted']}`).",
+        f"- **P0-A Real QE 7.6 Conventional EPC**: `{n_all_eval}/{p0a_sum['total_materials']}` materials evaluated from live `phy-gpus` DFPT/EPW (`Al`, `Cu=0 K ctrl`, `Pb`, `Nb`, `MgB2`, `H3S`, `D3S`; `LaH10` `pending` on anharmonic SSCHA); pure blind holdout MRE `{p0a_sum['mean_rel_err_holdout']:.4f}` (non-hydride `{p0a_sum['non_hydride_holdout_mre']:.4f}`, independent-family `{p0a_sum['independent_family_holdout_mre']:.4f}`, MAE `{p0a_sum['mae_holdout_k']:.2f} K`), holdout coverage `{p0a_sum['holdout_interval_coverage_rate']:.1%}` (`{n_hold_cov}/{n_hold}`) vs all `{p0a_sum['all_interval_coverage_rate']:.2%}` (`{n_all_cov}/{n_all_eval}`); `material_blind_validated_count = {p0a_sum['material_blind_validated_count']}` (`H3S`/`D3S` gated by harmonic soft modes, `MgB2` gated by empirical coarse-q projection); `MgB2` anisotropic (`{recs['mgb2_p6mmm_0gpa']['tc_aniso_eliashberg_k']:.2f} K`) vs isotropic (`{recs['mgb2_p6mmm_0gpa']['tc_iso_eliashberg_k']:.2f} K`).",
+        f"- **P0-B Fermionic DQMC Stiffness & Track B BSE**: Ward residual `<= {max_w_int:.4f}` across $L=4,6,8,12$ attractive Hubbard, `U=0` `8x8` normal control $D_s \\to 0$ with $D_{{\\mathrm{{Drude}}}} > 0$ (`trotter_extrapolation_performed = False`, `bkt_transition_crossed = False`), fixed-$t$ counterexamples preserved (`|U|/t=1->4` vs `6->16`), and filling-constrained Wannier reduced-kernel BSE (`NdNiO2` $d^9$ `n={bse0['achieved_electrons']:.1f}`, `lambda_RPA={bse0['lambda_static_rpa']:.3f}` -> `lambda_BSE={bse0['lambda_dynamical_bse']:.3f}`, scoped `numerical_verified`).",
+        f"- **P1 Unified Promotion Gates**: `{p1['total_conditions_audited']}` real/virtual conditions audited (`solver_pending` preserved, `ambient_room_temp_candidates_promoted = {p1['ambient_room_temp_candidates_promoted']}`) plus `{disc_ok}/{disc_tot}` synthetic positive/negative gate discriminator controls passing.",
         "",
     ]
     return "\n".join(lines)

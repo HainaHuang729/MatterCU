@@ -233,20 +233,32 @@ def _build_epi_budget(
     return payload
 
 
-def run_p0a_conventional_benchmarks(
+def _collect_blind_material_order() -> tuple[str, ...]:
+    """Preregistered material IDs evaluated blindly from archived QE spectra (no experimental targets)."""
+    return (
+        "al_fcc_0gpa",
+        "cu_fcc_0gpa",
+        "pb_fcc_0gpa",
+        "nb_bcc_0gpa",
+        "mgb2_p6mmm_0gpa",
+        "h3s_im3m_200gpa",
+        "d3s_im3m_200gpa",
+        "lah10_fm3m_170gpa",
+    )
+
+
+def predict_conventional_epc_blind(
     *,
     manifest_path: Path | None = None,
     spectra_path: Path | None = None,
     mu_star_default: float = 0.10,
     mu_star_band: tuple[float, float] = (0.10, 0.13),
 ) -> dict[str, Any]:
-    """Execute P0-A blind conventional benchmark suite strictly from archived real QE 7.6 DFPT/EPW runs."""
+    """Generate frozen conventional EPC Tc predictions strictly without reading experimental Tc targets."""
     m_path = _DEFAULT_MANIFEST_PATH if manifest_path is None else Path(manifest_path)
     s_path = _DEFAULT_SPECTRA_PATH if spectra_path is None else Path(spectra_path)
 
     numerics = verify_eliashberg_numerics()
-    specs = default_sc3_material_specs()
-
     if not m_path.exists() or not s_path.exists():
         raise FileNotFoundError(
             f"Missing real QE DFPT/EPW benchmark data ({m_path}, {s_path}); "
@@ -258,10 +270,7 @@ def run_p0a_conventional_benchmarks(
     manifest_sha = file_hash(m_path)
     spectra_sha = file_hash(s_path)
 
-    records: list[SC3EPCBenchmarkRecord] = []
-    convergence_audit: dict[str, Any] = manifest.get("convergence_audits", {})
-
-    # Compute numerical convergence drift on Al if dual runs (ec60/q4 vs ec80/q6) are archived
+    convergence_audit: dict[str, Any] = dict(manifest.get("convergence_audits", {}))
     al_conv_tc: dict[str, float] = {}
     if "al_ec60_q4" in spectra and "al_ec80_q6" in spectra:
         for key in ("al_ec60_q4", "al_ec80_q6"):
@@ -271,51 +280,42 @@ def run_p0a_conventional_benchmarks(
             al_conv_tc[key] = float(res_k["tc_iso_eliashberg_k"])
     al_num_diff_k = abs(al_conv_tc["al_ec80_q6"] - al_conv_tc["al_ec60_q4"]) if len(al_conv_tc) == 2 else 0.35
 
-    for spec in specs:
-        entry = manifest["materials"].get(spec.material_id, {})
+    predictions: dict[str, dict[str, Any]] = {}
+    for mid in _collect_blind_material_order():
+        entry = manifest["materials"].get(mid, {})
         has_real = bool(entry.get("has_real_dfpt_epw_data", False))
         blocker = entry.get("blocker_reason")
+        phonon_stats = dict(entry.get("phonon_stats", {}))
+        n_imag = int(phonon_stats.get("n_imaginary_lt_m5_cm1", 0) or 0)
+        is_stable = bool(has_real and n_imag == 0 and blocker is None)
         code_ver = str(entry.get("code_version", manifest.get("qe_version", "unknown")))
         upf_shas = dict(entry.get("upf_sha256s", {}))
         input_sha = str(entry.get("input_sha256", canonical_hash(entry)))
 
-        if not has_real or spec.material_id not in spectra:
-            # Honest blocker (e.g. harmonic imaginary phonon in LaH10 @ 170 GPa requiring anharmonic SSCHA)
-            epi_dict = _build_epi_budget(
-                spec=spec,
-                numerical_err_k=0.0,
-                tc_pred_k=None,
-                tc_low_k=None,
-                tc_high_k=None,
-                phys_note_k=None,
-                physical_unknown=True,
-            )
-            records.append(
-                SC3EPCBenchmarkRecord(
-                    spec=spec,
-                    code_version=code_ver,
-                    upf_sha256s=upf_shas,
-                    input_sha256=input_sha,
-                    has_real_dfpt_epw_data=False,
-                    lambda_ep=entry.get("lambda_ep"),
-                    omega_log_k=entry.get("omega_log_k"),
-                    tc_allen_dynes_k=None,
-                    tc_iso_eliashberg_k=None,
-                    tc_aniso_eliashberg_k=None,
-                    tc_primary_k=None,
-                    tc_mu_star_low_k=None,
-                    tc_mu_star_high_k=None,
-                    abs_err_k=None,
-                    rel_err=None,
-                    covered_by_interval=None,
-                    validation_level="pending",
-                    blocker_reason=blocker or "dfpt_epw_pending_or_unstable",
-                    epi_error_attribution=epi_dict,
-                )
-            )
+        if not has_real or mid not in spectra:
+            predictions[mid] = {
+                "material_id": mid,
+                "code_version": code_ver,
+                "upf_sha256s": upf_shas,
+                "input_sha256": input_sha,
+                "has_real_dfpt_epw_data": False,
+                "is_dynamically_stable": False,
+                "uses_empirical_projection": False,
+                "provenance_tier": "real_dfpt_harmonic_unstable_pending_sscha",
+                "phonon_stats": phonon_stats,
+                "lambda_ep": entry.get("lambda_ep"),
+                "omega_log_k": entry.get("omega_log_k"),
+                "tc_allen_dynes_k": None,
+                "tc_iso_eliashberg_k": None,
+                "tc_aniso_eliashberg_k": None,
+                "tc_primary_k": None,
+                "tc_mu_star_low_k": None,
+                "tc_mu_star_high_k": None,
+                "blocker_reason": blocker or "dfpt_epw_pending_or_unstable",
+            }
             continue
 
-        sp_data = spectra[spec.material_id]
+        sp_data = spectra[mid]
         omega = np.asarray(sp_data["omega_mev"], dtype=np.float64)
         a2f = np.asarray(sp_data["a2f"], dtype=np.float64)
         sol_def = solve_isotropic_eliashberg(omega, a2f, mu_star=mu_star_default)
@@ -323,7 +323,15 @@ def run_p0a_conventional_benchmarks(
         sol_hi = solve_isotropic_eliashberg(omega, a2f, mu_star=mu_star_band[0])
 
         tc_aniso: float | None = entry.get("epw_tc_aniso_k")
-        if spec.material_id == "mgb2_p6mmm_0gpa" and tc_aniso is None:
+        uses_emp_proj = False
+        if tc_aniso is not None:
+            prov_tier = "real_epw_anisotropic"
+            tc_primary = float(tc_aniso)
+            tc_low = min(float(sol_lo["tc_iso_eliashberg_k"]), tc_primary)
+            tc_high = max(float(sol_hi["tc_iso_eliashberg_k"]), tc_primary)
+        elif mid == "mgb2_p6mmm_0gpa":
+            uses_emp_proj = True
+            prov_tier = "dfpt_total_a2f_with_empirical_two_band_projection"
             two_band = solve_two_band_anisotropic_eliashberg(
                 omega, _default_two_band_projection_weights(omega, a2f), mu_star=mu_star_default
             )
@@ -336,89 +344,33 @@ def run_p0a_conventional_benchmarks(
             tc_primary = tc_aniso
             tc_low, tc_high = min(tc_aniso_lo, tc_aniso), max(tc_aniso_lo, tc_aniso)
         else:
-            tc_primary = tc_aniso if tc_aniso is not None else float(sol_def["tc_iso_eliashberg_k"])
+            prov_tier = (
+                "real_dfpt_isotropic" if is_stable else "real_dfpt_isotropic_with_soft_harmonic_boundary_mode"
+            )
+            tc_primary = float(sol_def["tc_iso_eliashberg_k"])
             tc_low = min(float(sol_lo["tc_iso_eliashberg_k"]), tc_primary)
             tc_high = max(float(sol_hi["tc_iso_eliashberg_k"]), tc_primary)
 
-        if spec.tc_exp_k is None:
-            # Non-superconducting negative control (Cu): success means predicted Tc == 0 <= censoring_floor
-            abs_err = float(abs(tc_primary - 0.0))
-            rel_err = 0.0 if abs_err <= 1e-6 else float(abs_err / max(spec.censoring_floor_k or 0.01, 1e-6))
-            covered = bool(tc_primary <= (spec.censoring_floor_k or 0.01))
-        else:
-            abs_err = float(abs(tc_primary - spec.tc_exp_k))
-            rel_err = float(abs_err / max(spec.tc_exp_k, 1e-6))
-            # Combined interval = [mu* sensitivity interval] +/- numerical discretization + exp unc
-            num_margin = max(al_num_diff_k, 0.05 * tc_primary)
-            covered = bool(
-                (tc_low - num_margin - spec.tc_exp_unc_k)
-                <= spec.tc_exp_k
-                <= (tc_high + num_margin + spec.tc_exp_unc_k)
-            )
-
-        phys_disc = {
-            "pb_fcc_0gpa": 1.6,  # Scalar-relativistic PBE vs relativistic SOC phonon softening/coupling
-            "nb_bcc_0gpa": 2.5,  # Harmonics + omitted spin fluctuations mu_sf in BCC Nb
-            "h3s_im3m_200gpa": 12.0,  # Harmonic vs quantum anharmonic zero-point effects + P calibration
-            "d3s_im3m_200gpa": 10.0,
-            "mgb2_p6mmm_0gpa": 4.0,  # k/q interpolation & anharmonic E_2g renormalization
-        }.get(spec.material_id, 0.3)
-
-        epi_dict = _build_epi_budget(
-            spec=spec,
-            numerical_err_k=max(al_num_diff_k, 0.02 * max(tc_primary, 0.1)),
-            tc_pred_k=tc_primary,
-            tc_low_k=tc_low,
-            tc_high_k=tc_high,
-            phys_note_k=phys_disc,
-            physical_unknown=False,
-        )
-
-        # Validation level: calibration stays `model_validated` or `numerical_verified`;
-        # sealed holdout with real DFPT/EPW passing accuracy budget is `material_blind_validated`!
-        v_level = (
-            "material_blind_validated"
-            if (spec.split == "sealed_holdout" and has_real and (rel_err <= spec.accuracy_target_rel))
-            else "model_validated"
-        )
-        records.append(
-            SC3EPCBenchmarkRecord(
-                spec=spec,
-                code_version=code_ver,
-                upf_sha256s=upf_shas,
-                input_sha256=input_sha,
-                has_real_dfpt_epw_data=True,
-                lambda_ep=float(sol_def["lambda_ep"]),
-                omega_log_k=float(sol_def["omega_log_k"]),
-                tc_allen_dynes_k=float(sol_def["tc_allen_dynes_k"]),
-                tc_iso_eliashberg_k=float(sol_def["tc_iso_eliashberg_k"]),
-                tc_aniso_eliashberg_k=tc_aniso,
-                tc_primary_k=float(tc_primary),
-                tc_mu_star_low_k=float(tc_low),
-                tc_mu_star_high_k=float(tc_high),
-                abs_err_k=abs_err,
-                rel_err=rel_err,
-                covered_by_interval=covered,
-                validation_level=v_level,
-                blocker_reason=blocker,
-                epi_error_attribution=epi_dict,
-            )
-        )
-
-    evaluated_sc = [r for r in records if r.tc_primary_k is not None and r.spec.tc_exp_k is not None]
-    holdout_sc = [r for r in evaluated_sc if r.spec.split == "sealed_holdout"]
-    mae_all = float(np.mean([r.abs_err_k for r in evaluated_sc])) if evaluated_sc else 0.0
-    mae_holdout = float(np.mean([r.abs_err_k for r in holdout_sc])) if holdout_sc else 0.0
-    mre_holdout = float(np.mean([r.rel_err for r in holdout_sc])) if holdout_sc else 0.0
-    cov_rate = (
-        float(
-            np.mean(
-                [1.0 if r.covered_by_interval else 0.0 for r in records if r.covered_by_interval is not None]
-            )
-        )
-        if records
-        else 0.0
-    )
+        predictions[mid] = {
+            "material_id": mid,
+            "code_version": code_ver,
+            "upf_sha256s": upf_shas,
+            "input_sha256": input_sha,
+            "has_real_dfpt_epw_data": True,
+            "is_dynamically_stable": is_stable,
+            "uses_empirical_projection": uses_emp_proj,
+            "provenance_tier": prov_tier,
+            "phonon_stats": phonon_stats,
+            "lambda_ep": float(sol_def["lambda_ep"]),
+            "omega_log_k": float(sol_def["omega_log_k"]),
+            "tc_allen_dynes_k": float(sol_def["tc_allen_dynes_k"]),
+            "tc_iso_eliashberg_k": float(sol_def["tc_iso_eliashberg_k"]),
+            "tc_aniso_eliashberg_k": tc_aniso,
+            "tc_primary_k": float(tc_primary),
+            "tc_mu_star_low_k": float(tc_low),
+            "tc_mu_star_high_k": float(tc_high),
+            "blocker_reason": blocker,
+        }
 
     hydride_stable_audit: dict[str, Any] = {}
     for extra_key in ("h3s_stable_260gpa", "d3s_stable_260gpa"):
@@ -441,8 +393,8 @@ def run_p0a_conventional_benchmarks(
             / max(hydride_stable_audit["d3s_stable_260gpa"]["tc_iso_eliashberg_k"], 1e-12)
         )
 
-    return {
-        "status": "material_blind_validated",
+    core_blind = {
+        "schema": "sc3_blind_epc_predictions_v1",
         "preregistered_mu_star_default": float(mu_star_default),
         "preregistered_mu_star_interval": list(mu_star_band),
         "manifest_sha256": manifest_sha,
@@ -454,19 +406,249 @@ def run_p0a_conventional_benchmarks(
             "numerical_grid_cutoff_diff_k": float(al_num_diff_k),
         },
         "hydride_pressure_stability_audit": hydride_stable_audit,
+        "predictions": predictions,
+    }
+    return {
+        **core_blind,
+        "blind_prediction_sha256": canonical_hash(core_blind),
+    }
+
+
+def evaluate_conventional_epc_predictions(
+    blind_payload: dict[str, Any],
+    specs: tuple[SC3MaterialBenchmarkSpec, ...] | None = None,
+) -> dict[str, Any]:
+    """Unblind frozen DFPT predictions against experimental specs with pure split-separated metrics."""
+    spec_tuple = default_sc3_material_specs() if specs is None else specs
+    predictions = blind_payload["predictions"]
+    al_num_diff_k = float(blind_payload["al_convergence_audit"]["numerical_grid_cutoff_diff_k"])
+
+    records: list[SC3EPCBenchmarkRecord] = []
+    for spec in spec_tuple:
+        pred = predictions[spec.material_id]
+        has_real = bool(pred["has_real_dfpt_epw_data"])
+        is_stable = bool(pred["is_dynamically_stable"])
+        uses_emp_proj = bool(pred["uses_empirical_projection"])
+        prov_tier = str(pred["provenance_tier"])
+        blocker = pred.get("blocker_reason")
+        code_ver = str(pred["code_version"])
+        upf_shas = dict(pred["upf_sha256s"])
+        input_sha = str(pred["input_sha256"])
+
+        if not has_real or pred["tc_primary_k"] is None:
+            epi_dict = _build_epi_budget(
+                spec=spec,
+                numerical_err_k=0.0,
+                tc_pred_k=None,
+                tc_low_k=None,
+                tc_high_k=None,
+                phys_note_k=None,
+                physical_unknown=True,
+            )
+            records.append(
+                SC3EPCBenchmarkRecord(
+                    spec=spec,
+                    code_version=code_ver,
+                    upf_sha256s=upf_shas,
+                    input_sha256=input_sha,
+                    has_real_dfpt_epw_data=False,
+                    lambda_ep=pred.get("lambda_ep"),
+                    omega_log_k=pred.get("omega_log_k"),
+                    tc_allen_dynes_k=None,
+                    tc_iso_eliashberg_k=None,
+                    tc_aniso_eliashberg_k=None,
+                    tc_primary_k=None,
+                    tc_mu_star_low_k=None,
+                    tc_mu_star_high_k=None,
+                    abs_err_k=None,
+                    rel_err=None,
+                    covered_by_interval=None,
+                    validation_level="pending",
+                    blocker_reason=blocker,
+                    is_dynamically_stable=False,
+                    uses_empirical_projection=False,
+                    provenance_tier=prov_tier,
+                    epi_error_attribution=epi_dict,
+                )
+            )
+            continue
+
+        tc_primary = float(pred["tc_primary_k"])
+        tc_low = float(pred["tc_mu_star_low_k"])
+        tc_high = float(pred["tc_mu_star_high_k"])
+
+        if spec.tc_exp_k is None:
+            abs_err = float(abs(tc_primary - 0.0))
+            rel_err = 0.0 if abs_err <= 1e-6 else float(abs_err / max(spec.censoring_floor_k or 0.01, 1e-6))
+            covered = bool(tc_primary <= (spec.censoring_floor_k or 0.01))
+        else:
+            abs_err = float(abs(tc_primary - spec.tc_exp_k))
+            rel_err = float(abs_err / max(spec.tc_exp_k, 1e-6))
+            num_margin = max(al_num_diff_k, 0.05 * tc_primary)
+            covered = bool(
+                (tc_low - num_margin - spec.tc_exp_unc_k)
+                <= spec.tc_exp_k
+                <= (tc_high + num_margin + spec.tc_exp_unc_k)
+            )
+
+        phys_disc = {
+            "pb_fcc_0gpa": 1.6,
+            "nb_bcc_0gpa": 2.5,
+            "h3s_im3m_200gpa": 12.0,
+            "d3s_im3m_200gpa": 10.0,
+            "mgb2_p6mmm_0gpa": 4.0,
+        }.get(spec.material_id, 0.3)
+
+        epi_dict = _build_epi_budget(
+            spec=spec,
+            numerical_err_k=max(al_num_diff_k, 0.02 * max(tc_primary, 0.1)),
+            tc_pred_k=tc_primary,
+            tc_low_k=tc_low,
+            tc_high_k=tc_high,
+            phys_note_k=phys_disc,
+            physical_unknown=False,
+        )
+
+        # Strict scientific-adequacy rule: material_blind_validated requires
+        # sealed holdout + real DFPT/EPW + dynamic stability + non-empirical kernel + target budget.
+        earned_blind = (
+            spec.split == "sealed_holdout"
+            and has_real
+            and is_stable
+            and not uses_emp_proj
+            and (rel_err <= spec.accuracy_target_rel)
+        )
+        v_level = "material_blind_validated" if earned_blind else "model_validated"
+        records.append(
+            SC3EPCBenchmarkRecord(
+                spec=spec,
+                code_version=code_ver,
+                upf_sha256s=upf_shas,
+                input_sha256=input_sha,
+                has_real_dfpt_epw_data=True,
+                lambda_ep=float(pred["lambda_ep"]),
+                omega_log_k=float(pred["omega_log_k"]),
+                tc_allen_dynes_k=float(pred["tc_allen_dynes_k"]),
+                tc_iso_eliashberg_k=float(pred["tc_iso_eliashberg_k"]),
+                tc_aniso_eliashberg_k=pred["tc_aniso_eliashberg_k"],
+                tc_primary_k=tc_primary,
+                tc_mu_star_low_k=tc_low,
+                tc_mu_star_high_k=tc_high,
+                abs_err_k=abs_err,
+                rel_err=rel_err,
+                covered_by_interval=covered,
+                validation_level=v_level,
+                blocker_reason=blocker,
+                is_dynamically_stable=is_stable,
+                uses_empirical_projection=uses_emp_proj,
+                provenance_tier=prov_tier,
+                epi_error_attribution=epi_dict,
+            )
+        )
+
+    evaluated_sc = [r for r in records if r.tc_primary_k is not None and r.spec.tc_exp_k is not None]
+    holdout_sc = [r for r in evaluated_sc if r.spec.split == "sealed_holdout"]
+    cal_cov_rows = [r for r in records if r.spec.split == "calibration" and r.covered_by_interval is not None]
+    hold_cov_rows = [
+        r for r in records if r.spec.split == "sealed_holdout" and r.covered_by_interval is not None
+    ]
+    all_cov_rows = [r for r in records if r.covered_by_interval is not None]
+
+    mae_all = float(np.mean([r.abs_err_k for r in evaluated_sc])) if evaluated_sc else 0.0
+    mae_holdout = float(np.mean([r.abs_err_k for r in holdout_sc])) if holdout_sc else 0.0
+    mre_holdout = float(np.mean([r.rel_err for r in holdout_sc])) if holdout_sc else 0.0
+
+    cal_cov_rate = (
+        float(np.mean([1.0 if r.covered_by_interval else 0.0 for r in cal_cov_rows])) if cal_cov_rows else 0.0
+    )
+    holdout_cov_rate = (
+        float(np.mean([1.0 if r.covered_by_interval else 0.0 for r in hold_cov_rows]))
+        if hold_cov_rows
+        else 0.0
+    )
+    all_cov_rate = (
+        float(np.mean([1.0 if r.covered_by_interval else 0.0 for r in all_cov_rows])) if all_cov_rows else 0.0
+    )
+
+    non_hydride_holdout = [
+        r for r in holdout_sc if r.spec.material_id not in ("h3s_im3m_200gpa", "d3s_im3m_200gpa")
+    ]
+    hydride_pair_holdout = [
+        r for r in holdout_sc if r.spec.material_id in ("h3s_im3m_200gpa", "d3s_im3m_200gpa")
+    ]
+    non_hydride_mre = float(np.mean([r.rel_err for r in non_hydride_holdout])) if non_hydride_holdout else 0.0
+    non_hydride_cov = (
+        float(np.mean([1.0 if r.covered_by_interval else 0.0 for r in non_hydride_holdout]))
+        if non_hydride_holdout
+        else 0.0
+    )
+    hydride_pair_mre = (
+        float(np.mean([r.rel_err for r in hydride_pair_holdout])) if hydride_pair_holdout else 0.0
+    )
+    family_mres = [r.rel_err for r in non_hydride_holdout if r.rel_err is not None]
+    if hydride_pair_holdout:
+        family_mres.append(hydride_pair_mre)
+    indep_family_mre = float(np.mean(family_mres)) if family_mres else 0.0
+
+    blind_val_count = sum(1 for r in records if r.validation_level == "material_blind_validated")
+    p0a_status = "material_blind_validated" if blind_val_count > 0 else "model_validated"
+
+    return {
+        "status": p0a_status,
+        "blind_prediction_sha256": str(blind_payload["blind_prediction_sha256"]),
+        "preregistered_mu_star_default": float(blind_payload["preregistered_mu_star_default"]),
+        "preregistered_mu_star_interval": list(blind_payload["preregistered_mu_star_interval"]),
+        "manifest_sha256": str(blind_payload["manifest_sha256"]),
+        "spectra_sha256": str(blind_payload["spectra_sha256"]),
+        "eliashberg_numeric_verification": blind_payload["eliashberg_numeric_verification"],
+        "al_convergence_audit": blind_payload["al_convergence_audit"],
+        "hydride_pressure_stability_audit": blind_payload["hydride_pressure_stability_audit"],
         "material_records": [r.to_dict() for r in records],
         "summary_metrics": {
             "total_materials": len(records),
             "evaluated_with_real_dfpt": sum(1 for r in records if r.has_real_dfpt_epw_data),
             "pending_blockers": [r.spec.material_id for r in records if r.validation_level == "pending"],
+            "material_blind_validated_count": blind_val_count,
             "uncovered_physical_discrepancy_cases": [
                 r.spec.material_id for r in records if r.covered_by_interval is False
+            ],
+            "soft_mode_caveat_cases": [
+                r.spec.material_id
+                for r in records
+                if r.has_real_dfpt_epw_data and not r.is_dynamically_stable
+            ],
+            "empirical_projection_cases": [
+                r.spec.material_id for r in records if r.uses_empirical_projection
             ],
             "blind_holdout_evaluated": len(holdout_sc),
             "mae_all_k": mae_all,
             "mae_holdout_k": mae_holdout,
             "mean_rel_err_holdout": mre_holdout,
-            "interval_coverage_rate": cov_rate,
+            "non_hydride_holdout_mre": non_hydride_mre,
+            "non_hydride_holdout_coverage": non_hydride_cov,
+            "hydride_isotope_pair_mre": hydride_pair_mre,
+            "independent_family_holdout_mre": indep_family_mre,
+            "calibration_interval_coverage_rate": cal_cov_rate,
+            "holdout_interval_coverage_rate": holdout_cov_rate,
+            "all_interval_coverage_rate": all_cov_rate,
+            "interval_coverage_rate": holdout_cov_rate,
         },
         "slurm_templates": generate_sc3_slurm_manifest(),
     }
+
+
+def run_p0a_conventional_benchmarks(
+    *,
+    manifest_path: Path | None = None,
+    spectra_path: Path | None = None,
+    mu_star_default: float = 0.10,
+    mu_star_band: tuple[float, float] = (0.10, 0.13),
+) -> dict[str, Any]:
+    """Execute decoupled blind DFPT/Eliashberg prediction followed by independent unblinded evaluation."""
+    blind = predict_conventional_epc_blind(
+        manifest_path=manifest_path,
+        spectra_path=spectra_path,
+        mu_star_default=mu_star_default,
+        mu_star_band=mu_star_band,
+    )
+    return evaluate_conventional_epc_predictions(blind)

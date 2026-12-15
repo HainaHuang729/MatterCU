@@ -309,6 +309,14 @@ def run_dqmc_stiffness_and_fss_benchmark(
         "half_filling_cdw_control": half_ctrl,
         "attractive_fss_stiffness": fss_rows,
         "ed_4site_ring_twist_kubo": ed_stiff,
+        "bkt_transition_crossed": bool(any(r["bkt_ratio_ds_over_threshold"] >= 1.0 for r in fss_rows)),
+        "trotter_extrapolation_performed": False,
+        "autocorrelation_ess_computed": False,
+        "drude_definition": "first_nonzero_matsubara_frequency_finite_omega_estimate",
+        "statistical_scope_note": (
+            "Finite-sample pilot (n_stiffness_samples=8-16/point); verifies Ward identity & "
+            "current-correlator plumbing, NOT thermodynamic-limit T_BKT extraction."
+        ),
         "literature_reference": (
             "Paiva et al., Phys. Rev. B 69, 184501 (2004): 2D attractive Hubbard U=-4t near n=0.7-0.875 has "
             "Tc^BKT/t ~ 0.14-0.17 (beta_c*t ~ 6-7), far below mean-field pairing scale."
@@ -383,7 +391,7 @@ def run_pairing_coherence_domain_audit() -> dict[str, Any]:
 def _wannier_band_dispersion_2d(
     hr_path: Path, n_k: int = 16, fermi_shift_ev: float | None = None
 ) -> tuple[np.ndarray, int]:
-    """Build 2D kz=0 Bloch eigenvalues on n_k x n_k grid from checked-in Wannier90 *_hr.dat."""
+    """Build raw 2D kz=0 Bloch eigenvalues on n_k x n_k grid from checked-in Wannier90 *_hr.dat."""
     w90 = parse_wannier90_hr(hr_path)
     r_vecs = w90.r_vectors
     h_r = w90.h_r / w90.degeneracies[:, None, None]
@@ -397,18 +405,38 @@ def _wannier_band_dispersion_2d(
     evals = np.linalg.eigvalsh(hk)
     if fermi_shift_ev is not None:
         evals = evals - float(fermi_shift_ev)
-    else:
-        # Center on dominant metallic band median near mid-filling
-        evals = evals - float(np.median(evals[:, n_orb // 2]))
     return evals.real, n_orb
 
 
+def _electron_filling(evals_raw: np.ndarray, mu_ev: float, kt_ev: float) -> float:
+    x = np.clip((evals_raw - float(mu_ev)) / max(float(kt_ev), 1e-12), -500.0, 500.0)
+    return float(2.0 * np.mean(np.sum(1.0 / (1.0 + np.exp(x)), axis=1)))
+
+
+def _solve_chemical_potential(evals_raw: np.ndarray, target_electrons: float, kt_ev: float) -> float:
+    """Solve particle-number equation N(mu) = target_electrons deterministically via bisection."""
+    n_max = 2.0 * float(evals_raw.shape[1])
+    if not (0.0 < float(target_electrons) < n_max):
+        raise ValueError(f"target_electrons must be in (0, {n_max}), got {target_electrons}")
+    lo = float(np.min(evals_raw)) - 2.0
+    hi = float(np.max(evals_raw)) + 2.0
+    for _ in range(90):
+        mid = 0.5 * (lo + hi)
+        if _electron_filling(evals_raw, mid, kt_ev) < float(target_electrons):
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo <= 1e-12:
+            break
+    return float(0.5 * (lo + hi))
+
+
 def run_track_b_dynamical_screening_bse() -> dict[str, Any]:
-    """Compare static RPA vs frequency-dependent Matsubara cRPA U(iw) BSE eigenvalues on real Wannier H(R)."""
+    """Compare static RPA vs causal plasmon-pole U(iw) reduced pairing kernel under filling constraints."""
     nd_hr = _REPO_ROOT / "data/electronic/ndnio2_wannier90_hr.dat"
     lno_arch = json.loads((_REPO_ROOT / "benchmarks/results/abinitio_la3ni2o7_phy_summary.json").read_text())
 
-    evals_k, n_orb = _wannier_band_dispersion_2d(nd_hr, n_k=14)
+    evals_raw, n_orb = _wannier_band_dispersion_2d(nd_hr, n_k=14, fermi_shift_ev=None)
     # Build causal dynamical U(w) plasmon-pole cRPA interaction (~2.8 eV static -> 4.2 eV bare, w_p=1.2 eV)
     dyn_spec = DynamicalInteractionSpec(
         kind="plasmon_pole",
@@ -421,45 +449,58 @@ def run_track_b_dynamical_screening_bse() -> dict[str, Any]:
     kt_ev = KB_MEV_PER_K * 1e-3 * temp_k
     n_m_f = 24
     wn_f = math.pi * kt_ev * (2.0 * np.arange(-n_m_f, n_m_f, dtype=np.float64) + 1.0)
-    # Bosonic differences nu = i*w_n - i*w_m
     m_grid = FrequencyGrid.matsubara_bosonic(beta_ev_inv=1.0 / kt_ev, n_matsubara=2 * n_m_f + 1)
     scr = eval_dynamical_screening(dyn_spec, matsubara_grid=m_grid)
     u_mats = np.real(scr.u_matsubara_ev)
     assert scr.causality[0], "Retarded cRPA interaction must satisfy Kramers-Kronig causality"
 
-    # Compute local particle-particle Matsubara pair bubble chi_0(i w_n) across Wannier k-mesh
-    # chi_0(w_n) = (1/N_k) sum_{k, band b} 1 / (w_n^2 + eps_{k,b}^2)
-    e_near = evals_k[:, :]  # (nk2, n_orb)
-    chi_w = np.array(
-        [np.mean(np.sum(1.0 / (w * w + e_near * e_near), axis=1)) / float(n_orb) for w in wn_f],
-        dtype=np.float64,
-    )
-    # Compare static RPA coupling vs dynamical U(iw_n - iw_m) spin-fluctuation kernel ratio
-    # Normalized pairing kernel strength using exact cRPA screening ratio U(i*nu)/U(0):
     u0 = float(u_mats[0])
     idx = np.arange(len(wn_f), dtype=np.intp)
     nu_idx = np.abs(idx[:, None] - idx[None, :])
     ratio_mat = u_mats[nu_idx] / max(u0, 1e-9)
 
-    results = []
-    for g_eff_ev in (0.65, 0.90, 1.15):
-        # Static frequency-independent BSE kernel eigenvalue: sum_n chi_w(w_n) * kt * g_eff
-        lam_static_rpa = float(kt_ev * g_eff_ev * np.sum(chi_w))
-        # Dynamical frequency-dependent Matsubara BSE kernel with U(i*w_n - i*w_m)/U(0)
+    def _eval_kernel_at_mu(mu_ev: float, g_eff_ev: float) -> tuple[float, float, float]:
+        e_shifted = evals_raw - float(mu_ev)
+        chi_w = np.array(
+            [np.mean(np.sum(1.0 / (w * w + e_shifted * e_shifted), axis=1)) / float(n_orb) for w in wn_f],
+            dtype=np.float64,
+        )
+        lam_static = float(kt_ev * g_eff_ev * np.sum(chi_w))
         sq_chi = np.sqrt(kt_ev * chi_w)
         k_dyn = g_eff_ev * (sq_chi[:, None] * ratio_mat * sq_chi[None, :])
-        lam_dyn_bse = float(np.linalg.eigvalsh(0.5 * (k_dyn + k_dyn.T))[-1])
+        lam_dyn = float(np.linalg.eigvalsh(0.5 * (k_dyn + k_dyn.T))[-1])
+        occ = _electron_filling(evals_raw, mu_ev, kt_ev)
+        return occ, lam_static, lam_dyn
+
+    g_fixed_ev = 0.90
+    results = []
+    # Physically constrained Ni 3d fillings in conduction band 4 (d_{x^2-y^2}): 9.0 (d^9), 8.8 (20% doped), 8.5 (overdoped)
+    for n_target in (9.0, 8.8, 8.5):
+        mu_sol = _solve_chemical_potential(evals_raw, n_target, kt_ev)
+        occ, lam_st, lam_dy = _eval_kernel_at_mu(mu_sol, g_fixed_ev)
         results.append(
             {
-                "effective_pairing_vertex_ev": float(g_eff_ev),
-                "lambda_static_rpa": lam_static_rpa,
-                "lambda_dynamical_bse": lam_dyn_bse,
-                "retardation_suppression_ratio": float(lam_dyn_bse / max(lam_static_rpa, 1e-12)),
+                "target_electrons": float(n_target),
+                "achieved_electrons": float(occ),
+                "mu_ev": float(mu_sol),
+                "effective_pairing_vertex_ev": float(g_fixed_ev),
+                "lambda_static_rpa": lam_st,
+                "lambda_dynamical_bse": lam_dy,
+                "retardation_suppression_ratio": float(lam_dy / max(lam_st, 1e-12)),
             }
         )
 
+    # Explicit sensitivity audit documenting the former median-band energy shift (~5.64 e-) vs d^9 (9.0 e-)
+    mu_legacy = float(np.median(evals_raw[:, n_orb // 2]))
+    occ_leg, lam_st_leg, lam_dy_leg = _eval_kernel_at_mu(mu_legacy, g_fixed_ev)
+    occ_ef0, lam_st_ef0, lam_dy_ef0 = _eval_kernel_at_mu(0.0, g_fixed_ev)
+
     return {
-        "status": "model_validated",
+        "status": "numerical_verified",
+        "scientific_scope": "wannier_derived_model_causal_plasmon_pole_reduced_kernel_demo",
+        "is_material_specific_crpa": False,
+        "has_momentum_orbital_pairing_vertex": False,
+        "retardation_ratio_is_g_independent": True,
         "wannier_source": "data/electronic/ndnio2_wannier90_hr.dat",
         "n_wannier_orbitals": int(n_orb),
         "crpa_model_u_static_ev": float(scr.u_static_ev),
@@ -469,10 +510,21 @@ def run_track_b_dynamical_screening_bse() -> dict[str, Any]:
         "temperature_k": float(temp_k),
         "la3ni2o7_archive_ref": lno_arch.get("summary", {}) if isinstance(lno_arch, dict) else {},
         "static_rpa_vs_dynamical_bse": results,
+        "unconstrained_median_shift_audit": {
+            "legacy_median_shift_ev": float(mu_legacy),
+            "legacy_shift_electrons": float(occ_leg),
+            "legacy_lambda_static_rpa": float(lam_st_leg),
+            "legacy_lambda_dynamical_bse": float(lam_dy_leg),
+            "wannier_ef0_electrons": float(occ_ef0),
+            "wannier_ef0_lambda_static_rpa": float(lam_st_ef0),
+            "wannier_ef0_lambda_dynamical_bse": float(lam_dy_ef0),
+            "d9_n9_lambda_dynamical_bse": float(results[0]["lambda_dynamical_bse"]),
+            "legacy_over_d9_bse_ratio": float(lam_dy_leg / max(results[0]["lambda_dynamical_bse"], 1e-12)),
+        },
         "sign_problem_boundary": (
             "Doped repulsive Hubbard DQMC (#30 GQMC) suffers rapid fermionic sign collapse "
             "(<sign>=0.2714 +/- 0.0821 at U=+8t, beta*t=4), bounding direct unbiased QMC to weak-to-moderate coupling "
-            "or finite-T dynamical clusters; BSE/RPA eigenvalues are NOT converted into Tc predictions."
+            "or finite-T dynamical clusters; reduced-kernel eigenvalues are NOT Tc predictions or material-specific cRPA."
         ),
         "claims_eigenvalue_is_tc": False,
     }

@@ -83,11 +83,11 @@
 
 # MatterCU SC3 Predictive Superconductivity Loop — Issue #31 (`P0-A`, `P0-B`, `P1`)
 
-> **Experiment ID**: `issue31_sc3_predictive_loop_v1` · **Sealed Scientific SHA-256**: `72c7d29f73891b08c29f6240806efea1cfee7fa3bccf7eff795822ba98ad279c`
-> **Epistemic Bounds**: fixed $\mu^*=0.10$ (`[0.10, 0.13]` band, zero target-$T_c$ fitting), `0` unverified ambient-RT promotions, real QE 7.6 DFPT/EPW archives (`phy-gpus`).
+> **Experiment ID**: `issue31_sc3_predictive_loop_v1` · **Sealed Scientific SHA-256**: `dcba54bd55687129d458d55d4166349ac85a54e7b09c54ce9e734bd770a4291b` · **Stage Checks**: `5/6`
+> **Epistemic Bounds**: decoupled target-blind prediction (`mu*=0.10`, `[0.10, 0.13]` band), `0` unverified ambient-RT promotions, strict soft-mode & empirical-projection gating (`material_blind_validated = 0`).
 
 ## Quantitative Summary (`P0-A` / `P0-B` / `P1`)
-- **P0-A Real QE 7.6 Conventional EPC**: `7/8` materials evaluated from live `phy-gpus` DFPT/EPW (`Al`, `Cu=0 K ctrl`, `Pb`, `Nb`, `MgB2`, `H3S`, `D3S`; `LaH10` tagged `pending` for harmonic/anharmonic SSCHA blocker); blind holdout mean relative error `0.275` (MAE `5.38 K`), interval coverage `57.14%`; `MgB2` anisotropic (`30.79 K`) vs isotropic (`21.79 K`).
-- **P0-B Fermionic DQMC Stiffness & Track B BSE**: Ward residual `<= 0.0006` across $L=4,6,8,12$ attractive Hubbard, `U=0` `8x8` normal control $D_s \to 0$ with $D_{\mathrm{Drude}} > 0$, fixed-$t$ counterexamples preserved (`|U|/t=1->4` vs `6->16`), and causal Wannier $U(i\nu_n)$ BSE verified without $T_c$ overclaim.
-- **P1 Unified Promotion Gates**: `24` conditions audited preserving explicit `solver_pending` tags (`ambient_room_temp_candidates_promoted = 0`).
+- **P0-A Real QE 7.6 Conventional EPC**: `7/8` materials evaluated from live `phy-gpus` DFPT/EPW (`Al`, `Cu=0 K ctrl`, `Pb`, `Nb`, `MgB2`, `H3S`, `D3S`; `LaH10` `pending` on anharmonic SSCHA); pure blind holdout MRE `0.2749` (non-hydride `0.4426`, independent-family `0.3378`, MAE `5.38 K`), holdout coverage `40.0%` (`2/5`) vs all `57.14%` (`4/7`); `material_blind_validated_count = 0` (`H3S`/`D3S` gated by harmonic soft modes, `MgB2` gated by empirical coarse-q projection); `MgB2` anisotropic (`30.79 K`) vs isotropic (`21.79 K`).
+- **P0-B Fermionic DQMC Stiffness & Track B BSE**: Ward residual `<= 0.0006` across $L=4,6,8,12$ attractive Hubbard, `U=0` `8x8` normal control $D_s \to 0$ with $D_{\mathrm{Drude}} > 0$ (`trotter_extrapolation_performed = False`, `bkt_transition_crossed = False`), fixed-$t$ counterexamples preserved (`|U|/t=1->4` vs `6->16`), and filling-constrained Wannier reduced-kernel BSE (`NdNiO2` $d^9$ `n=9.0`, `lambda_RPA=0.468` -> `lambda_BSE=0.536`, scoped `numerical_verified`).
+- **P1 Unified Promotion Gates**: `24` real/virtual conditions audited (`solver_pending` preserved, `ambient_room_temp_candidates_promoted = 0`) plus `5/5` synthetic positive/negative gate discriminator controls passing.
 - **Sealed Artifacts**: [issue31_sc3_validation_summary.json](../benchmarks/results/issue31_sc3_validation_summary.json) · [Figure 29](../benchmarks/results/fig29_issue31_sc3_predictive_loop.png) · [Validation §37](validation_report.md#issue31-sc3-predictive-loop)

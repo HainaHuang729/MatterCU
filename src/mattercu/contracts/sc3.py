@@ -181,11 +181,15 @@ class SC3EPCBenchmarkRecord:
     covered_by_interval: bool | None
     validation_level: ValidationLevel
     blocker_reason: str | None
+    is_dynamically_stable: bool = True
+    uses_empirical_projection: bool = False
+    provenance_tier: str = "real_dfpt_isotropic"
     epi_error_attribution: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         _req_str("code_version", self.code_version)
         _req_str("input_sha256", self.input_sha256)
+        _req_str("provenance_tier", self.provenance_tier)
         if self.validation_level not in _VALID_LEVELS:
             raise ValueError(f"Invalid validation_level {self.validation_level!r}")
         for k in (
@@ -229,6 +233,7 @@ class SC3MaterialGateRecord:
     promotion_status: PromotionStatus
     validation_level: ValidationLevel
     notes: str
+    pressure_gpa: float = 0.0
 
     def __post_init__(self) -> None:
         for k in (
@@ -246,6 +251,7 @@ class SC3MaterialGateRecord:
             raise ValueError(f"Invalid promotion_status {self.promotion_status!r}")
         if self.validation_level not in _VALID_LEVELS:
             raise ValueError(f"Invalid validation_level {self.validation_level!r}")
+        object.__setattr__(self, "pressure_gpa", _req_finite("pressure_gpa", self.pressure_gpa))
         object.__setattr__(self, "pareto_rank", int(self.pareto_rank))
         object.__setattr__(
             self, "missing_or_pending_fields", tuple(str(x) for x in self.missing_or_pending_fields)

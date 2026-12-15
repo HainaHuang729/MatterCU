@@ -16,7 +16,9 @@ from mattercu.contracts.sc3 import (
 )
 from mattercu.sc3.conventional import (
     default_sc3_material_specs,
+    evaluate_conventional_epc_predictions,
     generate_sc3_slurm_manifest,
+    predict_conventional_epc_blind,
     run_p0a_conventional_benchmarks,
 )
 from mattercu.sc3.eliashberg import (
@@ -42,7 +44,11 @@ from mattercu.sc3.pilot import (
     render_sc3_journal_section,
     run_issue31_sc3_validation_pilot,
 )
-from mattercu.sc3.promotion import run_p1_unified_promotion_gates
+from mattercu.sc3.promotion import (
+    compute_pareto_ranks,
+    evaluate_promotion_gate,
+    run_p1_unified_promotion_gates,
+)
 
 __all__ = [
     "PromotionStatus",
@@ -57,14 +63,18 @@ __all__ = [
     "allen_dynes_tc",
     "audit_sc3_capabilities",
     "compute_epc_moments",
+    "compute_pareto_ranks",
     "compute_sc3_scientific_hash",
     "default_sc3_material_specs",
+    "evaluate_conventional_epc_predictions",
+    "evaluate_promotion_gate",
     "generate_sc3_slurm_manifest",
     "measure_dqmc_current_stiffness",
     "parse_epw_output",
     "parse_qe_a2f_dos",
     "parse_qe_lambda_dat",
     "parse_qe_matdyn_freq",
+    "predict_conventional_epc_blind",
     "render_sc3_journal_section",
     "run_dqmc_stiffness_and_fss_benchmark",
     "run_issue31_sc3_validation_pilot",
