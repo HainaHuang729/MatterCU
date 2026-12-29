@@ -73,3 +73,30 @@ def test_powder_experiments(tmp_path):
         for side in "ab":
             assert bottles["runs"][k + side]["fit"]["scan_id"] not in row["scan_ids"]
     assert bottles["metrics"]["calibrated_a"]["mae_angstrom"] < 0.000025
+
+
+def test_cluster_reference_uses_target_install_before_other_prefix(
+    tmp_path, monkeypatch
+):
+    """The PrNiO2 replay requests an NdNiO2 cell from the installed wheel."""
+    from mattercu.structure import presets
+
+    target = tmp_path / "target"
+    prefix = tmp_path / "prefix"
+    module = target / "mattercu/structure/presets.py"
+    reference = Path(__file__).resolve().parents[1] / "data/structures/NdNiO2.cif"
+    shared = Path("share/mattercu/structures/NdNiO2.cif")
+    for root, cell in ((target, "3.9200"), (prefix, "3.8100")):
+        path = root / shared
+        path.parent.mkdir(parents=True)
+        path.write_text(reference.read_text().replace("3.9200", cell))
+
+    monkeypatch.setattr(presets, "__file__", str(module))
+    monkeypatch.setattr(presets, "_DATA_STRUCTURES_DIR", tmp_path / "unused")
+    monkeypatch.setattr(presets.sysconfig, "get_path", lambda name: str(prefix))
+    assert presets.ndnio2().lattice[0, 0] == pytest.approx(3.92)
+    (target / shared).unlink()
+    assert presets.ndnio2().lattice[0, 0] == pytest.approx(3.81)
+    (prefix / shared).unlink()
+    with pytest.raises(FileNotFoundError, match="NdNiO2.cif"):
+        presets.ndnio2()

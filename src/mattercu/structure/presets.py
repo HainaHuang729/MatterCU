@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sysconfig
+from pathlib import Path
 
 import numpy as np
 
@@ -146,11 +146,18 @@ def simple_cubic_3d(a: float = 4.0, spin: float = 1.0) -> Material:
 
 
 def _load_bundled_cif(filename: str, *, structure_type: str | None = None) -> Material:
-    path = _DATA_STRUCTURES_DIR / filename
-    if not path.exists():
-        path = Path(sysconfig.get_path("data")) / "share/mattercu/structures" / filename
-    if not path.exists():
-        raise FileNotFoundError(f"Bundled CIF file not found: {path}")
+    # pip --target puts wheel data beside the imported package, even if the
+    # interpreter prefix contains a different installation of MatterCU.
+    shared = Path("share/mattercu/structures") / filename
+    candidates = (
+        Path(__file__).resolve().parents[2] / shared,
+        _DATA_STRUCTURES_DIR / filename,
+        Path(sysconfig.get_path("data")) / shared,
+    )
+    path = next((p for p in candidates if p.is_file()), None)
+    if path is None:
+        locations = ", ".join(str(p) for p in candidates)
+        raise FileNotFoundError(f"Bundled CIF file not found: {locations}")
     material = Material.from_cif(path)
     if structure_type is not None:
         material.metadata["structure_type"] = structure_type
