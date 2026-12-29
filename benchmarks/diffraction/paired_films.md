@@ -30,6 +30,27 @@ For the high-energy feature, only the open-square data of the separated componen
 
 Using #1 to predict #2 and vice versa, a trial $c^{-10}$ rescaling gives a mean shape RMSE of 0.723 versus 0.735 eV⁻¹ without shifting over 40–120 meV. The measured traces include the elastic tail. The separate $c^{-5}$ test moves the fitted dd component and its width, preserving its training area. Error against the held-out square markers increases from 8.46 to 8.64 in plotted intensity units. The apparent difference in c, 0.012 ± 0.046 Å, is unresolved. Neither the apical bond length nor vacancy concentration follows from the measured c alone.
 
+### Does uncertainty in the cell difference change the result?
+
+Run [the paired sensitivity check](oxygen_sensitivity.py) on the saved curves after the film replay. It needs no downloads.
+
+```bash
+python benchmarks/diffraction/oxygen_sensitivity.py "$scratch/results/oxygen" \
+    --output "$scratch/numbered-film-sensitivity.json"
+```
+
+The two transfers reuse one log ratio $r=\log(c_2/c_1)$ with opposite signs. Set $s_i=\sigma_i/c_i$ for the working errors above. Use 8,192 midpoint quantiles of a normal error in $r$ with variance $s_1^2+s_2^2-2\rho s_1s_2$. The correlation $\rho$ is unknown. Check three assumed values. Recompute both directions together and compare their mean error at each quantile with the unshifted baseline.
+
+| Assumed correlation | SD in log ratio | Scenarios with lower spin RMSE | Scenarios with lower dd RMSE |
+|---|---:|---:|---:|
+| 0 | 0.002250 | 39.1% | 38.9% |
+| 0.5 | 0.001604 | 51.3% | 35.4% |
+| 0.9 | 0.000763 | 77.5% | 21.5% |
+
+These fractions describe the assumed error model. They provide neither experimental success rates nor significance tests. For independent errors, the 5th and 95th percentiles of the spin RMSE change are −2.05% and +29.98%. The point estimate alone hides this sensitivity.
+
+A second comparison averages predictions **before** scoring. Give both arms identical log-ratio spread, centered on zero or the measured ratio. With independent errors, mean-curve spin RMSE is 0.7046 versus 0.6900 eV⁻¹ (−2.07%), while dd error is 8.42 versus 8.59 (+2.11%). This isolates the effect of moving the center from broadening alone. Halving the number of nodes changes the three pairs of relative effects by less than 0.00005 percentage points. No target spectrum determines the prior spread or the point predictions.
+
 ## Author-supplied numerical data on PrNiO₂
 
 [`prnio2.py`](prnio2.py) reads [Qiang Gao's archive, version 1](https://doi.org/10.6084/m9.figshare.26003392.v1) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It selects the reduced phase (PNO112) on each substrate and rejects the precursor (PNO113). Each XRD trace has 1,302 points. The (002) centers, 55.354° and 54.940°, agree with the rounded values 55.4° and 55.0° in [Supplementary Note 1](https://pmc-oa-opendata.s3.amazonaws.com/PMC11220032.1/41467_2024_49940_MOESM1_ESM.pdf#page=2). With nominal Cu Kα 1.5406 Å, the apparent c values are 3.317 and 3.340 Å. The (001) values, 3.349 and 3.399 Å, disagree beyond local fitting errors. The substrate (002) spacing ratio gives −0.893% as a proxy for the change of in-plane spacing under coherent epitaxy. Partial relaxation is reported for LSAT.

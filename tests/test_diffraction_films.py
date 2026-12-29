@@ -16,6 +16,7 @@ with pytest.MonkeyPatch.context() as paths:
     paths.syspath_prepend(str(Path(__file__).resolve().parents[1]))
     from benchmarks.diffraction import (
         joint_nickelate,
+        oxygen_sensitivity,
         oxygen_series,
         prnio2,
         prnio2_cluster,
@@ -250,3 +251,25 @@ def test_published_film_replays(tmp_path):
     for label, row in d["films"].items():
         assert d["folds"][label]["training"] != label and row["dd_marker_points"] == 17
         assert abs(row["dd_fit"]["area"] - row["fig_2h_approximate_area"]) < 0.3
+
+    sensitivity = oxygen_sensitivity.run(tmp_path / "oxygen")
+    independent, moderate, shared = sensitivity["correlations"]
+    assert independent["spin"]["point"] == pytest.approx(
+        d["mean"]["c_scaled"]["spin_rmse_per_eV"]
+    )
+    assert independent["dd"]["point"] == pytest.approx(
+        d["mean"]["c_scaled"]["dd_rmse_arb"]
+    )
+    assert independent["spin"]["scenario_fraction_lower_error"] == pytest.approx(
+        0.391, abs=0.002
+    )
+    assert independent["spin"]["matched_spread_change_percent"] == pytest.approx(
+        -2.07, abs=0.01
+    )
+    assert independent["dd"]["matched_spread_change_percent"] > 2
+    assert (
+        independent["log_ratio_sd"] > moderate["log_ratio_sd"] > shared["log_ratio_sd"]
+    )
+    assert shared["spin"]["scenario_fraction_lower_error"] > 0.75
+    with pytest.raises(ValueError, match="numbered-film"):
+        oxygen_sensitivity.run(tmp_path / "la214")

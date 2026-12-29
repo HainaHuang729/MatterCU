@@ -24,7 +24,7 @@ MATTERCU_POWDER_DATA="$scratch/data" MATTERCU_FILM_DATA="$scratch/data/joint" \
     python -m pytest -q tests/test_diffraction*.py
 ```
 
-`inputs.json` records all source URLs and digests. Each of `cpd`, `cubic`, `nist`, `prno`, `oxygen`, `lpno` and `la214` contains a `summary.json`. The raw files stay in the local cache. Redraw the two figures as PDF and PNG with `python benchmarks/diffraction/plot_validation.py "$scratch/results" --out-dir "$scratch/figures"`. The original ten-scan exercise below, including the optional PbSO₄ refinement in GSAS-II, has its own separate replay.
+`inputs.json` records all source URLs and digests. Each of `cpd`, `cubic`, `nist`, `prno`, `oxygen`, `lpno` and `la214` contains a `summary.json`. The raw files stay in the local cache. Redraw the two figures as PDF and PNG with `python benchmarks/diffraction/plot_validation.py "$scratch/results" --out-dir "$scratch/figures"`. To propagate the layer-spacing errors through both directions of the numbered-film transfer, run the [supplementary sensitivity check](paired_films.md#does-uncertainty-in-the-cell-difference-change-the-result). The original ten-scan exercise below, including the optional PbSO₄ refinement in GSAS-II, has its own separate replay.
 
 ## Original ten measured powder scans
 
