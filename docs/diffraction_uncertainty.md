@@ -69,3 +69,22 @@ A run with seed 34 gave a powder $R_{wp}$ of 1.968% and a fitted multiplier of 0
 | Mean pointwise 95% band width (eV⁻¹) | 1.3505 | 0.06184 |
 
 The target lay inside both pointwise bands at all grid points. A single simulated spectrum cannot establish interval calibration or performance on real samples. A material-level test needs matched independent scans, a physically validated structure-to-Hamiltonian map and a frozen experimental RIXS holdout.
+
+## Measured thin films
+
+[Four nickelate series](../benchmarks/diffraction/paired_films.md) provide measured counterparts to the synthetic example, including a direct cluster calculation and a Mode C comparison using real XAS, XRD and held-out RIXS. Use a symmetric film reflection only when the (00l) assignment is known independently.
+
+```python
+from mattercu.diffraction import PowderPattern, fit_film_reflection
+
+scan = PowderPattern.read("film.xy", data_category="published_experiment")
+peak = fit_film_reflection(
+    scan, order=2, window_deg=(52.9, 57.6), wavelength=1.5406,
+    source_id="film-17-XRD-002", angle_floor_deg=0.02,
+)
+print(peak.center_deg, peak.cell.values, peak.cell.covariance)
+```
+
+The example window is specific to a reduced PrNiO₂ film. The estimator fits a Gaussian plus a linear baseline to at least twelve points and rejects poorly resolved, truncated, gapped or bound-limited results. A known zero may be supplied via `zero_deg`. With $\theta=(2\theta_\mathrm{obs}-Z)/2$, the inferred direct length is $c=l\lambda/(2\sin\theta)$. The model assumes an orthogonal c axis normal to the film. In quadrature, the local center SD and supplied angular error floor contribute $\sigma_c=c\,\sigma_{2\theta}/(2\tan\theta)$ with the angular error in radians.
+
+`peak.input_category` identifies the observation. `peak.cell` is a one-length `CellEstimate` tagged `unverified_prediction`. Check other orders, substrate interference, finite-thickness fringes and background sensitivity before using its variance in inversion. An apparent c from a symmetric scan alone cannot establish in-plane strain or oxygen vacancy concentration. Use distinct IDs for every measured source and withhold the entire target spectrum. The [replay](../benchmarks/diffraction/README.md#replay-the-calibration-and-film-tests) preserves both improvements and degradations.

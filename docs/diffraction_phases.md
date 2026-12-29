@@ -4,6 +4,8 @@ Use `fit_phase_mixture` when candidate structures and the incident spectrum are 
 
 The [IUCr CPD 1a replay](../benchmarks/diffraction/cpd_1a.md) includes a measured mixture and three deliberately incomplete fits. The example below runs offline with synthetic data from two of the same cells.
 
+For resolved wide-angle scans, [`fit_bragg_brentano` and `PhaseResponseCalibration`](diffraction_calibration.md) support phase-specific widths, skew, anomalous dispersion, a monochromator, multiple wavelengths and separate weighed standards. [Measured results](../benchmarks/diffraction/calibration.md) compare both models. The rest of this page describes the default constant-width model.
+
 ## Example
 
 Run in the repository root after installing `mattercu[diffraction]`.

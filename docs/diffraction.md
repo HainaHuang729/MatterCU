@@ -1,12 +1,15 @@
 # Powder X-ray diffraction
 
-[Issue #34](https://github.com/HainaHuang729/MatterCU/issues/34) covers forward simulation, peak assignment, phase mixtures, refinement and propagation of cell uncertainty. See the [ten measured scans, reference comparisons and failure controls](../benchmarks/diffraction/README.md) before choosing a method.
+[Issue #34](https://github.com/HainaHuang729/MatterCU/issues/34) covers forward simulation, peak assignment, phase mixtures, refinement and propagation of cell uncertainty. See the [measured scans, paired XRD/RIXS results and failure controls](../benchmarks/diffraction/README.md) before choosing a method.
 
 | Input and question | Tool | Output |
 |---|---|---|
 | CIF or explicit sites, known structure | `xrd simulate` | Reflection table and Gaussian profile |
 | XY/XYE and one fixed atomic model | `xrd fit` | Shift **or** common lattice scale, fitted width, residuals and covariance |
 | Scan with or without candidate CIFs | [`xrd index`](diffraction_indexing.md) | Ranked matches or a bounded cubic/tetragonal search, unindexed lines and ambiguities |
+| Indexed primitive cubic scan | [`xrd cubic`](diffraction_calibration.md) | Local line fits, angular terms, uncertainty and optional spacing calibration |
+| Isolated film peak | [`fit_film_reflection`](diffraction_uncertainty.md#measured-thin-films) | Apparent c from an assigned (00l) line |
+| Wide-angle mixture plus standards | [`xrd quantify --profile bragg-brentano`](diffraction_calibration.md) | Phase-specific profiles and response calibration |
 | Candidate mixture | [`xrd quantify`](diffraction_phases.md) | Profile contributions, intensity shares, mass estimates when supported, and residual checks |
 | One phase and a CW X-ray instrument file | [`xrd rietveld`](diffraction_rietveld.md) | Staged external GSAS-II projects, failed trials, refined sites and direct-cell covariance |
 | Cell covariance and independent probes | [`compare_xrd_constraints`](diffraction_uncertainty.md) | Paired Mode C predictions with a withheld RIXS target |
@@ -86,7 +89,7 @@ Each signed reflection contributes $|F_h|^2(1+\cos^2(2\theta))/(\sin^2\theta\cos
 
 [Gemmi](https://gemmi.readthedocs.io/en/latest/scattering.html) supplies neutral IT92 form factors for $s<2$ Å⁻¹ and [CIF symmetry expansion](https://gemmi.readthedocs.io/en/latest/chemistry.html#small-molecules). Supply one small-molecule CIF block with a complete cell and fractional sites. Without symmetry information the sites are treated as a full P1 cell. Missing occupancy and displacement columns imply unit occupancy and zero $B$. Isotropic $U$ converts via $B=8\pi^2U$. Unknown numeric entries, ambiguous symmetry expansion and anisotropic displacement parameters are rejected. `PowderStructure.from_material` uses the explicit sites of a MatterCU `Material` with unit occupancy and zero $B$. Load the CIF directly when those fields matter.
 
-The model omits anomalous dispersion, preferred orientation, absorption, wavelength doublets, anisotropic broadening and angle-dependent instrumental effects. The fitted width alone cannot separate instrument resolution, crystallite size and strain. Numerical limits on enumeration and assignment prevent excessive allocation for large cells or peak lists.
+The default Gaussian model omits anomalous dispersion, preferred orientation, absorption, wavelength doublets, anisotropic broadening and angle-dependent instrumental effects. Use `powder_reflections(anomalous=True, ...)` for dispersion and the [laboratory profile](diffraction_calibration.md) for angle-dependent doublets and phase response. The fitted width alone cannot separate instrument resolution, crystallite size and strain. Numerical limits on enumeration and assignment prevent excessive allocation for large cells or peak lists.
 
 ## Single-phase profile fit interpretation
 

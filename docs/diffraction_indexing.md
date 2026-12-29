@@ -2,6 +2,8 @@
 
 Use `compare_cells` when you have crystal structures and `index_peaks` when you have only peak angles. Both rank candidates using all supplied peak positions, including peaks that remain unexplained. Neither ranking determines chemical composition. Treat close alternatives and unindexed lines as reasons to inspect the pattern.
 
+For known radiation, [group wavelength companions and refine a primitive cubic cell](diffraction_calibration.md). The [new Bruker comparison and 20 NIST preparations](../benchmarks/diffraction/calibration.md) extend the original separation-only exercise below.
+
 ## Measured LaB₆ exercise
 
 The [GSAS-II instrument profile tutorial](https://github.com/AdvancedPhotonSource/GSAS-II-tutorials/blob/a9218206342c50ea89ae6442d4edc5760cad08b4/MDtutorials/CWInstDemo/FindProfParamCW.md) publishes a Bruker laboratory scan and models it using SRM 660b. The [replay script](../benchmarks/diffraction/index_lab6.py) checks the file digest and reads the original counts and angular grid. It needs only base MatterCU. Run the following from the repository root with MatterCU installed. The commands keep the source scan and derived report in a temporary directory.

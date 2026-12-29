@@ -1,4 +1,32 @@
-# Ten measured powder XRD scans
+# Measured diffraction and joint spectroscopy
+
+- [Powder calibration](calibration.md) compares the laboratory and constant profiles on eight weighed mixtures and checks lattice estimates on 24 distinct LaB₆ scans. The original Bruker scan and CPD series recur in this comparison.
+- [Paired XRD and RIXS](paired_films.md) covers ten nickelate film labels across four papers, including two explicitly numbered preparations and one author-supplied numerical dataset. The tests include 45 measured spectra and two separately extracted components. They preserve negative results and model sensitivity.
+- [The calibration guide](../../docs/diffraction_calibration.md) shows how to run the CLI or Python APIs on your own data.
+
+## Replay the calibration and film tests
+
+Install the diffraction extra and the pinned PDF reader from a checkout. The following command explicitly downloads missing files, checks all SHA-256 digests and runs the seven experiments. Keep the cache outside the checkout. New output directories preserve earlier runs.
+
+```bash
+python -m pip install -e ".[diffraction]" "pdfplumber==0.11.11"
+scratch=$(mktemp -d)
+python benchmarks/diffraction/replay.py --download \
+    --data-dir "$scratch/data" --out-dir "$scratch/results"
+```
+
+Omit `--download` for offline use. Omit `--out-dir` to verify inputs only. Choose `--only films` or `--only powder` to limit the work. Powder replay does not use pdfplumber. No cluster, external refinement engine or network service is required for computation. The full cache is about 19 MiB, the derived tables about 10 MiB. A changed file fails verification without overwriting it. See [replay.py](replay.py) for the exact URLs and the per-study modules for the digests.
+
+To include the measured regressions in a local test run with pytest installed, use the same input directory.
+
+```bash
+MATTERCU_POWDER_DATA="$scratch/data" MATTERCU_FILM_DATA="$scratch/data/joint" \
+    python -m pytest -q tests/test_diffraction*.py
+```
+
+`inputs.json` records all source URLs and digests. Each of `cpd`, `cubic`, `nist`, `prno`, `oxygen`, `lpno` and `la214` contains a `summary.json`. The raw files stay in the local cache. Redraw the two figures as PDF and PNG with `python benchmarks/diffraction/plot_validation.py "$scratch/results" --out-dir "$scratch/figures"`. The original ten-scan exercise below, including the optional PbSO₄ refinement in GSAS-II, has its own separate replay.
+
+## Original ten measured powder scans
 
 The three experiments answer different questions. The table summarizes the measured data and separates the development scan from the seven held-out mixtures. The [nickelate transfer example](../../docs/diffraction_uncertainty.md) is synthetic and excluded from this count.
 
@@ -37,7 +65,7 @@ The Rwp sequence (%) is 96.35 → 41.19 → 28.74 → 14.74 → 14.46 → 13.04 
 
 No run failed before an accepted stage. Rejected stages retain their records, while the last accepted project remains the fixed-occupancy fit. The earlier indexing control completed computationally and failed the scientific comparison.
 
-## Reproduce
+## Reproduce the original ten-scan comparison
 
 Run the [LaB₆](../../docs/diffraction_indexing.md), [PbSO₄](../../docs/diffraction_rietveld.md) and [CPD 1a and holdout](cpd_1a.md) recipes from the repository root. They pin public sources and verify digests. The repository contains the small starting structures and derived figure. To redraw it from the four replays, keep the same shell variables and run
 

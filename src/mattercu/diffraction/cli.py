@@ -6,6 +6,9 @@ from hashlib import sha256
 
 import numpy as np
 
+from .bragg_brentano import fit_bragg_brentano
+from .calibration import CubicScaleCalibration, PhaseResponseCalibration
+from .cubic import group_wavelength_peaks, refine_cubic
 from .indexing import compare_cells, detect_peaks, index_peaks
 from .phase_analysis import fit_phase_mixture
 from .profile import PowderPattern, _gaussian_sum, _profile_lines
@@ -107,8 +110,127 @@ def _single_phase(args):
     return summary
 
 
+def _standards(args, target, params, cells=None):
+    """Read a local manifest and replay each standard with the target settings."""
+    path = args.standards
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(doc, dict) or doc.get("instrument_id") != args.instrument_id:
+        raise ValueError(
+            "Calibration manifest requires the same instrument_id as the target"
+        )
+    rows = doc.get("standards")
+    if not isinstance(rows, list) or len(rows) < 2:
+        raise ValueError("Expected a list of at least two independent standards")
+    sources, standards = {}, {}
+    for row in rows:
+        if (
+            not isinstance(row, dict)
+            or not isinstance(row.get("id"), str)
+            or not row["id"].strip()
+        ):
+            raise ValueError("Each standard needs a string id")
+        label = row["id"]
+        if (
+            label in sources
+            or label.strip().casefold() == args.sample_id.strip().casefold()
+        ):
+            raise ValueError("Use unique standard and target sample IDs")
+        files = row.get("patterns")
+        if (
+            not isinstance(files, list)
+            or not files
+            or any(not isinstance(f, str) or not f for f in files)
+        ):
+            raise ValueError("Each standard requires a list of XY or XYE patterns")
+        if cells is not None and (
+            len(files) != 1 or not isinstance(row.get("mass_fractions"), dict)
+        ):
+            raise ValueError(
+                "Each mixture needs a single pattern and a mass_fractions object"
+            )
+        if cells is not None and not all(
+            isinstance(v, (int, float)) and not isinstance(v, bool)
+            for v in row["mass_fractions"].values()
+        ):
+            raise ValueError("Expected numeric mass fractions")
+        if row.get("data_category") is not None and not isinstance(
+            row["data_category"], str
+        ):
+            raise ValueError("Expected a data category string")
+        scans = []
+        sources[label] = []
+        for name in files:
+            source = path.parent / name
+            pattern = PowderPattern.read(source, data_category=row.get("data_category"))
+            sources[label].append(_source(source, pattern.data_category))
+            if cells is None:
+                if (
+                    type(doc.get("a_start")) not in (int, float)
+                    or not doc["a_start"] > 0
+                ):
+                    raise ValueError(
+                        "Cubic standards require an approximate a_start in Å"
+                    )
+                scans.append(
+                    refine_cubic(pattern, **{**params, "a_start": doc["a_start"]})
+                )
+            else:
+                scans.append(fit_bragg_brentano(cells, pattern, **params))
+            sources[label][-1]["warnings"] = scans[-1].warnings
+        standards[label] = scans if cells is None else (scans[0], row["mass_fractions"])
+    if cells is None:
+        if not all(
+            type(doc.get(k)) in (float, int) for k in ("reference_a", "reference_sd")
+        ):
+            raise ValueError(
+                "Cubic standards require reference_a and reference_sd in Å"
+            )
+        model = CubicScaleCalibration.from_standards(
+            standards, reference_a=doc["reference_a"], reference_sd=doc["reference_sd"]
+        )
+    else:
+        model = PhaseResponseCalibration.from_standards(standards)
+    result = model.apply(target, sample_id=args.sample_id)
+    return {
+        "manifest": path.name,
+        "sha256": sha256(path.read_bytes()).hexdigest(),
+        "sources": sources,
+        "model": asdict(model),
+        "result": asdict(result),
+    }
+
+
 def _analyze(args):
+    if args.xrd_action in ("quantify", "cubic"):
+        options = (args.instrument_id, args.standards, args.sample_id)
+        if any(v is not None for v in options) and not all(options):
+            raise ValueError(
+                "Supply --standards, --sample-id and --instrument-id together"
+            )
     pattern = PowderPattern.read(args.pattern, data_category=args.data_category)
+    if args.xrd_action == "cubic":
+        params = {
+            "a_start": args.a_start,
+            "wavelength": args.wavelength,
+            "secondary_wavelength": args.secondary_wavelength,
+            "secondary_ratio": args.secondary_ratio,
+            "fwhm_deg": args.fwhm,
+            "displacement": args.displacement,
+            "axial": args.axial,
+            "refine_zero": args.refine_zero,
+            "estimate_scatter": args.estimate_scatter,
+            "instrument_id": args.instrument_id,
+        }
+        fit = refine_cubic(pattern, **params)
+        calibration = _standards(args, fit, params) if args.standards else None
+        args.out_dir.mkdir(parents=True, exist_ok=False)
+        return dict(
+            data_category="unverified_prediction",
+            observation=_source(args.pattern, pattern.data_category),
+            settings=params,
+            calibration=calibration,
+            **asdict(fit),
+        )
     paths = args.cif or []
     cells = {p.stem: PowderStructure.from_cif(p) for p in paths}
     if len(cells) != len(paths):
@@ -125,6 +247,21 @@ def _analyze(args):
         peaks = detect_peaks(
             pattern, min_prominence=args.prominence, min_separation_deg=args.separation
         )
+        if (
+            args.secondary_wavelength is not None
+            or args.satellite_wavelength is not None
+        ):
+            summary["unfiltered_peaks"] = [asdict(p) for p in peaks]
+            grouping = {
+                "wavelength": args.wavelength,
+                "zero_deg": args.zero,
+                "secondary_wavelength": args.secondary_wavelength,
+                "satellite_wavelength": args.satellite_wavelength,
+                "tolerance_deg": args.companion_tolerance,
+            }
+            peaks, companions = group_wavelength_peaks(peaks, **grouping)
+            summary["grouping"] = grouping
+            summary["possible_companions"] = [asdict(p) for p in companions]
         angles = [p.two_theta for p in peaks]
         params = {
             "wavelength": args.wavelength,
@@ -169,11 +306,43 @@ def _analyze(args):
             "wavelength": args.wavelength,
             "secondary_wavelength": args.secondary_wavelength,
             "secondary_ratio": args.secondary_ratio,
-            "fwhm_deg": args.fwhm,
-            "lorentz_fraction": args.lorentz_fraction,
-            "background_degree": args.background_degree,
         }
-        fit = fit_phase_mixture(cells, pattern, **params)
+        if args.profile == "bragg-brentano":
+            if args.lorentz_fraction is not None:
+                raise ValueError("Lorentz fractions are fitted in Bragg–Brentano mode")
+            params.update(
+                fwhm_deg=0.115 if args.fwhm is None else args.fwhm,
+                background_degree=6
+                if args.background_degree is None
+                else args.background_degree,
+                monochromator_two_theta_deg=args.monochromator_two_theta,
+                satellite_wavelength=args.satellite_wavelength,
+                instrument_id=args.instrument_id,
+            )
+            fit = fit_bragg_brentano(cells, pattern, **params)
+            summary["profile_parameters"] = fit.profile_parameters
+            if args.standards:
+                summary["calibration"] = _standards(args, fit, params, cells)
+        else:
+            if args.standards:
+                raise ValueError(
+                    "Mixture calibration requires --profile bragg-brentano"
+                )
+            if args.monochromator_two_theta or args.satellite_wavelength is not None:
+                raise ValueError(
+                    "Monochromator and satellite require --profile bragg-brentano"
+                )
+            params.update(
+                fwhm_deg=0.15 if args.fwhm is None else args.fwhm,
+                background_degree=2
+                if args.background_degree is None
+                else args.background_degree,
+                lorentz_fraction=0.0
+                if args.lorentz_fraction is None
+                else args.lorentz_fraction,
+            )
+            fit = fit_phase_mixture(cells, pattern, **params)
+        summary["profile"] = args.profile
         summary.update(
             initial=params,
             phases=[asdict(p) for p in fit.phases],
@@ -225,7 +394,7 @@ def run_xrd(args):
         return
     summary = (
         _analyze(args)
-        if args.xrd_action in ("quantify", "index")
+        if args.xrd_action in ("quantify", "index", "cubic")
         else _single_phase(args)
     )
     payload = json.dumps(summary, indent=2, allow_nan=False)

@@ -82,7 +82,7 @@ mattercu xrd simulate data/structures/NdNiO2.cif --zero 0.11 --out-dir nd-sim
 mattercu xrd fit data/structures/NdNiO2.cif nd-sim/pattern.xy --out-dir nd-fit
 ```
 
-The [diffraction guide](docs/diffraction.md) covers `index`, `quantify`, the optional GSAS-II `rietveld` adapter and [correlated Mode C uncertainty propagation](docs/diffraction_uncertainty.md). See [ten measured powder scans](benchmarks/diffraction/README.md) for quantitative results and failure cases, and the [synthetic nickelate example](examples/10_powder_xrd.py) for a deliberately unexplained peak.
+The [diffraction guide](docs/diffraction.md) covers indexing, [laboratory profiles and independent standards](docs/diffraction_calibration.md), an optional GSAS-II adapter and [Mode C uncertainty propagation](docs/diffraction_uncertainty.md). The [measured powder tests](benchmarks/diffraction/calibration.md) include weighed mixtures and leave-one-bottle-out LaB₆ calibration. The [paired nickelate tests](benchmarks/diffraction/paired_films.md) compare predictions with and without XRD on ten film labels. The change in RIXS error depends on the material and the prediction model. [Replay locally](benchmarks/diffraction/README.md#replay-the-calibration-and-film-tests).
 
 ## Implemented Capabilities (`v0.6.0`) vs Remaining Work
 
