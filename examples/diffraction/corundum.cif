@@ -1,0 +1,27 @@
+# data_category: published_experiment
+# Starting structure for the IUCr CPD mixture example, not refined against its data.
+# Cell and sites from COD 1000032 as tabulated in the pyobjcryst QPA tutorial.
+# https://www.crystallography.net/cod/1000032.html
+# Hexagonal setting of space group 167. Isotropic B assumed zero.
+data_corundum
+_chemical_formula_sum 'Al2 O3'
+_cell_formula_units_Z 6
+_symmetry_space_group_name_H-M 'R -3 c'
+_symmetry_Int_Tables_number 167
+_cell_length_a 4.76050
+_cell_length_b 4.76050
+_cell_length_c 12.99560
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 120
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_symmetry_multiplicity
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_B_iso_or_equiv
+Al1 Al 12 0      0 0.3522 1 0
+O1  O  18 0.3067 0 0.25   1 0

@@ -74,7 +74,7 @@ mattercu epi diagnose --dry-run
 
 ## Powder diffraction ([#34](https://github.com/HainaHuang729/MatterCU/issues/34))
 
-Install the optional diffraction extra for a monochromatic powder XRD simulation and a constrained single-phase fit.
+Install the diffraction extra to simulate powder XRD, detect and index peaks, compare structures or quantify supplied phases.
 
 ```bash
 python -m pip install -e ".[diffraction]"
@@ -82,7 +82,7 @@ mattercu xrd simulate data/structures/NdNiO2.cif --zero 0.11 --out-dir nd-sim
 mattercu xrd fit data/structures/NdNiO2.cif nd-sim/pattern.xy --out-dir nd-fit
 ```
 
-The fit keeps the atomic model fixed. See [model assumptions, weighted XY/XYE fits and candidate peak matching](docs/diffraction.md) and the [synthetic nickelate example with an extra peak](examples/10_powder_xrd.py).
+The [diffraction guide](docs/diffraction.md) covers `index`, `quantify`, the optional GSAS-II `rietveld` adapter and [correlated Mode C uncertainty propagation](docs/diffraction_uncertainty.md). See [ten measured powder scans](benchmarks/diffraction/README.md) for quantitative results and failure cases, and the [synthetic nickelate example](examples/10_powder_xrd.py) for a deliberately unexplained peak.
 
 ## Implemented Capabilities (`v0.6.0`) vs Remaining Work
 

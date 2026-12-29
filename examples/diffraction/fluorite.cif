@@ -1,0 +1,27 @@
+# data_category: published_experiment
+# Starting structure for the IUCr CPD mixture example, not refined against its data.
+# Cell and sites from COD 5000222 as tabulated in the pyobjcryst QPA tutorial.
+# https://www.crystallography.net/cod/5000222.html
+# Isotropic B assumed zero.
+data_fluorite
+_chemical_formula_sum 'Ca F2'
+_cell_formula_units_Z 4
+_symmetry_space_group_name_H-M 'F m -3 m'
+_symmetry_Int_Tables_number 225
+_cell_length_a 5.46250
+_cell_length_b 5.46250
+_cell_length_c 5.46250
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_symmetry_multiplicity
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_B_iso_or_equiv
+Ca1 Ca 4 0    0    0    1 0
+F1  F  8 0.25 0.25 0.25 1 0

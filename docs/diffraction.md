@@ -1,6 +1,15 @@
 # Powder X-ray diffraction
 
-[Issue #34](https://github.com/HainaHuang729/MatterCU/issues/34) tracks development. These tools calculate a powder pattern from a supplied crystal and fit a **known single phase**. They support calibration and candidate checks. Atomic positions, occupancies and displacement parameters remain fixed. Full Rietveld refinement, unknown-cell indexing, phase quantification and downstream Mode C inference are outside this release.
+[Issue #34](https://github.com/HainaHuang729/MatterCU/issues/34) covers forward simulation, peak assignment, phase mixtures, refinement and propagation of cell uncertainty. See the [ten measured scans, reference comparisons and failure controls](../benchmarks/diffraction/README.md) before choosing a method.
+
+| Input and question | Tool | Output |
+|---|---|---|
+| CIF or explicit sites, known structure | `xrd simulate` | Reflection table and Gaussian profile |
+| XY/XYE and one fixed atomic model | `xrd fit` | Shift **or** common lattice scale, fitted width, residuals and covariance |
+| Scan with or without candidate CIFs | [`xrd index`](diffraction_indexing.md) | Ranked matches or a bounded cubic/tetragonal search, unindexed lines and ambiguities |
+| Candidate mixture | [`xrd quantify`](diffraction_phases.md) | Profile contributions, intensity shares, mass estimates when supported, and residual checks |
+| One phase and a CW X-ray instrument file | [`xrd rietveld`](diffraction_rietveld.md) | Staged external GSAS-II projects, failed trials, refined sites and direct-cell covariance |
+| Cell covariance and independent probes | [`compare_xrd_constraints`](diffraction_uncertainty.md) | Paired Mode C predictions with a withheld RIXS target |
 
 ## Reproduce the nickelate example
 
@@ -14,7 +23,7 @@ mattercu xrd fit data/structures/NdNiO2.cif nd-example/ndnio2.xye --out-dir nd-f
 
 The [example](../examples/10_powder_xrd.py) uses the [NdNiO₂ model](../data/structures/NdNiO2.cif) and a synthetic 4,001-point scan. It adds a +0.143° offset, a 0.178° FWHM, Gaussian noise with standard deviation 1 in intensity units and an extra peak at a measured angle of 17.50°. The random seed is 134. The program saves the XYE data and plots in PNG and PDF.
 
-The fit recovers about +0.143° and 0.178° with $R_{\mathrm{wp}}$ near 0.86%. Check `residual_peaks_deg` in `nd-fit/summary.json`. The extra peak is visible at 17.50° even though it contributes little to the full-pattern error. The matching example subtracts the fitted offset before assigning peaks, so it reports the same unassigned line around 17.36°. This is a synthetic recovery test. Experimental accuracy remains unverified.
+The fit recovers about +0.143° and 0.178° with $R_{\mathrm{wp}}$ near 0.86%. Check `residual_peaks_deg` in `nd-fit/summary.json`. The extra peak is visible at 17.50° even though it contributes little to the full-pattern error. The matching example subtracts the fitted offset before assigning peaks, so it reports the same unassigned line around 17.36°. This is a synthetic recovery test. The measured benchmarks below use different materials.
 
 ## Simulate or fit your own scan
 
@@ -28,6 +37,19 @@ mattercu xrd fit data/structures/NdNiO2.cif nd-sim/pattern.xy \
 - `simulate` writes `pattern.xy`, `reflections.json` and `summary.json`. A reflection contains the ideal Bragg angle, shifted center, spacing, full list of signed Miller indices and integrated intensity. The table includes lines with tails reaching into the scan. The grid stops at the last step within the requested interval.
 - `fit` accepts whitespace-separated 2θ in degrees, intensity and an optional **positive standard deviation**. Supply a strictly increasing angle axis in (0°, 180°). Negative background-subtracted observations are allowed. Comments begin with `#`. Use `--data-category` to identify the source of untagged files. The first-line header `# data_category: synthetic` survives a round trip and conflicting categories raise an error. Untagged inputs default to `unverified_prediction`.
 - `fit.tsv` saves observed, calculated and observed-minus-calculated intensities on the original grid. The JSON summary includes input file hashes, the fitted lattice, the trial history, residual warnings and covariance information. A successful run only establishes that computation finished. Inspect the difference curve and assumptions before using the fit.
+
+## Other commands
+
+The two examples below use the simulated scan above. The second candidate in the mixture is deliberately absent. See the [eight weighed mixtures](../benchmarks/diffraction/cpd_1a.md) for a copper doublet and measured data.
+
+```bash
+mattercu xrd index nd-sim/pattern.xy --out-dir nd-index
+mattercu xrd quantify nd-sim/pattern.xy \
+    --cif data/structures/NdNiO2.cif data/structures/SrCuO2.cif --out-dir nd-mixture
+python examples/11_xrd_rixs.py
+```
+
+Use the [Rietveld instructions](diffraction_rietveld.md) for engine installation and the experimental lead sulfate example. For all commands, write to a new directory to preserve previous results.
 
 ## Python
 
@@ -52,7 +74,7 @@ print(assignment.unmatched_observed)
 
 The one-to-one assignment maximizes the number of pairs inside the angular tolerance, then minimizes the total absolute angular error. Inspect unmatched observations, unmatched predicted lines and local alternatives. Weak lines, overlaps and other phases can all affect the assignment. `rms_error_deg` measures only assigned pairs.
 
-## Physics and assumptions
+## Native single-phase physics and assumptions
 
 Use Å for direct lattice vectors, spacing and wavelength, Å² for isotropic $B$, and degrees for 2θ, shifts and widths. Given row lattice vectors $A$, the reciprocal vector in cycles per Å is $g=hA^{-T}$ and $s=|g|/2=\sin(\theta)/\lambda$. The kinematic structure factor is
 
@@ -66,7 +88,7 @@ Each signed reflection contributes $|F_h|^2(1+\cos^2(2\theta))/(\sin^2\theta\cos
 
 The model omits anomalous dispersion, preferred orientation, absorption, wavelength doublets, anisotropic broadening and angle-dependent instrumental effects. The fitted width alone cannot separate instrument resolution, crystallite size and strain. Numerical limits on enumeration and assignment prevent excessive allocation for large cells or peak lists.
 
-## Fit interpretation
+## Single-phase profile fit interpretation
 
 1. Fit nonnegative scale and constant background. The background allows either sign.
 2. Search and refine **one** position parameter. Use `zero_deg` for a rigid shift within ±0.5°, or `lattice_scale` for a uniform multiplier between 0.99 and 1.01 on an independently zero-calibrated scan. A positive offset moves peaks toward larger 2θ. The uniform multiplier preserves all cell angles and axial ratios.

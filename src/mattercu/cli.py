@@ -122,7 +122,7 @@ def _spectral_summary(model, u_ev, temperature_k):
 def _xrd_parser(sub):
     from mattercu.constants import VALID_DATA_CATEGORIES
 
-    xrd = sub.add_parser("xrd", help="Simulate and fit monochromatic powder XRD profiles.")
+    xrd = sub.add_parser("xrd", help="Simulate, index, fit and refine powder XRD profiles.")
     actions = xrd.add_subparsers(dest="xrd_action", required=True)
     simulate = actions.add_parser("simulate", help="Write a synthetic XY pattern and reflection table.")
     simulate.add_argument("--two-theta", nargs=2, type=float, default=(10.0, 90.0), metavar=("MIN", "MAX"))
@@ -137,6 +137,35 @@ def _xrd_parser(sub):
     fit.add_argument("pattern", type=Path, help="Whitespace-separated XY or XYE data.")
     fit.add_argument("--data-category", choices=VALID_DATA_CATEGORIES, help="Observed pattern provenance.")
     fit.add_argument("--refine", choices=("zero_deg", "lattice_scale"), default="zero_deg")
+
+    index = actions.add_parser("index", help="Detect peaks and rank supplied or unknown cells.")
+    index.add_argument("--prominence", type=float, help="Minimum peak prominence in intensity units.")
+    index.add_argument("--separation", type=float, default=0.1, help="Minimum peak separation in degrees.")
+    index.add_argument("--zero", type=float, default=0.0, help="Known 2θ shift in degrees.")
+    index.add_argument("--tolerance", type=float, default=0.1, help="Assignment tolerance in degrees.")
+    index.add_argument("--systems", nargs="+", choices=("cubic","bcc","fcc","diamond","tetragonal","bct"))
+    index.add_argument("--a-range", nargs=2, type=float, metavar=("MIN","MAX"))
+    index.add_argument("--c-range", nargs=2, type=float, metavar=("MIN","MAX"))
+    quantify = actions.add_parser("quantify", help="Fit a mixture of candidate crystal structures.")
+    quantify.add_argument("--fwhm", type=float, default=0.15, help="Initial common FWHM in degrees.")
+    quantify.add_argument("--secondary-wavelength", type=float, help="Kα2 wavelength in angstroms.")
+    quantify.add_argument("--secondary-ratio", type=float, default=0.5)
+    quantify.add_argument("--lorentz-fraction", type=float, default=0.0)
+    quantify.add_argument("--background-degree", type=int, default=2)
+    refine = actions.add_parser("rietveld", help="Stage one CW X-ray refinement with external GSAS-II.")
+    refine.add_argument("cif", type=Path)
+    refine.add_argument("--instrument", type=Path, required=True, help="GSAS-II instrument parameters.")
+    refine.add_argument("--two-theta", nargs=2, type=float, metavar=("MIN","MAX"))
+    refine.add_argument("--refine-shift", action="store_true", help="Fit Bragg-Brentano specimen shift.")
+    refine.add_argument("--occupancy-site", help="Optionally refine a single CIF site label with U fixed.")
+    for action in (index, quantify, refine):
+        action.add_argument("pattern", type=Path)
+        action.add_argument("--out-dir", type=Path, required=True)
+        action.add_argument("--data-category", choices=VALID_DATA_CATEGORIES)
+        if action is not refine:
+            action.add_argument("--cif", nargs="+", type=Path, required=action is quantify,
+                                help="Candidate CIFs with unique file stems.")
+            action.add_argument("--wavelength", type=float, default=1.5406, help="Wavelength in angstroms.")
 
 
 def _mpf_parser(sub):
