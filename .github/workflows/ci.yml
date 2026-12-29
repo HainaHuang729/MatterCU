@@ -22,7 +22,7 @@ jobs:
       - name: Install package and test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          pip install -e ".[dev,diffraction]"
       - name: Run pytest suite
         run: pytest -v
       - name: Run quick Phase 1 validation

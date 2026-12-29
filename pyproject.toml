@@ -45,6 +45,7 @@ dependencies = [
 hdf5 = ["h5py>=3.8"]
 mpi = ["mpi4py>=3.1"]
 structure = ["ase>=3.22", "pymatgen>=2023.1", "spglib>=2.0"]
+diffraction = ["gemmi>=0.7.3,<0.8"]
 hpc = ["numba>=0.58"]
 gpu = ["jax>=0.4"]
 abinitio = ["phonopy>=2.20", "edrixs>=0.0.6"]

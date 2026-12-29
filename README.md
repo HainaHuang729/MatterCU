@@ -72,6 +72,18 @@ mattercu epi compare --json
 mattercu epi diagnose --dry-run
 ```
 
+## Powder diffraction ([#34](https://github.com/HainaHuang729/MatterCU/issues/34))
+
+Install the optional diffraction extra for a monochromatic powder XRD simulation and a constrained single-phase fit.
+
+```bash
+python -m pip install -e ".[diffraction]"
+mattercu xrd simulate data/structures/NdNiO2.cif --zero 0.11 --out-dir nd-sim
+mattercu xrd fit data/structures/NdNiO2.cif nd-sim/pattern.xy --out-dir nd-fit
+```
+
+The fit keeps the atomic model fixed. See [model assumptions, weighted XY/XYE fits and candidate peak matching](docs/diffraction.md) and the [synthetic nickelate example with an extra peak](examples/10_powder_xrd.py).
+
 ## Implemented Capabilities (`v0.6.0`) vs Remaining Work
 
 - **Module A (`mattercu.structure`)**: General 3D crystal & lattice engine, CIF/POSCAR/XYZ I/O, supercell transformation matrices (e.g. $\sqrt{2}\times\sqrt{2}$ Néel cells), strain/doping/vacancy tools, periodic neighbor search, optional ASE/pymatgen/spglib adapters, and curated presets for all 8 Section 3 target materials ($\text{La}_2\text{CuO}_4$, $\text{NdNiO}_2$, $\text{PrNiO}_2$, $\text{SmNiO}_2$, $\text{La}_3\text{Ni}_2\text{O}_7$, $\text{La}_4\text{Ni}_3\text{O}_{10}$, $\alpha\text{-Fe}_2\text{O}_3$, $\text{EuAl}_4$).

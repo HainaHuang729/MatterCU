@@ -119,6 +119,26 @@ def _spectral_summary(model, u_ev, temperature_k):
     )
 
 
+def _xrd_parser(sub):
+    from mattercu.constants import VALID_DATA_CATEGORIES
+
+    xrd = sub.add_parser("xrd", help="Simulate and fit monochromatic powder XRD profiles.")
+    actions = xrd.add_subparsers(dest="xrd_action", required=True)
+    simulate = actions.add_parser("simulate", help="Write a synthetic XY pattern and reflection table.")
+    simulate.add_argument("--two-theta", nargs=2, type=float, default=(10.0, 90.0), metavar=("MIN", "MAX"))
+    simulate.add_argument("--step", type=float, default=0.02, help="Grid step in degrees.")
+    simulate.add_argument("--zero", type=float, default=0.0, help="Offset of simulated peaks in degrees.")
+    fit = actions.add_parser("fit", help="Fit a known single phase with fixed atomic sites.")
+    for action in (simulate, fit):
+        action.add_argument("cif", type=Path, help="Input crystal structure.")
+        action.add_argument("--wavelength", type=float, default=1.5406, help="Wavelength in angstroms.")
+        action.add_argument("--fwhm", type=float, default=0.15, help="Initial Gaussian FWHM in degrees.")
+        action.add_argument("--out-dir", type=Path, required=True, help="New output directory.")
+    fit.add_argument("pattern", type=Path, help="Whitespace-separated XY or XYE data.")
+    fit.add_argument("--data-category", choices=VALID_DATA_CATEGORIES, help="Observed pattern provenance.")
+    fit.add_argument("--refine", choices=("zero_deg", "lattice_scale"), default="zero_deg")
+
+
 def _mpf_parser(sub):
     mpf = sub.add_parser("mpf", help="Audit SECNO physics inputs and evaluate grouped predictions.")
     actions = mpf.add_subparsers(dest="mpf_action", required=True)
@@ -923,6 +943,7 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
         "--manifest", action="store_true", help="Also write the HPC manifest and Slurm array."
     )
 
+    _xrd_parser(sub)
     _sc_parser(sub)
     _sc3_parser(sub)
     _gqmc_parser(sub)
@@ -931,6 +952,15 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     _sis_parser(sub)
     _epi_parser(sub)
     args = parser.parse_args(argv)
+
+    if args.command == "xrd":
+        from mattercu.diffraction.cli import run_xrd
+
+        try:
+            run_xrd(args)
+        except (ImportError, OSError, ValueError, RuntimeError) as exc:
+            parser.error(str(exc))
+        return 0
 
     if args.command == "sc3":
         return _run_sc3(args)
