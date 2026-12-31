@@ -359,3 +359,47 @@ def test_frozen_benchmark_summary_artifact_integrity() -> None:
     assert report["bragg_brentano_paired_holdout"]["safe_heuristic_vs_baseline"][
         "rwp_strictly_le_baseline_rate"
     ] == pytest.approx(1.0)
+
+
+def test_cli_xrd_quantify_init_mode_end_to_end(tmp_path: Path, all_cif_structures) -> None:
+    from mattercu.cli import main
+
+    x = np.linspace(15.0, 75.0, 1201)
+    sub = {"EuAl4": all_cif_structures["EuAl4"]}
+    pat, _ = generate_synthetic_xrd_pattern(
+        sub,
+        x,
+        zero_deg=-0.30,
+        fwhm_deg=0.075,
+        lorentz_fraction=0.25,
+        phase_peak_heights=[260.0],
+        bg_inv_x=0.0,
+        noise_scale=0.4,
+        rng=np.random.default_rng(19),
+    )
+    pat_path = tmp_path / "eual4.xy"
+    pat.write(pat_path)
+    out_dir = tmp_path / "out_safe"
+    cif_path = Path(__file__).resolve().parents[1] / "data" / "structures" / "EuAl4.cif"
+    rc = main(
+        [
+            "xrd",
+            "quantify",
+            str(pat_path),
+            "--cif",
+            str(cif_path),
+            "--lorentz-fraction",
+            "0.25",
+            "--init-mode",
+            "safe_heuristic",
+            "--data-category",
+            "synthetic",
+            "--out-dir",
+            str(out_dir),
+        ]
+    )
+    assert rc == 0
+    summary = json.loads((out_dir / "summary.json").read_text(encoding="utf-8"))
+    assert summary["initial"]["init_mode"] == "safe_heuristic"
+    assert summary["zero_deg"] == pytest.approx(-0.30, abs=0.01)
+    assert summary["rwp_percent"] < 8.0

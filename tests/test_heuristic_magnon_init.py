@@ -370,3 +370,45 @@ def test_frozen_benchmark_summary_anti_leakage_and_provenance_audit() -> None:
     assert secno["j1j2_paired"]["heuristic_single"]["in_global_basin"] is True
     assert secno["j1j2_paired"]["heuristic_single"]["nfev"] < secno["j1j2_paired"]["const_default"]["nfev"]
     assert secno["heuristic_pre_fit_guess"]["median_inference_ms"] < 5.0
+
+
+def test_cli_rixs_scan_fit_and_audit_init_mode(tmp_path: Path) -> None:
+    from mattercu.cli import main
+
+    fit_out = tmp_path / "fit_safe"
+    rc_fit = main(
+        [
+            "rixs-scan",
+            "fit",
+            str(UNPAIRED_CSV),
+            "--out",
+            str(fit_out),
+            "--init-mode",
+            "safe_heuristic",
+        ]
+    )
+    assert rc_fit == 0
+    fit_meta = json.loads((fit_out / "run.json").read_text(encoding="utf-8"))
+    assert fit_meta["init_mode"] == "safe_heuristic"
+    assert (fit_out / "fits.csv").is_file()
+
+    audit_out = tmp_path / "audit_safe"
+    rc_audit = main(
+        [
+            "rixs-scan",
+            "audit",
+            str(SECNO_FIG2C),
+            "--out",
+            str(audit_out),
+            "--profile-points",
+            "5",
+            "--top-k",
+            "3",
+            "--init-mode",
+            "safe_heuristic",
+        ]
+    )
+    assert rc_audit == 0
+    audit_summary = json.loads((audit_out / "audit_summary.json").read_text(encoding="utf-8"))
+    assert abs(audit_summary["baseline_fit"]["params"]["j1_mev"] - 49.16) < 0.6
+    assert abs(audit_summary["baseline_fit"]["params"]["j2_mev"] - (-1.20)) < 0.6

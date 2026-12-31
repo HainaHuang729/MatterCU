@@ -104,6 +104,12 @@ def add_audit_parser(actions) -> Any:
     sub_grp.add_argument("--subtracted", action="store_true", help="Force elastic/background-subtracted mode")
     sub_grp.add_argument("--unsubtracted", action="store_true", help="Force raw unsubtracted mode (elastic + bg)")
     p.add_argument("--keep-duplicates", action="store_true", help="Keep duplicate spectra instead of quarantining")
+    p.add_argument(
+        "--init-mode",
+        choices=("baseline", "heuristic", "safe_heuristic"),
+        default="baseline",
+        help="Add pruned explicit-feature heuristic seed to multi-start basin search when set to heuristic or safe_heuristic.",
+    )
     p.add_argument("--profile-points", type=int, default=15, help="Number of fixed-parameter profile points")
     p.add_argument("--top-k", type=int, default=8, help="Number of recommended next measurements")
     p.add_argument(
@@ -162,6 +168,7 @@ def run_audit(args) -> int:
         default_temperature_k=args.temperature_k,
         default_resolution_mev=args.resolution_mev,
         default_polarization=getattr(args, "polarization", "pi"),
+        use_heuristic_init=getattr(args, "init_mode", "baseline") != "baseline",
     )
 
     out_dir.mkdir(parents=True, exist_ok=True)

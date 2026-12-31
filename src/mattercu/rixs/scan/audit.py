@@ -26,6 +26,7 @@ from .scan_design import scan_geometry
 from ._io import json_safe as _json_safe
 from .audit_fit import (
     _ScanWorkspace,
+    _estimate_heuristic_initial_params,
     _estimate_initial_gap,
     _estimate_initial_j1,
     _extract_individual_poles,
@@ -713,6 +714,7 @@ def audit_magnon_dataset(
     default_polarization: str = "pi",
     max_reduced_chi2: float = 3.5,
     max_normalized_l2: float | None = None,
+    use_heuristic_init: bool = False,
 ) -> AuditResult:
     """Run the full RIXS Physics Conclusion Audit on a loaded dataset or CSV/TSV file."""
     t_start = time.perf_counter()
@@ -886,6 +888,13 @@ def audit_magnon_dataset(
             ("seed_zero_j2", {"j1_mev": j1_est, "j2_mev": 0.0, "gamma_mev": 60.0}),
             ("seed_pos_j2", {"j1_mev": 1.15 * j1_est, "j2_mev": 0.22 * j1_est, "gamma_mev": 65.0}),
         ]
+        if use_heuristic_init:
+            seeds.append(
+                (
+                    "seed_heuristic",
+                    _estimate_heuristic_initial_params(spectra, zc=zc, subtracted=eff_subtracted),
+                )
+            )
         for s_name, init_p in seeds:
             multistart_fits.append(
                 _fit_joint_model(
@@ -970,6 +979,18 @@ def audit_magnon_dataset(
                 },
             ),
         ]
+        if use_heuristic_init:
+            h_init = _estimate_heuristic_initial_params(spectra, zc=zc, subtracted=eff_subtracted)
+            mixed_seeds.append(
+                (
+                    "seed_heuristic",
+                    {
+                        **h_init,
+                        "jperp_mev": max(0.5 * pure_jperp_fit.params["jperp_mev"], 0.5),
+                        "delta_mev": max(0.7 * pure_delta_fit.params["delta_mev"], 5.0),
+                    },
+                )
+            )
         for s_name, init_p in mixed_seeds:
             multistart_fits.append(
                 _fit_joint_model(

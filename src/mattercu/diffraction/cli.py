@@ -308,6 +308,9 @@ def _analyze(args):
             "secondary_wavelength": args.secondary_wavelength,
             "secondary_ratio": args.secondary_ratio,
         }
+        init_mode = getattr(args, "init_mode", "baseline")
+        if init_mode != "baseline":
+            params["init_mode"] = init_mode
         if args.profile == "bragg-brentano":
             if args.lorentz_fraction is not None:
                 raise ValueError("Lorentz fractions are fitted in Bragg–Brentano mode")
@@ -404,6 +407,12 @@ def add_xrd_parser(sub):
     index.add_argument("--c-range", nargs=2, type=float, metavar=("MIN", "MAX"))
     quantify = actions.add_parser("quantify", help="Fit a mixture of candidate crystal structures.")
     quantify.add_argument("--profile", choices=("constant", "bragg-brentano"), default="constant")
+    quantify.add_argument(
+        "--init-mode",
+        choices=("baseline", "heuristic", "safe_heuristic"),
+        default="baseline",
+        help="Profile initialization mode (heuristic uses pruned explicit XRD features; safe_heuristic takes min-objective vs baseline).",
+    )
     quantify.add_argument("--monochromator-two-theta", type=float, default=0.0)
     quantify.add_argument("--fwhm", type=float, help="Initial FWHM or width floor in degrees.")
     quantify.add_argument("--secondary-wavelength", type=float, help="Kα2 wavelength in angstroms.")

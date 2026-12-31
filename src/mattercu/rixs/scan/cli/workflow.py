@@ -17,16 +17,40 @@ def _estimate(s, args):
     from mattercu.inference.magnon_fit import fit_magnon_spectra
     from mattercu.rixs.secno_closure import compute_dynamical_magnetic_rixs
 
-    fit = fit_magnon_spectra(
-        [s],
+    init_mode = getattr(args, "init_mode", "baseline")
+    common = dict(
         model="free",
-        initial=args.initial_mev,
-        gamma_mev=args.gamma_mev,
         omega_bounds_mev=args.omega_bounds,
         gamma_bounds_mev=args.gamma_bounds,
         background_order=args.background_order,
         elastic_hwhm_mev=None if args.subtracted else 0.0,
     )
+    if init_mode == "heuristic":
+        fit = fit_magnon_spectra([s], initial="auto", gamma_mev="auto", **common)
+    elif init_mode == "safe_heuristic":
+        candidates = []
+        last_exc: Exception | None = None
+        for init_val, gamma_val in (
+            ("auto", "auto"),
+            (args.initial_mev, args.gamma_mev),
+        ):
+            try:
+                candidates.append(
+                    fit_magnon_spectra([s], initial=init_val, gamma_mev=gamma_val, **common)
+                )
+            except (RuntimeError, ValueError) as exc:
+                last_exc = exc
+        if not candidates:
+            assert last_exc is not None
+            raise last_exc
+        fit = min(candidates, key=lambda item: item.rss)
+    else:
+        fit = fit_magnon_spectra(
+            [s],
+            initial=args.initial_mev,
+            gamma_mev=args.gamma_mev,
+            **common,
+        )
     w, g, area = fit.omega0_mev[0], fit.gamma_mev[0], fit.magnetic_area[0]
     x = s.loss_mev
     grid = np.linspace(x[0], x[-1], min(8193, max(129, int(np.ceil(np.ptp(x) / 0.25)) + 1)))
@@ -412,6 +436,12 @@ def add_workflow_parsers(actions) -> None:
         "--film-attenuation",
         action="store_true",
         help="Correct a homogeneous slab using measured mu and geometry",
+    )
+    fit.add_argument(
+        "--init-mode",
+        choices=("baseline", "heuristic", "safe_heuristic"),
+        default="baseline",
+        help="Initial-parameter strategy (heuristic uses pruned spectral features; safe_heuristic takes min-RSS vs baseline).",
     )
     fit.add_argument("--initial-mev", type=float, default=105.0)
     fit.add_argument(
