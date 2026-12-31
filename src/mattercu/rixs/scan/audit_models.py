@@ -11,7 +11,7 @@ import numpy as np
 
 from mattercu.inference.magnon_fit import MagnonScan
 from mattercu.spectroscopy.square_magnon import square_magnons
-from ._scan_io import json_safe as _json_safe  # noqa: F401
+from ._io import json_safe as _json_safe  # noqa: F401
 
 
 VALID_AUDIT_MODELS = ("j1j2", "j1j2jperp")

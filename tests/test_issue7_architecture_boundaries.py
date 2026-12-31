@@ -68,8 +68,10 @@ def test_acyclic_domain_layer_import_boundaries() -> None:
     assert _all_imported_packages("diffraction") <= {"constants", "contracts", "structure", "inference"}
 
 
-def _internal_import_cycles(pkg_name: str) -> list[list[str]]:
-    pkg_dir = Path(__file__).resolve().parents[1] / "src" / "mattercu" / pkg_name
+def _internal_import_cycles(pkg_relpath: str) -> list[list[str]]:
+    pkg_parts = pkg_relpath.split("/")
+    pkg_dotted = ".".join(["mattercu", *pkg_parts])
+    pkg_dir = Path(__file__).resolve().parents[1].joinpath("src", "mattercu", *pkg_parts)
     graph: dict[str, set[str]] = {}
     for py_file in sorted(pkg_dir.glob("*.py")):
         if py_file.name == "__init__.py":
@@ -79,12 +81,13 @@ def _internal_import_cycles(pkg_name: str) -> list[list[str]]:
         tree = ast.parse(py_file.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
-                if node.level > 0 and node.module:
+                if node.level == 1 and node.module:
                     target = node.module.split(".")[0]
                     if target != mod:
                         deps.add(target)
-                elif node.module and node.module.startswith(f"mattercu.{pkg_name}."):
-                    target = node.module.split(".")[2]
+                elif node.level == 0 and node.module and node.module.startswith(f"{pkg_dotted}."):
+                    remainder = node.module[len(pkg_dotted) + 1 :]
+                    target = remainder.split(".")[0]
                     if target != mod:
                         deps.add(target)
         graph[mod] = deps
@@ -112,6 +115,46 @@ def _internal_import_cycles(pkg_name: str) -> list[list[str]]:
 def test_diffraction_and_rixs_have_no_internal_import_cycles() -> None:
     assert _internal_import_cycles("diffraction") == []
     assert _internal_import_cycles("rixs") == []
+    assert _internal_import_cycles("rixs/scan") == []
+    assert _internal_import_cycles("rixs/scan/cli") == []
+
+    # Domain modules under rixs/scan must never import upward from rixs/scan/cli
+    scan_dir = Path(__file__).resolve().parents[1] / "src" / "mattercu" / "rixs" / "scan"
+    for py_file in sorted(scan_dir.glob("*.py")):
+        if py_file.name == "__init__.py":
+            continue
+        tree = ast.parse(py_file.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                assert not (
+                    (node.level == 1 and node.module.split(".")[0] == "cli")
+                    or node.module.startswith("mattercu.rixs.scan.cli")
+                ), f"{py_file.name} imports upward from scan.cli"
+
+
+def test_rixs_scan_package_data_and_compat_aliases() -> None:
+    scan_dir = Path(__file__).resolve().parents[1] / "src" / "mattercu" / "rixs" / "scan"
+    assert (scan_dir / "read_screen.swift").is_file()
+    assert (scan_dir / "screen.html").is_file()
+
+    import mattercu.rixs as rixs
+    import mattercu.rixs.scan as scan
+    import mattercu.rixs.scan.audit as scan_audit
+    import mattercu.rixs.scan.cli as scan_cli
+    import mattercu.rixs.scan.cli.alignment as scan_alignment
+    import mattercu.rixs.scan.cli.lines as scan_lines
+    import mattercu.rixs.scan.live_triage as scan_live
+    import mattercu.rixs.scan.positioning as scan_positioning
+
+    assert rixs.scan is scan
+    assert rixs.audit_magnon_dataset is scan_audit.audit_magnon_dataset
+    assert rixs.triage_live_frames is scan_live.triage_live_frames
+    assert rixs.replay_location is scan_alignment.replay_location
+    assert rixs.replay_campaign is scan_lines.replay_campaign
+    assert rixs.positioning is scan_positioning
+    assert rixs.positioning.Review is scan_positioning.Review
+    assert rixs.scan_workflow is scan_cli
+    assert rixs.scan_workflow.add_scan_parser is scan_cli.add_scan_parser
 
 
 def test_moved_rixs_stubs_have_no_implementations() -> None:
@@ -159,8 +202,10 @@ import mattercu.inference
 import mattercu.emulator
 import mattercu.backends
 import mattercu.rixs
+import mattercu.rixs.scan
 import mattercu.discovery
 assert mc.diffraction is mattercu.diffraction
+assert mattercu.rixs.scan is mattercu.rixs.scan
 from mattercu.electronic import run_edrixs_spectrum
 assert callable(run_edrixs_spectrum)
 """

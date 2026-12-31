@@ -14,9 +14,9 @@ from mattercu.rixs import (
     register_views,
     subpixel_shift,
 )
-from mattercu.rixs.field_cli import run_stripe, run_guide
-from mattercu.rixs.positioning import Pivot, Review, Locator
-from mattercu.rixs.stripe import (
+from mattercu.rixs.scan.cli.alignment import run_guide, run_stripe
+from mattercu.rixs.scan.positioning import Pivot, Review, Locator
+from mattercu.rixs.scan.stripe import (
     View,
     check_camera_origin,
     find_mark,

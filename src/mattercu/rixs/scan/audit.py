@@ -22,8 +22,8 @@ import numpy as np
 from scipy.optimize import brentq
 
 from mattercu.inference.magnon_fit import MagnonScan
-from mattercu.rixs.scan_design import scan_geometry
-from ._scan_io import json_safe as _json_safe
+from .scan_design import scan_geometry
+from ._io import json_safe as _json_safe
 from .audit_fit import (
     _ScanWorkspace,
     _estimate_initial_gap,

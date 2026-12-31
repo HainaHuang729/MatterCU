@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 
 from mattercu.inference.magnon_fit import MagnonScan
-from mattercu.rixs.reference_series import trace_hash
+from .reference_series import trace_hash
 from .audit_models import (
     AuditDataset,
     DuplicateGroup,

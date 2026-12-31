@@ -15,8 +15,8 @@ from mattercu.rixs import (
     after_campaign_pilot,
     LineObservation,
 )
-from mattercu.rixs.balance import _signed_bank, _sample
-from mattercu.rixs.counting import _bank
+from mattercu.rixs.scan.balance import _signed_bank, _sample
+from mattercu.rixs.scan.counting import _bank
 from mattercu.cli import main
 from mattercu.constants import KB_MEV_PER_K
 

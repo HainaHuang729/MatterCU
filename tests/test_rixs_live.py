@@ -13,8 +13,8 @@ import pytest
 from scipy.signal import fftconvolve
 
 from mattercu.constants import KB_MEV_PER_K
-from mattercu.rixs.live_cli import add_live_parsers, run_emap, run_live, run_xas_qc
-from mattercu.rixs.live_triage import (
+from mattercu.rixs.scan.cli.triage import add_live_parsers, run_emap, run_live, run_xas_qc
+from mattercu.rixs.scan.live_triage import (
     EMapScanInput,
     LiveFrameInput,
     XASSpotInput,
@@ -770,7 +770,7 @@ def test_cli_end_to_end_xas_emap_and_live_outputs(tmp_path: Path, capsys):
 
 def test_b1_scale_invariant_svd_covariance_and_rank_deficiency():
     """B1: Intensity rescaling (1e-6 vs 1.25e-7) must yield matching peak_se_mev and decision."""
-    from mattercu.rixs.live_triage import _svd_covariance
+    from mattercu.rixs.scan.live_triage import _svd_covariance
 
     rng = np.random.default_rng(1)
     loss = np.linspace(-120.0, 360.0, 97)

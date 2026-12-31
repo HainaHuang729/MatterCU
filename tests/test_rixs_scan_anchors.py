@@ -4,7 +4,7 @@ import csv
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose
-from mattercu.rixs.scan_anchors import suggest_scan_anchors, interpolate_scan_anchors
+from mattercu.rixs.scan.scan_anchors import suggest_scan_anchors, interpolate_scan_anchors
 from mattercu.rixs import MagnonScan, compute_dynamical_magnetic_rixs
 from mattercu.cli import main
 

@@ -11,8 +11,8 @@ from typing import Any
 import numpy as np
 
 from mattercu.constants import VALID_DATA_CATEGORIES
-from ._scan_io import input_fingerprint as _input_fingerprint, json_safe as _json_safe, write_csv_rows
-from .live_triage import (
+from .._io import input_fingerprint as _input_fingerprint, json_safe as _json_safe, write_csv_rows
+from ..live_triage import (
     EMapScanInput,
     LiveFrameInput,
     VALID_FRAME_MODES,
@@ -22,6 +22,8 @@ from .live_triage import (
     screen_xas_spots,
     triage_live_frames,
 )
+
+__all__ = ["add_live_parsers", "run_emap", "run_live", "run_xas_qc"]
 
 
 def _read_csv_rows(path: Path) -> tuple[list[str], list[dict[str, str]]]:
@@ -123,7 +125,6 @@ def add_live_parsers(actions: Any) -> None:
             default="unverified_prediction",
         )
 
-    # xas-qc options
     xas.add_argument("--reference", type=Path, help="Optional known-good reference XAS CSV")
     xas.add_argument("--reference-spot", type=str, help="Spot/scan ID inside --reference if multi-spot CSV")
     xas.add_argument("--pre-offset-ev", type=float, default=2.5, help="Pre-edge offset below peak (eV)")
@@ -136,7 +137,6 @@ def add_live_parsers(actions: Any) -> None:
         help="High-energy shoulder window relative to main peak (eV)",
     )
 
-    # emap options
     emap.add_argument(
         "--target-window",
         type=float,
@@ -160,7 +160,6 @@ def add_live_parsers(actions: Any) -> None:
     )
     emap.add_argument("--min-feature-snr", type=float, default=3.0, help="Min feature SNR to track peak")
 
-    # live options
     live.add_argument(
         "--resolution-mev",
         type=float,
@@ -252,15 +251,13 @@ def _load_xas_spots(path: Path) -> list[XASSpotInput]:
     groups: dict[str, list[dict[str, str]]] = {}
     default_id = path.stem
     for row in rows:
-        base_id = (row[col_id].strip() if col_id else default_id)
+        base_id = row[col_id].strip() if col_id else default_id
         if not base_id:
             raise ValueError(f"{path}: empty spot_id encountered.")
         sub_val = row[col_sub].strip() if col_sub else ""
         sid = f"{base_id}:{sub_val}" if (sub_val and col_id) else (sub_val or base_id)
         groups.setdefault(sid, []).append(row)
 
-    # If a spot group contains multiple distinct XAS modes (e.g. TEY and TFY for the same specimen),
-    # split them into separate spots rather than merging non-monotonic energy grids.
     final_groups: dict[str, list[dict[str, str]]] = {}
     for sid, grp in groups.items():
         if col_mode:

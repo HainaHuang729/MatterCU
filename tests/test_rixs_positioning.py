@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 
 from mattercu.rixs import RIXSLocator, calibrate_rixs_pivot, replay_location
-from mattercu.rixs.positioning import Pivot, Review, rotation, assess_witness
-from mattercu.rixs.positioning_cli import run_locate
+from mattercu.rixs.scan.positioning import Pivot, Review, rotation, assess_witness
+from mattercu.rixs.scan.cli.alignment import run_locate
 
 
 def reference(frame="co"):

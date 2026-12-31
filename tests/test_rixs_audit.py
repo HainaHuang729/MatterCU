@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from mattercu.inference.magnon_fit import MagnonScan
-from mattercu.rixs.audit import (
+from mattercu.rixs.scan.audit import (
     AuditDataset,
     HygieneReport,
     LoadedSpectrum,
@@ -23,14 +23,18 @@ from mattercu.rixs.audit import (
     load_audit_spectra,
     recommend_discriminating_points,
 )
-from mattercu.rixs.audit_cli import add_audit_parser, render_audit_html, run_audit
-from mattercu.rixs.fast_planner import (
+from mattercu.rixs.scan.cli.audit import (
+    add_audit_parser,
     add_fast_plan_parser,
-    build_fast_schedule,
-    load_fast_scan_candidates,
+    render_audit_html,
+    run_audit,
     run_fast_plan,
 )
-from mattercu.rixs.scan_design import scan_geometry
+from mattercu.rixs.scan.fast_planner import (
+    build_fast_schedule,
+    load_fast_scan_candidates,
+)
+from mattercu.rixs.scan.scan_design import scan_geometry
 from mattercu.rixs.secno_closure import compute_dynamical_magnetic_rixs
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

@@ -12,18 +12,17 @@ import numpy as np
 import pytest
 
 from mattercu.contracts.geometry import RIXSGeometry
-from mattercu.rixs.fast_planner import (
+from mattercu.rixs.scan.cli.audit import add_fast_plan_parser, run_fast_plan
+from mattercu.rixs.scan.fast_planner import (
     BEAMLINE_PRESETS,
     BeamlinePreset,
     FastScanItem,
-    add_fast_plan_parser,
     build_fast_schedule,
     evaluate_candidate_geometry,
     get_beamline_preset,
     load_fast_scan_candidates,
-    run_fast_plan,
 )
-from mattercu.rixs.signed_counts import fit_signed_counts
+from mattercu.rixs.scan.signed_counts import fit_signed_counts
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES_DIR = REPO_ROOT / "examples"

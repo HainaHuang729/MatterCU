@@ -7,7 +7,7 @@ import pytest
 from scipy.optimize import nnls
 from mattercu.cli import main
 from mattercu.rixs import DriftConfig, DriftState, invert_unpaired_line, monitor_zero
-from mattercu.rixs.unpaired import _background, _elastic, _profile
+from mattercu.rixs.scan.unpaired import _background, _elastic, _profile
 
 examples = Path(__file__).resolve().parents[1] / "examples"
 

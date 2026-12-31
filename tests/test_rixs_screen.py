@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from mattercu.rixs import inspect_screen, advise_screens
-from mattercu.rixs.screen_read import captions
-from mattercu.rixs.screen_policy import policy, choose_next
-from mattercu.rixs.screen_cli import run_screen
+from mattercu.rixs.scan.screen_read import captions
+from mattercu.rixs.scan.screen_policy import policy, choose_next
+from mattercu.rixs.scan.cli.alignment import run_screen
 
 
 def tokens(*rows):

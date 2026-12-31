@@ -9,7 +9,7 @@ from mattercu.rixs import (
     film_transmission,
     compute_dynamical_magnetic_rixs,
 )
-from mattercu.rixs.scan_workflow import _load_scans
+from mattercu.rixs.scan._io import _load_scans
 from mattercu.cli import main
 
 

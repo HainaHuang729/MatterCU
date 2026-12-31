@@ -63,7 +63,7 @@ Repository = "https://github.com/HainaHuang729/MatterCU"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"mattercu.rixs" = ["read_screen.swift", "screen.html"]
+"mattercu.rixs.scan" = ["read_screen.swift", "screen.html"]
 
 [tool.setuptools.data-files]
 "share/mattercu/spectral" = [

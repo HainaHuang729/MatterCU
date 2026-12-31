@@ -7,24 +7,13 @@ from typing import Any
 
 import numpy as np
 
-
-def _svg_polyline(xs: np.ndarray, ys: np.ndarray, x0: float, x1: float, y0: float, y1: float, pad_l: float, pad_t: float, plot_w: float, plot_h: float) -> str:
-    dx = max(x1 - x0, 1e-12)
-    dy = max(y1 - y0, 1e-12)
-    pts = []
-    for xv, yv in zip(xs, ys):
-        if not (np.isfinite(xv) and np.isfinite(yv)):
-            continue
-        px = pad_l + (float(xv) - x0) / dx * plot_w
-        py = pad_t + plot_h - (float(yv) - y0) / dy * plot_h
-        pts.append(f"{px:.1f},{py:.1f}")
-    return " ".join(pts)
+from ._svg import SvgBox, fmt_num, svg_polyline as _svg_polyline
 
 
 def _render_spectrum_svg(result: Any) -> str:
-    w, h = 640, 320
-    pad_l, pad_r, pad_t, pad_b = 58, 20, 26, 44
-    pw, ph = w - pad_l - pad_r, h - pad_t - pad_b
+    box = SvgBox(width=640, height=320, left=58, right=620, top=26, bottom=44)
+    w, h = box.width, box.height
+    pad_l, pad_t, pw, ph = box.left, box.top, box.plot_w, box.plot_h
     x = result.loss_mev
     if x.size < 2:
         return "<svg width='640' height='120'><text x='20' y='60'>No spectrum data</text></svg>"
@@ -38,10 +27,10 @@ def _render_spectrum_svg(result: Any) -> str:
     y1 = y0 + 1.08 * (y1 - y0)
 
     def sx(v: float) -> float:
-        return pad_l + (v - x0) / max(x1 - x0, 1e-12) * pw
+        return box.sx(v, x0, x1)
 
     def sy(v: float) -> float:
-        return pad_t + ph - (v - y0) / max(y1 - y0, 1e-12) * ph
+        return box.sy(v, y0, y1)
 
     t_lo, t_hi = result.target_window_mev
     sh_x0 = sx(max(x0, t_lo))
@@ -126,9 +115,9 @@ def _render_spectrum_svg(result: Any) -> str:
 
 
 def _render_convergence_svg(result: Any) -> str:
-    w, h = 540, 320
-    pad_l, pad_r, pad_t, pad_b = 54, 22, 26, 44
-    pw, ph = w - pad_l - pad_r, h - pad_t - pad_b
+    box = SvgBox(width=540, height=320, left=54, right=518, top=26, bottom=44)
+    w, h = box.width, box.height
+    pad_l, pad_t, pw, ph = box.left, box.top, box.plot_w, box.plot_h
     if not result.has_timing:
         pts = [
             (float(fe.frame_index), fe.peak_se_mev)
@@ -163,10 +152,10 @@ def _render_convergence_svg(result: Any) -> str:
     y1 = max(float(np.max(ses)) * 1.18, result.target_se_mev * 1.6, 1.0)
 
     def sx(v: float) -> float:
-        return pad_l + (v - x0) / max(x1 - x0, 1e-12) * pw
+        return box.sx(v, x0, x1)
 
     def sy(v: float) -> float:
-        return pad_t + ph - (v - y0) / max(y1 - y0, 1e-12) * ph
+        return box.sy(v, y0, y1)
 
     grid_lines = []
     for xv in np.linspace(x0, x1, 6):
@@ -231,11 +220,7 @@ def render_live_report_html(result: Any) -> str:
         "SWITCH_SPOT_OR_ENERGY": ("#b91c1c", "#fee2e2", "#fca5a5"),
     }
     fg, bg, border = palette.get(result.decision, ("#334155", "#f1f5f9", "#cbd5e1"))
-
-    def fmt(val: float | None, spec: str = ".2f", suffix: str = "") -> str:
-        if val is None or not np.isfinite(val):
-            return "—"
-        return f"{val:{spec}}{suffix}"
+    fmt = fmt_num
 
     if result.decision == "STOP_ENOUGH":
         headline_metric = (

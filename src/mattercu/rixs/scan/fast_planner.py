@@ -2,7 +2,7 @@
 
 Provides verified hardware presets for soft X-ray RIXS beamlines (TPS 41A,
 Diamond I21, ESRF ID32), exact coplanar elastic-limit kinematics and grazing
-safety filtering (reusing :func:`mattercu.rixs.scan_design.scan_geometry`),
+safety filtering (reusing :func:`mattercu.rixs.scan.scan_design.scan_geometry`),
 strict spectrometer-arm batching (zero ping-pong), monotonic motor ordering,
 and honest time-budget accounting with baseline comparisons.
 """
@@ -11,17 +11,14 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass, replace
-import hashlib
 from itertools import permutations
-import json
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 import numpy as np
 
-from mattercu.constants import VALID_DATA_CATEGORIES
 from mattercu.contracts.geometry import HBAR_C_EV_ANG, RIXSGeometry
-from mattercu.rixs.scan_design import scan_geometry
+from .scan_design import scan_geometry
 
 __all__ = [
     "BEAMLINE_PRESETS",
@@ -34,12 +31,10 @@ __all__ = [
     "RejectedScanItem",
     "ScheduledScanStep",
     "TimeBreakdown",
-    "add_fast_plan_parser",
     "build_fast_schedule",
     "evaluate_candidate_geometry",
     "get_beamline_preset",
     "load_fast_scan_candidates",
-    "run_fast_plan",
 ]
 
 _POLARIZATION_ALIASES: dict[str, str] = {
@@ -281,7 +276,7 @@ class GeometryEvaluation:
     Azimuth conventions:
         - ``momentum_azimuth_deg``: in-plane momentum direction ``atan2(K, H)`` in degrees.
         - ``internal_geometry_phi_deg``: exact ``RIXSGeometry.phi_deg`` returned by
-          :func:`mattercu.rixs.scan_design.scan_geometry` so passing
+          :func:`mattercu.rixs.scan.scan_design.scan_geometry` so passing
           ``(two_theta_deg, alpha_deg, internal_geometry_phi_deg)`` into :class:`RIXSGeometry`
           reproduces ``(+H, +K)`` without flipping sign under grazing-exit branch exchange.
     """
@@ -361,7 +356,7 @@ def evaluate_candidate_geometry(
 ) -> GeometryEvaluation:
     """Evaluate exact soft X-ray RIXS scattering kinematics and beamline safety for ``(H, K)``.
 
-    Reuses :func:`mattercu.rixs.scan_design.scan_geometry` (and thereby
+    Reuses :func:`mattercu.rixs.scan.scan_design.scan_geometry` (and thereby
     :func:`mattercu.rixs.spectrometer.geometry_for_inplane_q`) for all surface-accessible
     points on a tetragonal (001) crystal.
     """
@@ -1596,204 +1591,3 @@ def load_fast_scan_candidates(
     if missing:
         raise ValueError(f"Unknown required scan IDs: {', '.join(sorted(missing))}.")
     return items
-
-
-_SCHEDULE_FIELDS = [
-    "step",
-    "scan_id",
-    "H",
-    "K",
-    "L",
-    "two_theta_deg",
-    "polarization",
-    "grazing_mode",
-    "alpha_deg",
-    "beta_deg",
-    "min_surface_angle_deg",
-    "momentum_azimuth_deg",
-    "internal_geometry_phi_deg",
-    "azimuth_phi_deg",
-    "exposure_min",
-    "theta_align_min",
-    "arm_move_min",
-    "pol_switch_min",
-    "step_total_min",
-    "cumulative_min",
-    "priority",
-    "required",
-    "warnings",
-    "notes",
-]
-
-_REJECTED_FIELDS = [
-    "scan_id",
-    "H",
-    "K",
-    "L",
-    "two_theta_deg",
-    "polarization",
-    "grazing_mode",
-    "alpha_deg",
-    "beta_deg",
-    "min_surface_angle_deg",
-    "momentum_azimuth_deg",
-    "internal_geometry_phi_deg",
-    "azimuth_phi_deg",
-    "kinematically_reachable",
-    "exposure_min",
-    "priority",
-    "required",
-    "rejection_reason",
-    "warnings",
-]
-
-
-def _write_csv(path: Path, fieldnames: Sequence[str], rows: Sequence[Mapping[str, Any]]) -> None:
-    from ._scan_io import write_csv_rows
-
-    write_csv_rows(path, rows, fieldnames=fieldnames)
-
-
-def add_fast_plan_parser(actions: Any) -> Any:
-    """Register the ``fast-plan`` subcommand on an argparse subparsers object."""
-    p = actions.add_parser(
-        "fast-plan",
-        help="Build a beamline-aware, strictly arm-batched RIXS scan schedule under a realistic time budget.",
-    )
-    p.add_argument("input", type=Path, help="Candidate scan CSV (scan_id, H, K, optional two_theta_deg, polarization, ...)")
-    p.add_argument("--out", type=Path, required=True, help="Fresh output directory")
-    p.add_argument(
-        "--beamline",
-        default="TPS_41A",
-        help="Beamline hardware preset (TPS_41A, DIAMOND_I21, ESRF_ID32)",
-    )
-    p.add_argument("--a-ang", type=float, default=3.86, help="In-plane tetragonal lattice parameter a (Angstrom)")
-    p.add_argument("--c-ang", type=float, default=3.27, help="Out-of-plane lattice parameter c (Angstrom)")
-    p.add_argument(
-        "--incident-ev",
-        "--energy-ev",
-        dest="incident_ev",
-        type=float,
-        default=847.5,
-        help="Incident photon energy in eV",
-    )
-    p.add_argument("--budget-hours", type=float, required=True, help="Total beamtime budget in hours")
-    p.add_argument("--grazing-mode", choices=("out", "in"), default="out", help="Default grazing branch")
-    p.add_argument(
-        "--default-exposure-min",
-        type=float,
-        default=20.0,
-        help="Fallback exposure time in minutes when CSV omits exposure_min",
-    )
-    p.add_argument(
-        "--initial-setup-min",
-        type=float,
-        default=0.0,
-        help="Initial XAS + carbon-tape setup overhead in minutes",
-    )
-    p.add_argument(
-        "--baseline-uniform-count",
-        type=int,
-        default=None,
-        help="Optional uniform single-2theta grid point count (0 arm moves) for scope-reduction comparison",
-    )
-    p.add_argument(
-        "--two-theta-order",
-        choices=("descending", "ascending"),
-        default="descending",
-        help="Monotonic spectrometer arm sweep direction",
-    )
-    p.add_argument("--required", nargs="*", default=[], help="Additional scan IDs to mark as required")
-    p.add_argument("--allow-rejected-required", action="store_true", help="Do not error if a required scan is unsafe")
-    # Per-field beamline preset overrides
-    p.add_argument("--min-grazing-deg", type=float, default=None, help="Override preset minimum grazing angle (deg)")
-    p.add_argument("--two-theta-min", type=float, default=None, help="Override preset minimum 2theta (deg)")
-    p.add_argument("--two-theta-max", type=float, default=None, help="Override preset maximum 2theta (deg)")
-    p.add_argument("--default-two-theta-deg", type=float, default=None, help="Override preset default 2theta (deg)")
-    p.add_argument("--resolution-mev", type=float, default=None, help="Override preset resolution FWHM (meV)")
-    p.add_argument("--arm-move-min", type=float, default=None, help="Override preset arm_move_and_recal_min")
-    p.add_argument("--per-theta-align-min", type=float, default=None, help="Override preset per_theta_align_min")
-    p.add_argument("--pol-switch-min", type=float, default=None, help="Override preset pol_switch_min")
-    phi_group = p.add_mutually_exclusive_group()
-    phi_group.add_argument("--has-in-vacuum-phi", dest="has_in_vacuum_phi", action="store_true", default=None)
-    phi_group.add_argument("--no-in-vacuum-phi", dest="has_in_vacuum_phi", action="store_false", default=None)
-    p.add_argument("--data-category", choices=VALID_DATA_CATEGORIES, default="unverified_prediction")
-    return p
-
-
-def run_fast_plan(args: Any) -> int:
-    """Execute the ``fast-plan`` CLI command and write ``schedule.csv``, ``rejected.csv``, and ``schedule_summary.json``."""
-    base_preset = get_beamline_preset(args.beamline)
-    overrides: dict[str, Any] = {}
-    if getattr(args, "two_theta_min", None) is not None or getattr(args, "two_theta_max", None) is not None:
-        lo = base_preset.two_theta_range_deg[0] if args.two_theta_min is None else float(args.two_theta_min)
-        hi = base_preset.two_theta_range_deg[1] if args.two_theta_max is None else float(args.two_theta_max)
-        overrides["two_theta_range_deg"] = (lo, hi)
-    for arg_name, field_name in (
-        ("default_two_theta_deg", "default_two_theta_deg"),
-        ("min_grazing_deg", "min_grazing_deg"),
-        ("resolution_mev", "resolution_mev"),
-        ("arm_move_min", "arm_move_and_recal_min"),
-        ("per_theta_align_min", "per_theta_align_min"),
-        ("pol_switch_min", "pol_switch_min"),
-        ("has_in_vacuum_phi", "has_in_vacuum_phi"),
-    ):
-        val = getattr(args, arg_name, None)
-        if val is not None:
-            overrides[field_name] = val
-
-    candidates = load_fast_scan_candidates(
-        args.input,
-        default_exposure_min=float(getattr(args, "default_exposure_min", 20.0)),
-        default_grazing_mode=getattr(args, "grazing_mode", "out"),
-        extra_required=getattr(args, "required", ()),
-    )
-    result = build_fast_schedule(
-        candidates,
-        a_ang=float(args.a_ang),
-        c_ang=float(args.c_ang),
-        incident_ev=float(args.incident_ev),
-        preset=base_preset,
-        budget_hours=float(args.budget_hours),
-        grazing_mode=getattr(args, "grazing_mode", "out"),
-        initial_setup_min=float(getattr(args, "initial_setup_min", 0.0)),
-        baseline_uniform_count=getattr(args, "baseline_uniform_count", None),
-        two_theta_order=getattr(args, "two_theta_order", "descending"),
-        preset_overrides=overrides,
-        allow_rejected_required=bool(getattr(args, "allow_rejected_required", False)),
-    )
-
-    out_dir = Path(args.out)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    targets = [out_dir / name for name in ("schedule.csv", "rejected.csv", "schedule_summary.json")]
-    if any(p.exists() for p in targets):
-        raise ValueError("Choose a fresh output directory to preserve earlier results.")
-
-    _write_csv(out_dir / "schedule.csv", _SCHEDULE_FIELDS, [step.to_row() for step in result.scheduled])
-    _write_csv(out_dir / "rejected.csv", _REJECTED_FIELDS, [rej.to_row() for rej in result.rejected])
-
-    summary = result.to_summary_dict()
-    summary["data_category"] = getattr(args, "data_category", "unverified_prediction")
-    summary["input_name"] = Path(args.input).name
-    summary["input_sha256"] = hashlib.sha256(Path(args.input).read_bytes()).hexdigest()
-
-    with (out_dir / "schedule_summary.json").open("x", encoding="utf-8") as stream:
-        json.dump(summary, stream, ensure_ascii=False, allow_nan=False, indent=2)
-
-    compact = {
-        "beamline": result.beamline.name,
-        "scheduled": len(result.scheduled),
-        "rejected": len(result.rejected),
-        "deferred": len(result.deferred),
-        "total_hours": round(result.time_breakdown.total_hours, 4),
-        "budget_hours": round(result.time_breakdown.budget_hours, 4),
-        "n_arm_moves": result.time_breakdown.n_arm_moves,
-        "hours_saved": round(result.baseline_comparison.hours_saved, 4),
-        "reordering_hours_saved": round(result.baseline_comparison.reordering_hours_saved, 4),
-        "scope_reduction_hours_freed": round(result.baseline_comparison.scope_reduction_hours_freed, 4),
-        "no_scans_scheduled": result.baseline_comparison.no_scans_scheduled,
-        "realignments_avoided": result.baseline_comparison.realignments_avoided,
-        "warnings": len(result.warnings),
-    }
-    print(json.dumps(compact, ensure_ascii=False))
-    return 0

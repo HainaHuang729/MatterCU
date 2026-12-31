@@ -1,4 +1,4 @@
-"""Operator-facing CSV workflows for calibrated, one-dimensional magnetic RIXS data."""
+"""Offline CSV fit and scan-design planning subcommands for ``mattercu rixs-scan``."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ from pathlib import Path
 import numpy as np
 
 from mattercu.constants import VALID_DATA_CATEGORIES
-from ._scan_io import _load_scans, _positive, _read, _save
+from .._io import _load_scans, _positive, _read, _save
+
+__all__ = ["_estimate", "_fit", "_load_scans", "_plan", "add_workflow_parsers"]
 
 
 def _estimate(s, args):
@@ -48,8 +50,8 @@ def _estimate(s, args):
         issues.append("large_residual")
     parts = fit.spectra[0]
 
-    def value(x):
-        return float(x) if np.isfinite(x) else ""
+    def value(val):
+        return float(val) if np.isfinite(val) else ""
 
     mag_peak = value(grid[pk]) if np.max(parts.magnetic) > 0 else ""
     rms = np.sqrt(np.mean(parts.residual**2))
@@ -93,7 +95,7 @@ def _fit(args):
         raise ValueError("--max-reference-gap-s requires --references.")
     references = None
     if args.references is not None:
-        from .reference_series import prepare_references
+        from ..reference_series import prepare_references
 
         references = prepare_references(
             _read(
@@ -118,7 +120,7 @@ def _fit(args):
             factors=factors,
         )
     )
-    from .scan_anchors import interpolate_scan_anchors, suggest_scan_anchors
+    from ..scan_anchors import interpolate_scan_anchors, suggest_scan_anchors
 
     guidance = {}
     additional = {}
@@ -214,7 +216,6 @@ def _fit(args):
             row["anchor_rank"] = ""
             if row["anchor_role"] == "predicted":
                 queue.append(row)
-        # Unresolved magnetic peaks first, then the largest discrepancies.
         queue.sort(
             key=lambda r: -abs(r["peak_minus_anchor_mev"]) if r["peak_minus_anchor_mev"] != "" else -np.inf
         )
@@ -253,7 +254,7 @@ def _fit(args):
 
 
 def _plan(args):
-    from mattercu.rixs.scan_design import ScanCandidate, plan_rixs_scans, scan_geometry
+    from ..scan_design import ScanCandidate, plan_rixs_scans, scan_geometry
 
     rows = _read(args.input, ["scan_id", "H", "K", "two_theta_deg"])
     if len({r["scan_id"] for r in rows}) != len(rows):
@@ -368,31 +369,8 @@ def _plan(args):
     )
 
 
-def add_scan_parser(sub):
-    parser = sub.add_parser(
-        "rixs-scan",
-        help="Plan accessible momenta or inspect calibrated magnetic spectra offline.",
-    )
-    from .adaptive_cli import add_next_parser
-    from .audit_cli import add_audit_parser
-    from .campaign_cli import add_campaign_parser
-    from .fast_planner import add_fast_plan_parser
-    from .live_cli import add_live_parsers
-    from .screen_cli import add_screen_parser
-    from .field_cli import add_field_parsers
-    from .positioning_cli import add_locate_parser
-    from .unpaired_cli import add_unpaired_parsers
-
-    actions = parser.add_subparsers(dest="action", required=True)
-    add_screen_parser(actions)
-    add_next_parser(actions)
-    add_audit_parser(actions)
-    add_campaign_parser(actions)
-    add_fast_plan_parser(actions)
-    add_live_parsers(actions)
-    add_locate_parser(actions)
-    add_field_parsers(actions)
-    add_unpaired_parsers(actions)
+def add_workflow_parsers(actions) -> None:
+    """Register ``fit`` and ``plan`` subcommands under ``mattercu rixs-scan``."""
     fit = actions.add_parser(
         "fit",
         help="Fit independent scans with a magnetic oscillator, elastic line and background.",
@@ -490,50 +468,3 @@ def add_scan_parser(sub):
     )
     plan.add_argument("--length-hk", type=float, default=0.12)
     plan.add_argument("--length-l", type=float, default=0.30)
-
-
-def run_scan(args):
-    try:
-        if args.action == "screen":
-            from .screen_cli import run_screen
-
-            return run_screen(args)
-        if args.action in ("guide", "stripe"):
-            from .field_cli import run_guide, run_stripe
-
-            return run_guide(args) if args.action == "guide" else run_stripe(args)
-        if args.action == "locate":
-            from .positioning_cli import run_locate
-
-            return run_locate(args)
-        if args.action == "audit":
-            from .audit_cli import run_audit
-
-            return run_audit(args)
-        if args.action == "fast-plan":
-            from .fast_planner import run_fast_plan
-
-            return run_fast_plan(args)
-        if args.action in ("xas-qc", "emap", "live"):
-            from .live_cli import run_emap, run_live, run_xas_qc
-
-            if args.action == "xas-qc":
-                return run_xas_qc(args)
-            if args.action == "emap":
-                return run_emap(args)
-            return run_live(args)
-        if args.action == "campaign":
-            from .campaign_cli import run_campaign
-
-            return run_campaign(args)
-        if args.action in ("invert", "drift"):
-            from .unpaired_cli import run_invert, run_drift
-
-            return run_invert(args) if args.action == "invert" else run_drift(args)
-        if args.action == "next":
-            from .adaptive_cli import run_next
-
-            return run_next(args)
-        return _fit(args) if args.action == "fit" else _plan(args)
-    except (OSError, ValueError, RuntimeError, TypeError, np.linalg.LinAlgError) as exc:
-        raise SystemExit(f"rixs-scan {args.action}: {exc}") from exc

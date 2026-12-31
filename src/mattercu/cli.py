@@ -924,7 +924,7 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     )
 
     from mattercu.diffraction.cli import add_xrd_parser, run_xrd
-    from mattercu.rixs.scan_workflow import add_scan_parser, run_scan
+    from mattercu.rixs.scan.cli import add_scan_parser, run_scan
 
     add_xrd_parser(sub)
     add_scan_parser(sub)
