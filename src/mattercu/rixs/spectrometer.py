@@ -11,7 +11,7 @@ from mattercu.contracts.rixs_channels import bin_edges_from_centers, loss_profil
 from mattercu.contracts.geometry import HBAR_C_EV_ANG, RIXSGeometry
 from mattercu.contracts.schemas import CollectiveResponseTensor, RIXSSpectrum
 from mattercu.rixs.operator import ScatteringOperator
-from mattercu.rixs.response import CollectiveResponse, contract_rixs_response
+from mattercu.rixs.response import contract_rixs_response
 from mattercu.spectroscopy.scattering import convolve_resolution
 from mattercu.structure.crystal import Material
 

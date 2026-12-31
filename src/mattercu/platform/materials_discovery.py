@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 import time
 from typing import Any, Sequence
 
@@ -27,10 +27,9 @@ from mattercu.screening.pipeline import (
     _min_periodic_interatomic_distance,
     pareto_non_dominated_ranks,
 )
-from mattercu.spectroscopy.kpath import KPath, square_2d_path
+from mattercu.spectroscopy.kpath import KPath
 from mattercu.spectroscopy.lswt import (
     LSWTSolver,
-    UnstableMagneticStateError,
     altermagnetic_magnon_chirality,
 )
 from mattercu.structure.crystal import Material, Site

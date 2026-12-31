@@ -134,9 +134,9 @@ def holstein_rixs(modes: PhononCouplingData, vertices: VibronicVertices, scan: S
         if not keep.any():
             continue
         amplitude = np.zeros(keep.sum(), complex)
-        for l in range(n_abs):
-            propagator = i_overlaps[l][i].conj() / (z[l] + ei[i] - em + ep[l])
-            amplitude += d[l] * (f_overlaps[l][keep] @ propagator)
+        for idx in range(n_abs):
+            propagator = i_overlaps[idx][i].conj() / (z[idx] + ei[i] - em + ep[idx])
+            amplitude += d[idx] * (f_overlaps[idx][keep] @ propagator)
         loss.extend(ef[keep] - ei[i])
         weight.extend(population * abs(amplitude)**2)
     meta = dict(model="multimode_displaced_oscillator_KH", balance="reverse_photon",

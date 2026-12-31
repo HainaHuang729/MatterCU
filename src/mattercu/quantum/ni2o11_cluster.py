@@ -20,7 +20,7 @@ from scipy.sparse import coo_matrix, csr_matrix
 
 from mattercu.constants import validate_data_category
 from mattercu.contracts.quantum_solver import SolverDiagnostics, SolverMemoryBudget
-from mattercu.contracts.schemas import RIXSSpectrum, validate_parameter_source
+from mattercu.contracts.schemas import validate_parameter_source
 from mattercu.quantum.atomic import D_ORBITALS, _spin_orbit_matrix, angular_momentum_d
 
 HAS_EDRIXS: bool = importlib.util.find_spec("edrixs") is not None
@@ -388,7 +388,6 @@ class Ni2O11ClusterModel:
         else:
             masks = np.asarray(basis_masks, dtype=np.uint64)
 
-        mask_10 = np.uint64((1 << 10) - 1)
         nt_arr = np.array([(int(m) & 0x3FF).bit_count() for m in masks], dtype=np.int16)
         nb_arr = np.array([((int(m) >> 10) & 0x3FF).bit_count() for m in masks], dtype=np.int16)
         lt_arr = np.array([((int(m) >> 20) & 0x3FF).bit_count() for m in masks], dtype=np.int16)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import csv
 from dataclasses import asdict
 import hashlib
 import html
@@ -14,10 +13,10 @@ from typing import Any
 import numpy as np
 
 from mattercu.constants import VALID_DATA_CATEGORIES
+from mattercu.rixs._scan_io import json_safe as _json_safe, write_csv_rows as _write_csv
 from mattercu.rixs.audit import (
     AuditResult,
     VALID_AUDIT_MODELS,
-    _json_safe,
     audit_magnon_dataset,
     dispersion_j1j2,
     dispersion_j1j2jperp,
@@ -65,16 +64,6 @@ def add_audit_parser(actions) -> Any:
         default="unverified_prediction",
     )
     return p
-
-
-def _write_csv(path: Path, rows: list[dict[str, Any]], fieldnames: list[str] | None = None) -> None:
-    cols = fieldnames if fieldnames is not None else (list(rows[0].keys()) if rows else [])
-    with path.open("x", encoding="utf-8-sig", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=cols)
-        writer.writeheader()
-        for row in rows:
-            clean = {k: ("" if row.get(k) is None else row.get(k)) for k in cols}
-            writer.writerow(clean)
 
 
 # ---------------------------------------------------------------------------

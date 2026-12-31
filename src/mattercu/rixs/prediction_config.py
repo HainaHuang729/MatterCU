@@ -3,11 +3,19 @@
 from __future__ import annotations
 
 from mattercu.contracts.rixs_channels import (
-    ChannelSource, MissingMicroscopicParameterError, PhononCouplingData, ScanCondition, SpectralBlock,
+    ChannelSource as ChannelSource,
+    MissingMicroscopicParameterError as MissingMicroscopicParameterError,
+    PhononCouplingData as PhononCouplingData,
+    ScanCondition as ScanCondition,
+    SpectralBlock as SpectralBlock,
 )
 
 from mattercu.contracts.quantum_solver import (
-    FockExecutionConfig, SolverResourcePlan, SolverProfileReport, ProfiledQuantumSolver, ResidentKrylovWorkspace,
+    FockExecutionConfig as FockExecutionConfig,
+    ProfiledQuantumSolver as ProfiledQuantumSolver,
+    ResidentKrylovWorkspace as ResidentKrylovWorkspace,
+    SolverProfileReport as SolverProfileReport,
+    SolverResourcePlan as SolverResourcePlan,
 )
 
 import importlib

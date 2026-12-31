@@ -11,6 +11,7 @@ from typing import Any
 import numpy as np
 
 from mattercu.constants import VALID_DATA_CATEGORIES
+from ._scan_io import input_fingerprint as _input_fingerprint, json_safe as _json_safe, write_csv_rows
 from .live_triage import (
     EMapScanInput,
     LiveFrameInput,
@@ -44,62 +45,10 @@ def _pick_column(names: list[str], candidates: tuple[str, ...], *, required: boo
     return None
 
 
-def _input_fingerprint(path: Path) -> tuple[str, str]:
-    p = Path(path)
-    if p.is_file():
-        return p.name, hashlib.sha256(p.read_bytes()).hexdigest()
-    if p.is_dir():
-        files = sorted(f for f in p.iterdir() if f.is_file() and f.suffix.lower() == ".csv")
-        h = hashlib.sha256()
-        for f in files:
-            h.update(f.name.encode("utf-8"))
-            h.update(b"\0")
-            h.update(f.read_bytes())
-        return p.name, h.hexdigest()
-    raise ValueError(f"Input path does not exist: {p}")
-
-
-def _json_safe(obj: Any) -> Any:
-    if isinstance(obj, dict):
-        return {str(k): _json_safe(v) for k, v in obj.items()}
-    if isinstance(obj, (list, tuple)):
-        return [_json_safe(v) for v in obj]
-    if isinstance(obj, Path):
-        return str(obj)
-    if isinstance(obj, np.ndarray):
-        return [_json_safe(v) for v in obj.tolist()]
-    if isinstance(obj, (np.bool_,)):
-        return bool(obj)
-    if isinstance(obj, (np.integer,)):
-        return int(obj)
-    if isinstance(obj, (np.floating, float)):
-        v = float(obj)
-        return v if np.isfinite(v) else None
-    return obj
-
-
-def _csv_cell(val: Any) -> Any:
-    if val is None:
-        return ""
-    if isinstance(val, (float, np.floating)):
-        v = float(val)
-        return v if np.isfinite(v) else ""
-    if isinstance(val, (bool, np.bool_)):
-        return bool(val)
-    if isinstance(val, (list, tuple)):
-        return " | ".join(str(x) for x in val)
-    return val
-
-
 def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
     if not rows:
         return
-    fieldnames = list(rows[0].keys())
-    with path.open("x", encoding="utf-8-sig", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames)
-        writer.writeheader()
-        for row in rows:
-            writer.writerow({k: _csv_cell(row.get(k)) for k in fieldnames})
+    write_csv_rows(path, rows, format_cells=True)
 
 
 def _save_outputs(

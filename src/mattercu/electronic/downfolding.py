@@ -13,7 +13,7 @@ from typing import Any, Sequence
 import numpy as np
 
 from mattercu.contracts.rixs_channels import MissingMicroscopicParameterError
-from mattercu.electronic.tb2j import TB2JData, parse_tb2j_exchange, tb2j_to_nickelsim_matrix
+from mattercu.electronic.tb2j import TB2JBond, TB2JData, parse_tb2j_exchange, tb2j_to_nickelsim_matrix
 from mattercu.electronic.wannier90 import Wannier90Hamiltonian
 from mattercu.hamiltonian.spin import ExchangeBond, SpinHamiltonian
 from mattercu.quantum.atomic import AtomicRIXSModel, D_ORBITALS
@@ -223,7 +223,6 @@ class HamiltonianBuilder:
         bonds: list[ExchangeBond] = []
         for canon, items in sorted(grouped.items()):
             sub_a, sub_b, dx, dy, dz = canon
-            s_a, s_b = mag_sites[sub_a].spin, mag_sites[sub_b].spin
             mats = []
             for b, is_fwd in items:
                 m_ns = tb2j_to_nickelsim_matrix(

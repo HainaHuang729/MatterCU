@@ -17,8 +17,6 @@ from mattercu.structure.crystal import Material
 from mattercu.structure.presets import (
     bilayer_square_lattice,
     chain_1d,
-    la2cuo4,
-    la3ni2o7,
     simple_cubic_3d,
     square_lattice_2d,
     trilayer_square_lattice,

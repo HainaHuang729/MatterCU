@@ -286,7 +286,7 @@ def pair_response(ham, operators, q_rlu, loss_edges_ev, *, mesh=(32, 32), temper
             second = solver.bogoliubov_modes(transfer - k)
         basis = _PairBasis(first, second)
         # Creation by O_q for loss, by O_q† at -q for the reverse gain process.
-        creation = [{tuple(_adj(l) for l in legs[::-1]): c.conjugate() for legs, c in form.items()}
+        creation = [{tuple(_adj(leg) for leg in legs[::-1]): c.conjugate() for legs, c in form.items()}
                     for form in forms] if gain else forms
         source = basis.amplitudes(creation)
         energy = first.energies_ev[:, :, None] + second.energies_ev[:, None, :]

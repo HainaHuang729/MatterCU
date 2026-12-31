@@ -1649,10 +1649,9 @@ _REJECTED_FIELDS = [
 
 
 def _write_csv(path: Path, fieldnames: Sequence[str], rows: Sequence[Mapping[str, Any]]) -> None:
-    with path.open("x", encoding="utf-8-sig", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(fieldnames))
-        writer.writeheader()
-        writer.writerows(rows)
+    from ._scan_io import write_csv_rows
+
+    write_csv_rows(path, rows, fieldnames=fieldnames)
 
 
 def add_fast_plan_parser(actions: Any) -> Any:

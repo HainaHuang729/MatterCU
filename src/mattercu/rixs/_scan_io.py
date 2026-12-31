@@ -2,12 +2,90 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 import csv
+from dataclasses import asdict
 import hashlib
 import json
+import math
 from pathlib import Path
+from typing import Any
 
 import numpy as np
+
+
+def json_safe(obj: Any) -> Any:
+    """Recursively sanitize numpy scalars/arrays, paths, dataclasses, and non-finite floats for strict JSON."""
+    if obj is None or isinstance(obj, (str, bool)):
+        return obj
+    if isinstance(obj, np.bool_):
+        return bool(obj)
+    if isinstance(obj, (int, np.integer)):
+        return int(obj)
+    if isinstance(obj, (float, np.floating)):
+        v = float(obj)
+        return v if math.isfinite(v) else None
+    if isinstance(obj, Path):
+        return str(obj)
+    if isinstance(obj, np.ndarray):
+        return [json_safe(x) for x in obj.tolist()]
+    if isinstance(obj, dict):
+        return {str(k): json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [json_safe(x) for x in obj]
+    if hasattr(obj, "__dataclass_fields__"):
+        return json_safe(asdict(obj))
+    return obj
+
+
+def csv_cell(val: Any) -> Any:
+    """Format a scalar or sequence value cleanly for CSV export."""
+    if val is None:
+        return ""
+    if isinstance(val, (float, np.floating)):
+        v = float(val)
+        return v if math.isfinite(v) else ""
+    if isinstance(val, (bool, np.bool_)):
+        return bool(val)
+    if isinstance(val, (list, tuple)):
+        return " | ".join(str(x) for x in val)
+    return val
+
+
+def write_csv_rows(
+    path: Path,
+    rows: Sequence[Mapping[str, Any]],
+    fieldnames: Sequence[str] | None = None,
+    *,
+    format_cells: bool = False,
+) -> None:
+    """Write rows to a new UTF-8-SIG CSV file (fail if path already exists)."""
+    cols = list(fieldnames) if fieldnames is not None else (list(rows[0].keys()) if rows else [])
+    with Path(path).open("x", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=cols)
+        writer.writeheader()
+        if format_cells:
+            for row in rows:
+                writer.writerow({k: csv_cell(row.get(k)) for k in cols})
+        else:
+            for row in rows:
+                writer.writerow({k: ("" if row.get(k) is None else row.get(k)) for k in cols})
+
+
+def input_fingerprint(path: Path) -> tuple[str, str]:
+    """Return (name, sha256) for a single file or a directory of CSV files."""
+    p = Path(path)
+    if p.is_file():
+        return p.name, hashlib.sha256(p.read_bytes()).hexdigest()
+    if p.is_dir():
+        files = sorted(f for f in p.iterdir() if f.is_file() and f.suffix.lower() == ".csv")
+        h = hashlib.sha256()
+        for f in files:
+            h.update(f.name.encode("utf-8"))
+            h.update(b"\0")
+            h.update(f.read_bytes())
+        return p.name, h.hexdigest()
+    raise ValueError(f"Input path does not exist: {p}")
 
 
 def _read(path, required):

@@ -759,7 +759,7 @@ def score_energy_windows(eloss_ev, predicted, observed, *, errors=None, covarian
             extent += right-left
             spans.append((left, right))
         match = _match_peaks([peak for peak in pred_peaks if lo <= peak <= hi],
-                             [peak for peak in ref_peaks if any(l <= peak <= r for l, r in spans)],
+                             [peak for peak in ref_peaks if any(span_lo <= peak <= span_hi for span_lo, span_hi in spans)],
                              peak_match_tol_ev)
         match["missing_peak_count"] = len(match["missing_peaks_ev"])
         match["extra_peak_count"] = len(match["extra_peaks_ev"])

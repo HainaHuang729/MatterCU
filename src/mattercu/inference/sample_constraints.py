@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Literal
+from typing import Callable, Literal
 
 import numpy as np
 
@@ -12,7 +12,7 @@ from mattercu.contracts.prediction_config import (
     PredictionConfig,
     ProvenanceViolationError,
 )
-from mattercu.uncertainty.inference import AffineInvariantMCMC, compute_split_rhat
+from mattercu.uncertainty.inference import AffineInvariantMCMC
 
 ProbeKind = Literal["xrd", "xas", "xps", "exafs", "composition"]
 VALID_PROBE_KINDS: tuple[str, ...] = ("xrd", "xas", "xps", "exafs", "composition")

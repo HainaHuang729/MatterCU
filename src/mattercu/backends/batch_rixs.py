@@ -89,12 +89,12 @@ def estimate_rixs_memory_budget(
     dims = (n_init, n_inter, n_ominc, n_eloss, batch_size)
     if any(isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n < 1 for n in dims):
         raise ValueError("Dimensions and batch size must be positive integers")
-    i, m, o, l, b = map(int, dims)
+    i, m, o, n_loss, b = map(int, dims)
     c = 8 if numerical_mode == "fast" else 16
     h = b * 16 * (i * i + m * m)
-    workspace = h + b * (8 * (i + m + l * i * i + m * i) + c * (m * i + 2 * i * i))
+    workspace = h + b * (8 * (i + m + n_loss * i * i + m * i) + c * (m * i + 2 * i * i))
     dipoles = b * m * i * (16 * 6 + c * 3)
-    return MemoryBudgetEstimate(h, workspace, dipoles, b * 8 * o * (l + 1))
+    return MemoryBudgetEstimate(h, workspace, dipoles, b * 8 * o * (n_loss + 1))
 
 
 @dataclass(frozen=True)

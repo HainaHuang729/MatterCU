@@ -266,11 +266,12 @@ class BayesianOptimizer:
 
             x_next = cand[int(np.argmax(acq))]
             # Polish best acquisition candidate locally with L-BFGS-B
-            neg_acq = lambda x: -(
-                float(gp.expected_improvement(x[None, :], y_best=y_best, minimize=self.minimize)[0])
-                if self.acquisition == "ei"
-                else float(gp.upper_confidence_bound(x[None, :], minimize=self.minimize)[0])
-            )
+            def neg_acq(x):
+                return -(
+                    float(gp.expected_improvement(x[None, :], y_best=y_best, minimize=self.minimize)[0])
+                    if self.acquisition == "ei"
+                    else float(gp.upper_confidence_bound(x[None, :], minimize=self.minimize)[0])
+                )
             opt = minimize(neg_acq, x0=x_next, method="L-BFGS-B", bounds=[tuple(b) for b in self.bounds])
             if opt.success:
                 x_next = np.clip(opt.x, lo, hi)

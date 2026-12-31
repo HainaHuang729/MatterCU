@@ -142,8 +142,8 @@ class LSWTSolver:
         self._diag_shift = np.zeros(self.n_sub, dtype=np.float64)
         for m in range(self.n_sub):
             ex_sum = 0.0
-            for l in range(self.n_sub):
-                ex_sum += self.spin_lengths[l] * float(np.real(self.v[m] @ self._j0[m, l] @ self.v[l]))
+            for sub_j in range(self.n_sub):
+                ex_sum += self.spin_lengths[sub_j] * float(np.real(self.v[m] @ self._j0[m, sub_j] @ self.v[sub_j]))
             # Note: single-ion A_m contributes -2 S_m (v_m^T A_m v_m) to diagonal shift, which is
             # already inside _j0[m, m] = J_{mm}(0) + 2*A_m!
             # Wait: check single-ion anisotropy S_m^T A_m S_m expansion carefully:

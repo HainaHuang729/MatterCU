@@ -25,7 +25,6 @@ from mattercu.rixs.spectrometer import self_absorption_factor
 from mattercu.uncertainty.inference import (
     AffineInvariantMCMC,
     SimulationBasedInference,
-    compute_split_rhat,
 )
 
 VALID_AUXILIARY_PROBES: tuple[str, ...] = (

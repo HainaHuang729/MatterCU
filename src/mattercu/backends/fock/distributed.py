@@ -284,7 +284,7 @@ class DistributedFockOps:
     @staticmethod
     def simulate(ranks, worker):
         """Return worker(comm) for every rank, aborting pending collectives on failure."""
-        if type(ranks) is not int or ranks < 1:
+        if isinstance(ranks, bool) or not isinstance(ranks, int) or ranks < 1:
             raise ValueError("Expected positive rank count")
         slots, barrier = [None]*ranks, Barrier(ranks)
         def run(rank):
@@ -480,7 +480,7 @@ class DistributedFockOps:
                 self.op.xp.take(x, table.pack, axis=0, out=send)
             recv = buffer("recv", (len(plan.remote_rows), width))
             def parts(a, offsets):
-                return [a[l:r] for l, r in zip(offsets[:-1], offsets[1:])]
+                return [a[lo:hi] for lo, hi in zip(offsets[:-1], offsets[1:])]
             wait = self.comm.exchange(parts(send, plan.send_offsets), parts(recv, plan.recv_offsets))
             return wait, send, recv
         stride = (plan.source.size+self.ranks-1)//self.ranks

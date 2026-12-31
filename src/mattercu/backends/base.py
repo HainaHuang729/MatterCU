@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from mattercu.backends.jax_backend import HAS_JAX, require_jax
+from mattercu.backends.jax_backend import HAS_JAX as HAS_JAX, require_jax
 from mattercu.backends.numba_backend import HAS_NUMBA
 
 

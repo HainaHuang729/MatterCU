@@ -219,7 +219,7 @@ def estimate(problem, execution, inventory=None, *, ranks=1, distributed=False, 
 
 def _estimate_shards(problem, execution, inv, ranks, mode):
     """Per-rank upper bounds for cached row CSR, its construction, and sharded projections."""
-    if type(ranks) is not int or ranks < 1 or mode not in ("halo", "allgather"):
+    if isinstance(ranks, bool) or not isinstance(ranks, int) or ranks < 1 or mode not in ("halo", "allgather"):
         raise ValueError("Invalid distributed placement")
     ni, nn = problem.init_basis.dim, problem.inter_basis.dim
     si, sn = ((n+ranks-1)//ranks for n in (ni, nn))

@@ -12,14 +12,11 @@ import numpy as np
 from mattercu.contracts.rixs_channels import loss_profiles
 from mattercu.contracts.quantum_solver import SolverDiagnostics, SolverMemoryBudget, outgoing_weight
 from mattercu.quantum.atomic import (
-    D_ORBITALS,
-    P_ORBITALS,
     _spin_orbit_matrix,
     angular_momentum_d,
     angular_momentum_p,
     dipole_transition_dp,
     spin_matrices_half,
-    wigner_d_real_d_orbitals,
     wigner_d_real_p_orbitals,
 )
 
@@ -77,7 +74,7 @@ def wigner_3j(j1: int, j2: int, j3: int, m1: int, m2: int, m3: int) -> float:
     return float(pref * total)
 
 
-def gaunt_ck(k: int, l: int, m: int, lp: int, mp: int) -> float:
+def gaunt_ck(k: int, l: int, m: int, lp: int, mp: int) -> float:  # noqa: E741
     """Gaunt coefficient c^k(l m; l' m') with Condon-Shortley phase."""
     return (
         ((-1) ** m)

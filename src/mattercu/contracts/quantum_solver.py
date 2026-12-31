@@ -71,7 +71,7 @@ class FockExecutionConfig:
             raise ValueError(f"Unsupported seed scheme {self.seed_scheme}")
         if self.allow_unverified_fast:
             raise ValueError("allow_unverified_fast is incompatible with per-model Fock parity")
-        if type(self.rhs_batch) is not int or self.rhs_batch < 1 or not 0 <= self.memory_headroom < 1:
+        if isinstance(self.rhs_batch, bool) or not isinstance(self.rhs_batch, int) or self.rhs_batch < 1 or not 0 <= self.memory_headroom < 1:
             raise ValueError("Expected positive integer rhs_batch and 0 <= memory_headroom < 1")
         for name in ("max_peak_shift_ev", "max_area_relative_error", "max_polarization_relative_error",
                      "max_spectral_relative_error", "dark_channel_atol", "eigen_tolerance", "resolvent_tolerance"):

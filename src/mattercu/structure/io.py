@@ -220,7 +220,7 @@ def write_cif(
     """Write structure to a clean CIF file including optional NickelSim spin tags."""
     a, b, c, alpha, beta, gamma = cell_params_from_lattice(lattice)
     lines = [
-        f"# NickelSim exported CIF",
+        "# NickelSim exported CIF",
     ]
     if metadata:
         if "data_category" in metadata:
