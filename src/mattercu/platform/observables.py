@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from typing import Any, Literal, Sequence
 
 import numpy as np
@@ -11,7 +10,6 @@ from scipy.integrate import trapezoid
 from mattercu.constants import KB_MEV_PER_K
 from mattercu.hamiltonian.spin import SpinHamiltonian
 from mattercu.contracts.records import (
-    ExperimentSpec,
     HamiltonianSpec,
     MaterialState,
     ObservableResult,
@@ -47,7 +45,6 @@ from mattercu.spectroscopy.scattering import (
     ins_intensity,
     magnetic_form_factor,
 )
-from mattercu.structure.crystal import Material
 
 
 class XPSSpectrumModel:

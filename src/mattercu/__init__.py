@@ -574,6 +574,7 @@ _SUBMODULES = frozenset(
         "contracts",
         "correlated",
         "cu_transfer",
+        "diffraction",
         "discovery",
         "dsl",
         "electronic",

@@ -5,7 +5,7 @@ import json
 import numpy as np
 
 from .positioning import Locator, Review, calibrate, assess_witness, check_outline
-from .scan_workflow import _save
+from ._scan_io import _save
 
 
 def add_locate_parser(actions):

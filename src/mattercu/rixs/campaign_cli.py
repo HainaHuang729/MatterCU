@@ -8,7 +8,7 @@ from mattercu.constants import VALID_DATA_CATEGORIES
 from .adaptive import LineObservation, next_line_point
 from .campaign import CampaignRule, next_campaign_action, after_campaign_pilot
 from .signed_counts import fit_signed_counts
-from .scan_workflow import _save
+from ._scan_io import _save
 
 
 def _finite_or_none(value) -> float | None:

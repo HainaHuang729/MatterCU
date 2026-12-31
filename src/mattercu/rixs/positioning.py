@@ -6,6 +6,7 @@ to instruments. A receiver supplies measured data or records a pending query.
 """
 from dataclasses import dataclass
 import numpy as np
+from scipy import ndimage as ndi
 from scipy.ndimage import uniform_filter
 
 
@@ -17,6 +18,33 @@ def rotation(deg):
     x = np.deg2rad(deg)
     c, s = np.cos(x), np.sin(x)
     return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+
+
+def subpixel_shift(reference, moving, *, max_shift_px=None):
+    """Return the skimage alignment correction in input axis order, in pixels."""
+    from skimage.registration import phase_cross_correlation
+
+    x = np.asarray(reference, float)
+    y = np.asarray(moving, float)
+    if (
+        x.ndim not in (1, 2)
+        or x.shape != y.shape
+        or min(x.shape) < 8
+        or not np.isfinite([x, y]).all()
+    ):
+        raise ValueError("unmatched arrays")
+    if min(np.std(x), np.std(y)) < 1e-7:
+        raise Review("flat registration")
+    delta = phase_cross_correlation(x, y, upsample_factor=10, normalization=None)[0]
+    if np.any(abs(delta) >= np.asarray(x.shape) * 0.4) or (
+        max_shift_px is not None and np.linalg.norm(delta) > max_shift_px
+    ):
+        raise Review("ambiguous or excessive shift")
+    shifted = ndi.shift(y, delta, order=1, mode="constant")
+    denom = np.linalg.norm(x) * np.linalg.norm(shifted)
+    if denom == 0 or np.sum(x * shifted) / denom < 0.72:
+        raise Review("low overlap")
+    return delta
 
 
 @dataclass(frozen=True)
@@ -292,8 +320,6 @@ class Locator:
                 ):
                     raise Review("inconsistent edge separation or jump")
                 if self.point is not None and self.edge_method == "pcc":
-                    from .stripe import subpixel_shift
-
                     # Preserve contrast zero. Concatenate opposite edges without
                     # demeaning, which could introduce a half-period twin peak.
                     template = np.r_[

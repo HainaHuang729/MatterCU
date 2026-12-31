@@ -395,7 +395,7 @@ def refine_rietveld(
     """
     if data_category is not None:
         validate_data_category(data_category)
-    if type(cycles) is not int or cycles < 1:
+    if isinstance(cycles, bool) or not isinstance(cycles, int) or cycles < 1:
         raise ValueError("cycles must be a positive integer")
     if two_theta_range is not None:
         two_theta_range = list(map(float, two_theta_range))

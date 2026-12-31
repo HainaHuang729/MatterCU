@@ -234,7 +234,7 @@ def _inspect(name, seq, args, rule, res, temp, refs=None):
 
 
 def run_next(args):
-    from .scan_workflow import _read, _write
+    from ._scan_io import _read, _write
 
     args.joint = bool(args.joint or args.standards or args.mode == "pilot" or args.refresh or args.free_ratio)
     if args.mode == "pilot":

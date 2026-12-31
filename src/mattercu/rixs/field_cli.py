@@ -6,7 +6,7 @@ import numpy as np
 
 from .angle_guide import advise_angle
 from .positioning import calibrate, Review
-from .scan_workflow import _save
+from ._scan_io import _save
 from .stripe import (
     COLOURS,
     View,

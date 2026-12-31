@@ -238,7 +238,7 @@ def invert_unpaired_line(
     if ph is not None and (not (extended or signed) or not 35.0 <= ph <= 95.0):
         raise ValueError("An optional 35–95 meV phonon requires the extended or signed continuum.")
     if signed:
-        from .balance import _basis, _sample, _signed_bank
+        from ._thermal_bank import _basis, _sample, _signed_bank
 
         templates, peaks = _signed_bank(res, float(temperature_k), _signed_mode)
         sample = _sample

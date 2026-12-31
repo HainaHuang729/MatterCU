@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 import numpy as np
-from .balance import _signed_bank, _sample, _basis
+from ._thermal_bank import _signed_bank, _sample, _basis
 from .counting import _W, _G, _interp, _dot
 
 

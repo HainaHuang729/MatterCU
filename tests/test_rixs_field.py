@@ -254,7 +254,7 @@ def test_status_and_witness():
 
 
 def test_output_masks(tmp_path):
-    from PIL import Image
+    Image = pytest.importorskip("PIL.Image")
 
     path = tmp_path / "source.png"
     Image.fromarray(rgb()).save(path)

@@ -9,7 +9,7 @@ import numpy as np
 from mattercu.constants import VALID_DATA_CATEGORIES
 from .drift import DriftConfig, monitor_zero
 from .unpaired import invert_unpaired_line
-from .scan_workflow import _load_scans, _save
+from ._scan_io import _load_scans, _save
 
 
 def add_unpaired_parsers(actions):

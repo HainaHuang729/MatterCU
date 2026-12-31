@@ -84,6 +84,15 @@ mattercu xrd fit data/structures/NdNiO2.cif nd-sim/pattern.xy --out-dir nd-fit
 
 The [diffraction guide](docs/diffraction.md) covers indexing, [laboratory profiles and independent standards](docs/diffraction_calibration.md), an optional GSAS-II adapter and [Mode C uncertainty propagation](docs/diffraction_uncertainty.md). The [measured powder tests](benchmarks/diffraction/calibration.md) include weighed mixtures and leave-one-bottle-out LaB₆ calibration. The [paired nickelate tests](benchmarks/diffraction/paired_films.md) compare predictions with and without XRD on ten film labels. The change in RIXS error depends on the material and the prediction model. [Replay locally](benchmarks/diffraction/README.md#replay-the-calibration-and-film-tests).
 
+## RIXS scan planning, beamline triage & magnon fitting ([#35](https://github.com/HainaHuang729/MatterCU/issues/35))
+
+Offline and advisory beamline tools under `mattercu rixs-scan` (never drives motors or hardware):
+
+- **Scan planning, calibration & review**: [Plan and review magnetic RIXS scans](docs/rixs_scan.md) with `mattercu rixs-scan plan` and `mattercu rixs-scan fit`, register energy zero against timed standards, correct homogeneous film attenuation, inspect phonon sensitivity, and load outputs into the [offline viewer](examples/rixs_scan_review.html).
+- **Adaptive sampling & campaigns**: Use [paired counting and adaptive sampling](docs/rixs_adaptive.md) (`mattercu rixs-scan next`), [elastic standards and joint background estimation](docs/rixs_joint.md), [unpaired inversion and zero-drift checks](docs/rixs_unpaired.md) (`mattercu rixs-scan invert` / `drift`), and [signed-energy inversion and campaign replay](docs/rixs_campaign.md) (`mattercu rixs-scan invert --model balanced` / `campaign`).
+- **Offline positioning, stripe tracking & screenshot assistant**: Replay [sample discovery and rotation-center checks](docs/rixs_positioning.md) (`mattercu rixs-scan locate`), use [angle feedback and optional stripe tracking](docs/rixs_field.md) (`mattercu rixs-scan guide` / `stripe`), or run [the local RIXS screenshot assistant](docs/rixs_screen.md) (`mattercu rixs-scan screen --serve --open-browser`, requires `pip install -e ".[vision]"`).
+- **Joint magnetic RIXS fitting**: [Joint magnetic RIXS fitting](docs/magnon_fit.md) fits calibrated spectra with a Voigt elastic line, polynomial background, and resolution-convolved DHO across independent modes, square-lattice exchange, or restricted Hubbard spin waves.
+
 ## Implemented Capabilities (`v0.6.0`) vs Remaining Work
 
 - **Module A (`mattercu.structure`)**: General 3D crystal & lattice engine, CIF/POSCAR/XYZ I/O, supercell transformation matrices (e.g. $\sqrt{2}\times\sqrt{2}$ Néel cells), strain/doping/vacancy tools, periodic neighbor search, optional ASE/pymatgen/spglib adapters, and curated presets for all 8 Section 3 target materials ($\text{La}_2\text{CuO}_4$, $\text{NdNiO}_2$, $\text{PrNiO}_2$, $\text{SmNiO}_2$, $\text{La}_3\text{Ni}_2\text{O}_7$, $\text{La}_4\text{Ni}_3\text{O}_{10}$, $\alpha\text{-Fe}_2\text{O}_3$, $\text{EuAl}_4$).
@@ -180,24 +189,6 @@ Across six isolated native holdouts, the final emulator had **6.67 meV peak MAE*
 **Explicitly Remaining / Unverified**: Independent cRPA (`#11`); full 3D vacancy supercells (`2×2×2`/`3×3×2`), full convex-hull stability & multi-material phonon/phase-diagram sweeps (`#17`); live TRIQS CT-HYB / GW-BSE / two-particle RIXS vertex (`#16`); and MatterCU-SC `FP2`/`FP3` (wider 20–40 -> 100–300 condition live HPC atlas), `SC2` (grouped statistical correlations/ablations), `SC3` (finite-temperature pairing & EPC/Eliashberg), and `SC4` (independent out-of-sample screening) (`#18`, `#19`). Zero experimental discovery claim, no universal $T_c$ formula, and no macroscopic $T_c$ prediction claim.
 
 ## Issues #22 & #24 · SECNO Microscopic Closure & MPF
-
-[Plan and review magnetic RIXS scans](docs/rixs_scan.md) with `mattercu rixs-scan plan` and `mattercu rixs-scan fit`. Register the energy zero against timed standards, correct homogeneous film attenuation and rank spectra for review using independently refined anchors. Budget instrument changes, distinguish different L, flag duplicate spectra, inspect phonon sensitivity and load the output into the [offline viewer](examples/rixs_scan_review.html).
-
-Use [paired counting and adaptive sampling](docs/rixs_adaptive.md) with `mattercu rixs-scan next` for offline recommendations during a calibrated scan. It requires an independent matched background.
-
-See [elastic standards and joint background estimation](docs/rixs_joint.md) for blockwise calibration, uncertainty propagation and two-read exposure allocation.
-
-For unsubtracted positive-loss spectra use [unpaired inversion and zero-drift checks](docs/rixs_unpaired.md). Compare nuisance models with `mattercu rixs-scan invert` and review pre-exposure standards with `mattercu rixs-scan drift`. Both operations are advisory.
-
-Use [signed-energy inversion and adaptive scan decisions](docs/rixs_campaign.md) with `mattercu rixs-scan invert --model balanced` and `mattercu rixs-scan campaign`. The latter replays a calibrated chronological count log to its next pending action.
-
-Replay [sample discovery and rotation-center checks](docs/rixs_positioning.md) with `mattercu rixs-scan locate`. This offline tool uses calibrated markers, independent angular checks and local focus measurements. It never drives motors.
-
-Run [the local RIXS screenshot assistant](docs/rixs_screen.md) with `mattercu rixs-scan screen --serve --open-browser`. The assistant reads screenshots locally and cannot move a beamline.
-
-Use [angle and result feedback, optional stripe tracking](docs/rixs_field.md) with `mattercu rixs-scan guide` or `mattercu rixs-scan stripe`. Only a signed sample angle and a result are required for a first quality check. Optical registration requires separate calibration.
-
-[Joint magnetic RIXS fitting](docs/magnon_fit.md) fits calibrated spectra with a Voigt elastic line, a polynomial background and a resolution-convolved DHO. Choose independent modes, square-lattice exchange or a restricted Hubbard model with self-consistent spin waves.
 
 The zero-target-fit Hubbard + ring model misses the two measured magnetic poles by 184.009 meV MAE. A Ni+O+Sm bath with static ED shifts places the local inelastic peak at 1.414 eV, 0.314 eV above the reference. `mattercu mpf evaluate` scores 52 transfers. All 16 tier/model combinations fall short of the predeclared thresholds, including every blind Tier A model. [Validation §29](docs/validation_report.md#issue22-issue24-secno-mpf) · [benchmark archive](benchmarks/results/issue22_24_secno_mpf_summary.json)
 

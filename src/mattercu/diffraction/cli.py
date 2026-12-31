@@ -1,8 +1,9 @@
-"""File outputs for the optional powder diffraction commands."""
+"""File outputs and CLI parser for the optional powder diffraction commands."""
 
 import json
 from dataclasses import asdict
 from hashlib import sha256
+from pathlib import Path
 
 import numpy as np
 
@@ -372,6 +373,81 @@ def _analyze(args):
             + "\t".join(fit.components),
         )
     return summary
+
+
+def add_xrd_parser(sub):
+    from mattercu.constants import VALID_DATA_CATEGORIES
+
+    xrd = sub.add_parser("xrd", help="Simulate, index, fit and refine powder XRD profiles.")
+    actions = xrd.add_subparsers(dest="xrd_action", required=True)
+    simulate = actions.add_parser("simulate", help="Write a synthetic XY pattern and reflection table.")
+    simulate.add_argument("--two-theta", nargs=2, type=float, default=(10.0, 90.0), metavar=("MIN", "MAX"))
+    simulate.add_argument("--step", type=float, default=0.02, help="Grid step in degrees.")
+    simulate.add_argument("--zero", type=float, default=0.0, help="Offset of simulated peaks in degrees.")
+    fit = actions.add_parser("fit", help="Fit a known single phase with fixed atomic sites.")
+    for action in (simulate, fit):
+        action.add_argument("cif", type=Path, help="Input crystal structure.")
+        action.add_argument("--wavelength", type=float, default=1.5406, help="Wavelength in angstroms.")
+        action.add_argument("--fwhm", type=float, default=0.15, help="Initial Gaussian FWHM in degrees.")
+        action.add_argument("--out-dir", type=Path, required=True, help="New output directory.")
+    fit.add_argument("pattern", type=Path, help="Whitespace-separated XY or XYE data.")
+    fit.add_argument("--data-category", choices=VALID_DATA_CATEGORIES, help="Observed pattern provenance.")
+    fit.add_argument("--refine", choices=("zero_deg", "lattice_scale"), default="zero_deg")
+
+    index = actions.add_parser("index", help="Detect peaks and rank supplied or unknown cells.")
+    index.add_argument("--prominence", type=float, help="Minimum peak prominence in intensity units.")
+    index.add_argument("--separation", type=float, default=0.1, help="Minimum peak separation in degrees.")
+    index.add_argument("--zero", type=float, default=0.0, help="Known 2θ shift in degrees.")
+    index.add_argument("--tolerance", type=float, default=0.1, help="Assignment tolerance in degrees.")
+    index.add_argument("--systems", nargs="+", choices=("cubic", "bcc", "fcc", "diamond", "tetragonal", "bct"))
+    index.add_argument("--a-range", nargs=2, type=float, metavar=("MIN", "MAX"))
+    index.add_argument("--c-range", nargs=2, type=float, metavar=("MIN", "MAX"))
+    quantify = actions.add_parser("quantify", help="Fit a mixture of candidate crystal structures.")
+    quantify.add_argument("--profile", choices=("constant", "bragg-brentano"), default="constant")
+    quantify.add_argument("--monochromator-two-theta", type=float, default=0.0)
+    quantify.add_argument("--fwhm", type=float, help="Initial FWHM or width floor in degrees.")
+    quantify.add_argument("--secondary-wavelength", type=float, help="Kα2 wavelength in angstroms.")
+    quantify.add_argument("--secondary-ratio", type=float, default=0.5)
+    quantify.add_argument("--lorentz-fraction", type=float, help="Constant profiles only.")
+    quantify.add_argument("--background-degree", type=int)
+    quantify.add_argument("--satellite-wavelength", type=float)
+    index.add_argument("--secondary-wavelength", type=float)
+    index.add_argument("--satellite-wavelength", type=float)
+    index.add_argument("--companion-tolerance", type=float, default=0.02)
+    cubic = actions.add_parser("cubic", help="Refine an indexed primitive cubic cell.")
+    cubic.add_argument("--a-start", type=float, required=True)
+    cubic.add_argument("--wavelength", type=float, required=True)
+    cubic.add_argument("--secondary-wavelength", type=float)
+    cubic.add_argument("--secondary-ratio", type=float, default=0.5)
+    cubic.add_argument("--fwhm", type=float, default=0.11)
+    offset = cubic.add_mutually_exclusive_group()
+    offset.add_argument("--displacement", action="store_true", help="Fit a D cos θ term.")
+    offset.add_argument("--refine-zero", action="store_true", help="Fit a constant 2θ offset.")
+    cubic.add_argument("--estimate-scatter", action="store_true", help="Fit excess line-center scatter.")
+    cubic.add_argument("--axial", action="store_true")
+    for action in (quantify, cubic):
+        action.add_argument("--standards", type=Path, help="JSON manifest of independent standard scans.")
+        action.add_argument("--instrument-id", help="Acquisition ID, checked against --standards.")
+        action.add_argument("--sample-id", help="Target ID, excluded from calibration.")
+    refine = actions.add_parser("rietveld", help="Stage one CW X-ray refinement with external GSAS-II.")
+    refine.add_argument("cif", type=Path)
+    refine.add_argument("--instrument", type=Path, required=True, help="GSAS-II instrument parameters.")
+    refine.add_argument("--two-theta", nargs=2, type=float, metavar=("MIN", "MAX"))
+    refine.add_argument("--refine-shift", action="store_true", help="Fit Bragg-Brentano specimen shift.")
+    refine.add_argument("--occupancy-site", help="Optionally refine a single CIF site label with U fixed.")
+    for action in (index, quantify, refine, cubic):
+        action.add_argument("pattern", type=Path)
+        action.add_argument("--out-dir", type=Path, required=True)
+        action.add_argument("--data-category", choices=VALID_DATA_CATEGORIES)
+        if action in (index, quantify):
+            action.add_argument(
+                "--cif",
+                nargs="+",
+                type=Path,
+                required=action is quantify,
+                help="Candidate CIFs with unique file stems.",
+            )
+            action.add_argument("--wavelength", type=float, default=1.5406, help="Wavelength in angstroms.")
 
 
 def run_xrd(args):

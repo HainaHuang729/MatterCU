@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy import ndimage as ndi
 
-from .positioning import Review, rotation
+from .positioning import Review, rotation, subpixel_shift
 
 COLOURS = ("red", "yellow", "green", "cyan", "blue", "magenta")
 
@@ -300,33 +300,6 @@ def register_views(pivot, camera, views):
     return Registration(
         p, anchor.stripe.colour, im, pitch, half, float(err[-1]), float(cond)
     )
-
-
-def subpixel_shift(reference, moving, *, max_shift_px=None):
-    """Return the skimage alignment correction in input axis order, in pixels."""
-    from skimage.registration import phase_cross_correlation
-
-    x = np.asarray(reference, float)
-    y = np.asarray(moving, float)
-    if (
-        x.ndim not in (1, 2)
-        or x.shape != y.shape
-        or min(x.shape) < 8
-        or not np.isfinite([x, y]).all()
-    ):
-        raise ValueError("unmatched arrays")
-    if min(np.std(x), np.std(y)) < 1e-7:
-        raise Review("flat registration")
-    delta = phase_cross_correlation(x, y, upsample_factor=10, normalization=None)[0]
-    if np.any(abs(delta) >= np.asarray(x.shape) * 0.4) or (
-        max_shift_px is not None and np.linalg.norm(delta) > max_shift_px
-    ):
-        raise Review("ambiguous or excessive shift")
-    shifted = ndi.shift(y, delta, order=1, mode="constant")
-    denom = np.linalg.norm(x) * np.linalg.norm(shifted)
-    if denom == 0 or np.sum(x * shifted) / denom < 0.72:
-        raise Review("low overlap")
-    return delta
 
 
 def stripe_correction(pivot, camera, registration, view):

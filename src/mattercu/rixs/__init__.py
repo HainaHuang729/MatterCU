@@ -333,6 +333,9 @@ _SUBMODULES = frozenset(
         "scan_anchors",
         "scan_design",
         "scan_workflow",
+        "screen_cli",
+        "screen_policy",
+        "screen_read",
         "calibration",
     }
 )

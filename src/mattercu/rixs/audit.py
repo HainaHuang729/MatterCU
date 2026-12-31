@@ -3602,7 +3602,6 @@ def audit_magnon_dataset(
     else:
         pure_jp = competing_fits["pure_jperp"]
         pure_dl = competing_fits["pure_delta"]
-        pure_jp_equiv = bool((pure_jp.rss - best_rss) <= delta_rss_tol)
         pure_dl_equiv = bool((pure_dl.rss - best_rss) <= delta_rss_tol)
         null_model_supported = pure_dl_equiv  # J_perp = 0 (pure gap Delta) is the 2D null hypothesis
 

@@ -114,8 +114,8 @@ def test_independently_broadened_doublet_and_partial_occupancy():
         for line in powder_reflections(cell, wavelength=lam, two_theta_range=(7, 88)):
             offset = x - line.two_theta + 0.186
             g = norm.pdf(offset, scale=0.127 / np.sqrt(8 * np.log(2)))
-            l = cauchy.pdf(offset, scale=0.127 / 2)
-            y += 0.004 * line.intensity * weight * (0.65 * g + 0.35 * l)
+            lorentz = cauchy.pdf(offset, scale=0.127 / 2)
+            y += 0.004 * line.intensity * weight * (0.65 * g + 0.35 * lorentz)
     result = fit_phase_mixture(
         {"Cu": cell},
         PowderPattern(x, y),
