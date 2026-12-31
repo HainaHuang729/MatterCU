@@ -9,6 +9,7 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from .forward import powder_reflections
+from .heuristic_init import estimate_xrd_initial_params, project_bragg_brentano_shift
 from .phase_analysis import PhaseMixtureFit, _MixtureProblem, _summarize
 from .profile import PowderPattern
 from .structure import PowderStructure
@@ -118,6 +119,7 @@ def fit_bragg_brentano(
     fwhm_deg: float = 0.115,
     background_degree: int = 6,
     instrument_id: str | None = None,
+    init_mode: str = "baseline",
 ) -> PhaseMixtureFit:
     """Fit a resolved, wide-angle laboratory pattern using variable projection.
 
@@ -138,6 +140,10 @@ def fit_bragg_brentano(
         raise ValueError("background_degree must be an integer from 0 to 6")
     if not 0.5 <= wavelength <= 3:
         raise ValueError("Expected laboratory wavelength in [0.5, 3] Å")
+    if init_mode not in ("baseline", "heuristic", "safe_heuristic"):
+        raise ValueError(
+            "init_mode must be one of 'baseline', 'heuristic', or 'safe_heuristic'"
+        )
     x, y = observed.two_theta, observed.intensity
     if x[-1] > 165 or np.ptp(x) < 30 or np.ptp(y) == 0 or len(x) * n > 4_000_000:
         raise ValueError(
@@ -219,19 +225,82 @@ def fit_bragg_brentano(
         similarity = (design / norms).T @ (design / norms)
         if np.max(abs(similarity - np.eye(n))) >= 0.995:
             raise ValueError("Indistinguishable candidate structures")
-    start[0] = min(
-        np.linspace(-0.24, 0.24, 13),
-        key=lambda z: np.linalg.norm(objective(np.array([z, *start[1:]]))),
-    )
-    fit = least_squares(
-        objective,
-        start,
-        bounds=(lower, upper),
-        max_nfev=80,
-        x_scale="jac",
-        ftol=1e-8,
-        gtol=1e-11,
-    )
+    def _baseline_start() -> list[float]:
+        cand = list(start)
+        cand[0] = float(
+            min(
+                np.linspace(-0.24, 0.24, 13),
+                key=lambda z: np.linalg.norm(objective(np.array([z, *cand[1:]]))),
+            )
+        )
+        return cand
+
+    def _heuristic_start() -> list[float]:
+        est = estimate_xrd_initial_params(
+            observed, candidates=candidates, wavelength=wavelength
+        )
+        z_h, d_h = project_bragg_brentano_shift(
+            est.zero_deg,
+            est.displacement_deg,
+            est.effective_zero_deg,
+            x,
+            zero_bound=0.24,
+            disp_bound=0.28,
+        )
+        slope_h = float(np.clip(est.slope_deg, 0.01, 0.45))
+        cand = list(start)
+        cand[0] = z_h
+        cand[1] = d_h
+        cand[2] = slope_h
+        cand[3] = float(np.clip(0.25 * slope_h, -0.20, 0.25))
+        cand[4] = float(np.clip(est.skew, -0.18, 0.18))
+        floor_h = float(np.clip(est.fwhm_deg, low + 1e-3, 0.44))
+        eta_h = float(np.clip(est.lorentz_fraction, 0.05, 0.95))
+        cand[-4 * n : -3 * n] = [floor_h] * n
+        cand[-3 * n : -2 * n] = [eta_h] * n
+        # 3-point local polish on zero_deg around heuristic shift (~2 ms).
+        cand[0] = float(
+            min(
+                (float(np.clip(z_h + dz, -0.245, 0.245)) for dz in (-0.02, 0.0, 0.02)),
+                key=lambda z: np.linalg.norm(objective(np.array([z, *cand[1:]]))),
+            )
+        )
+        return cand
+
+    solve_kw = {
+        "bounds": (lower, upper),
+        "max_nfev": 80,
+        "x_scale": "jac",
+        "ftol": 1e-8,
+        "gtol": 1e-11,
+    }
+    if init_mode == "baseline":
+        fit = least_squares(objective, _baseline_start(), **solve_kw)
+    elif init_mode == "heuristic":
+        fit = least_squares(objective, _heuristic_start(), **solve_kw)
+    else:
+        start_h = _heuristic_start()
+        start_b = _baseline_start()
+        cost_h0 = float(np.linalg.norm(objective(np.asarray(start_h))))
+        cost_b0 = float(np.linalg.norm(objective(np.asarray(start_b))))
+        first, second = (start_h, start_b) if cost_h0 <= cost_b0 else (start_b, start_h)
+        fit = least_squares(objective, first, **solve_kw)
+        clear_win = (
+            cost_h0 <= 0.995 * cost_b0
+            and fit.success
+            and float(np.linalg.norm(fit.fun)) < cost_h0
+        )
+        if not clear_win and (
+            not fit.success
+            or float(np.linalg.norm(fit.fun)) >= min(cost_h0, cost_b0)
+            or cost_h0 > 0.995 * cost_b0
+        ):
+            alt = least_squares(objective, second, **solve_kw)
+            if alt.success and (
+                not fit.success
+                or float(np.linalg.norm(alt.fun)) < float(np.linalg.norm(fit.fun))
+            ):
+                fit = alt
     if not fit.success:
         raise RuntimeError(f"Laboratory profile optimization failed: {fit.message}")
     params = dict(zip(labels, map(float, fit.x)))

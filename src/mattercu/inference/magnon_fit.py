@@ -237,8 +237,8 @@ def fit_magnon_spectra(
     scans: Sequence[MagnonScan],
     *,
     model: str,
-    initial,
-    gamma_mev=40.0,
+    initial="auto",
+    gamma_mev=None,
     damping: str = "constant",
     background_order: int = 2,
     elastic_hwhm_mev=0.0,
@@ -252,9 +252,14 @@ def fit_magnon_spectra(
     """Fit all bins at once with a common dispersion and profiled scan amplitudes.
 
     initial is (J1, J2) in meV for "j1j2", (t in meV, U/t) for "hubbard",
-    or a scalar / one energy per distinct q in first-seen order for "free".
+    a scalar / one energy per distinct q in first-seen order for "free",
+    or "auto" to seed from the frozen closed-form spectroscopy heuristic
+    (:func:`mattercu.inference.magnon_init.estimate_magnon_initial_params`)
+    before deterministic nonlinear least-squares refinement.
     j1j2 defaults to bare LSWT (zc=1). Hubbard always solves for Z(q).
-    gamma_mev multiplies -2iω, as in compute_dynamical_magnetic_rixs.
+    gamma_mev multiplies -2iω, as in compute_dynamical_magnetic_rixs (defaults
+    to 40.0 for explicit initial values, or the heuristic estimate when
+    initial="auto" / gamma_mev="auto").
     Damping may be constant, per_q, or lattice (diagonal and X endpoints).
     In free mode, equal (H,K,L) share poles and per_q widths across repeats.
     Use all pairs or all triples. The exchange models require 2D q.
@@ -293,12 +298,62 @@ def fit_magnon_spectra(
     if np.linalg.matrix_rank(basis) < len(widths):
         raise ValueError("The momentum coverage cannot distinguish these damping parameters.")
 
+    auto_initial = isinstance(initial, str) and initial == "auto"
+    auto_gamma = isinstance(gamma_mev, str) and gamma_mev == "auto"
+    if isinstance(initial, str) and not auto_initial:
+        raise ValueError(f"Unsupported string initial={initial!r}; expected 'auto' or numeric values.")
+    if isinstance(gamma_mev, str) and not auto_gamma:
+        raise ValueError(f"Unsupported string gamma_mev={gamma_mev!r}; expected 'auto' or numeric values.")
+
+    resolved_initial = initial
+    resolved_gamma = 40.0 if (gamma_mev is None and not auto_initial) else gamma_mev
+
+    if auto_initial or auto_gamma:
+        if model not in ("free", "j1j2", "hubbard"):
+            raise ValueError("model must be free, j1j2 or hubbard")
+        n_q = max(groups) + 1
+        if model in ("j1j2", "hubbard") and n_q < 2:
+            raise ValueError("A two-parameter dispersion needs multiple momenta.")
+        from mattercu.inference.magnon_init import estimate_magnon_initial_params
+
+        guess = estimate_magnon_initial_params(
+            scans,
+            model=model,
+            zc=zc,
+            subtracted=(background_order == -1 and elastic_hwhm_mev is None),
+            hopping_ratios=hopping_ratios,
+        )
+        if auto_initial:
+            if model == "j1j2":
+                assert guess.j1_mev is not None and guess.j2_mev is not None
+                resolved_initial = (guess.j1_mev, guess.j2_mev)
+            elif model == "hubbard":
+                assert guess.t_mev is not None and guess.u_over_t is not None
+                resolved_initial = (guess.t_mev, guess.u_over_t)
+            else:
+                w0_scan = np.asarray(guess.omega0_mev, dtype=float)
+                w0_q = np.array([float(np.median(w0_scan[groups == g])) for g in range(n_q)], dtype=float)
+                if omega_bounds_mev is not None:
+                    lo_w, hi_w = float(omega_bounds_mev[0]), float(omega_bounds_mev[1])
+                    hi_clip = hi_w - 1e-6 if np.isfinite(hi_w) else np.inf
+                    w0_q = np.clip(w0_q, lo_w + 1e-6, hi_clip)
+                resolved_initial = w0_q
+        if auto_gamma or (auto_initial and gamma_mev is None):
+            lo_g, hi_g = float(gamma_bounds_mev[0]), float(gamma_bounds_mev[1])
+            hi_g_clip = hi_g - 1e-6 if np.isfinite(hi_g) else np.inf
+            if damping == "per_q":
+                g_scan = np.asarray(guess.gamma_per_scan_mev, dtype=float)
+                g_q = np.array([float(np.median(g_scan[groups == g])) for g in range(n_q)], dtype=float)
+                resolved_gamma = np.clip(g_q, lo_g + 1e-6, hi_g_clip)
+            else:
+                resolved_gamma = float(np.clip(guess.gamma_mev, lo_g + 1e-6, hi_g_clip))
+
     dispersion, names, derived, start, lo, hi = _dispersion_model(
-        q, groups, model, initial, zc, hopping_ratios, mesh
+        q, groups, model, resolved_initial, zc, hopping_ratios, mesh
     )
     count = len(names)
     names += widths
-    start = np.r_[start, np.broadcast_to(gamma_mev, (len(widths),))]
+    start = np.r_[start, np.broadcast_to(resolved_gamma, (len(widths),))]
     if fit_width:
         names.append("elastic_hwhm_mev")
         start = np.r_[start, 3.0]

@@ -18,6 +18,15 @@ from .cubic import (
 )
 from .film import FilmReflection, fit_film_reflection
 from .forward import Reflection, powder_reflections
+from .heuristic_init import (
+    PhaseCandidateScore,
+    PhasePrescreenResult,
+    XRDHeuristicModels,
+    XRDInitialParams,
+    default_xrd_heuristic_models,
+    estimate_xrd_initial_params,
+    prescreen_phase_candidates,
+)
 from .indexing import (
     CellCandidate,
     DetectedPeak,
@@ -51,18 +60,24 @@ __all__ = [
     "MetricLine",
     "PeakMatch",
     "PeakMatchResult",
+    "PhaseCandidateScore",
     "PhaseEstimate",
     "PhaseMixtureFit",
+    "PhasePrescreenResult",
     "PhaseResponseCalibration",
     "PowderPattern",
     "PowderStructure",
     "ProfileFit",
     "Reflection",
     "WavelengthMatch",
+    "XRDHeuristicModels",
+    "XRDInitialParams",
     "check_cubic_scale",
     "compare_cells",
     "compare_xrd_constraints",
+    "default_xrd_heuristic_models",
     "detect_peaks",
+    "estimate_xrd_initial_params",
     "fit_bragg_brentano",
     "fit_film_reflection",
     "fit_phase_mixture",
@@ -71,6 +86,7 @@ __all__ = [
     "index_peaks",
     "match_peaks",
     "powder_reflections",
+    "prescreen_phase_candidates",
     "refine_cubic",
     "refine_rietveld",
     "simulate_pattern",

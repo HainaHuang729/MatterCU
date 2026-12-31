@@ -11,6 +11,24 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "MagnonScan": ("mattercu.inference.magnon_fit", "MagnonScan"),
     "MagnonFit": ("mattercu.inference.magnon_fit", "MagnonFit"),
     "fit_magnon_spectra": ("mattercu.inference.magnon_fit", "fit_magnon_spectra"),
+    # Heuristic learning core & RIXS magnon initializer
+    "ClosedFormRBFGP": ("mattercu.inference.heuristic_selector", "ClosedFormRBFGP"),
+    "ClosedFormRidge": ("mattercu.inference.heuristic_selector", "ClosedFormRidge"),
+    "ExplicitDecisionTree": ("mattercu.inference.heuristic_selector", "ExplicitDecisionTree"),
+    "FeatureScreeningResult": ("mattercu.inference.heuristic_selector", "FeatureScreeningResult"),
+    "assert_group_disjoint": ("mattercu.inference.heuristic_selector", "assert_group_disjoint"),
+    "forward_select_and_prune": ("mattercu.inference.heuristic_selector", "forward_select_and_prune"),
+    "grouped_kfold_indices": ("mattercu.inference.heuristic_selector", "grouped_kfold_indices"),
+    "min_normalized_feature_distance": (
+        "mattercu.inference.heuristic_selector",
+        "min_normalized_feature_distance",
+    ),
+    "MagnonHeuristicArtifact": ("mattercu.inference.magnon_init", "MagnonHeuristicArtifact"),
+    "MagnonInitialGuess": ("mattercu.inference.magnon_init", "MagnonInitialGuess"),
+    "estimate_magnon_initial_params": ("mattercu.inference.magnon_init", "estimate_magnon_initial_params"),
+    "extract_magnon_dataset_features": ("mattercu.inference.magnon_init", "extract_magnon_dataset_features"),
+    "extract_single_scan_features": ("mattercu.inference.magnon_init", "extract_single_scan_features"),
+    "get_default_magnon_artifact": ("mattercu.inference.magnon_init", "get_default_magnon_artifact"),
     # Differentiable RIXS & HMC / EIG
     "SUPPORTED_AD_PARAMETERS": ("mattercu.inference.differentiable", "SUPPORTED_AD_PARAMETERS"),
     "CandidateProbeExperiment": ("mattercu.inference.differentiable", "CandidateProbeExperiment"),
@@ -66,7 +84,17 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "sobol_sensitivity_analysis": ("mattercu.uncertainty", "sobol_sensitivity_analysis"),
 }
 
-_SUBMODULES = frozenset({"directional", "differentiable", "sample_constraints", "joint_inversion", "magnon_fit"})
+_SUBMODULES = frozenset(
+    {
+        "directional",
+        "differentiable",
+        "heuristic_selector",
+        "joint_inversion",
+        "magnon_fit",
+        "magnon_init",
+        "sample_constraints",
+    }
+)
 
 __all__ = list(_LAZY_MAP.keys())
 

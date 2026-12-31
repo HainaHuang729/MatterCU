@@ -13,6 +13,7 @@ from scipy.special import voigt_profile
 
 from mattercu.constants import KB_MEV_PER_K
 from mattercu.inference.magnon_fit import MagnonScan
+from mattercu.inference.magnon_init import estimate_magnon_initial_params
 from mattercu.rixs.secno_closure import _FWHM, _resolution_convolution, _thermal_response
 from .audit_models import (
     AssumptionFitRow,
@@ -163,6 +164,22 @@ def _estimate_initial_j1(
     return float(np.clip(np.median(ratios), 8.0, 260.0))
 
 
+def _estimate_heuristic_initial_params(
+    spectra: Sequence[LoadedSpectrum],
+    *,
+    zc: float,
+    subtracted: bool,
+) -> dict[str, float]:
+    """Return closed-form heuristic initial (J1, J2, gamma) seed for `_fit_joint_model`."""
+    guess = estimate_magnon_initial_params(
+        [sp.scan for sp in spectra],
+        model="j1j2",
+        zc=zc,
+        subtracted=subtracted,
+    )
+    return guess.as_audit_dict()
+
+
 def _estimate_initial_gap(
     spectra: Sequence[LoadedSpectrum],
     *,
@@ -259,9 +276,14 @@ def _fit_joint_model(
     max_nfev: int = 120,
     ftol: float = 1e-6,
     xtol: float = 1e-6,
+    use_heuristic_init: bool = False,
 ) -> ModelFitSummary:
     """Fast joint DHO-dispersion fitter supporting 2D J1-J2, 3D J1-J2-J_perp-Delta, and sparse per-q damping."""
     n = len(spectra)
+    if use_heuristic_init:
+        is_sub = background_order == -1 and elastic_hwhm_mev is None
+        h_seed = _estimate_heuristic_initial_params(spectra, zc=zc, subtracted=is_sub)
+        initial_params = {**initial_params, **h_seed}
     workspaces = [
         _ScanWorkspace(
             sp.scan,
@@ -456,6 +478,78 @@ def _fit_joint_model(
         nfev=int(opt.nfev),
         issues=issues,
     )
+
+
+def fit_joint_model_safe_fallback(
+    spectra: Sequence[LoadedSpectrum],
+    *,
+    fit_name: str = "safe_fallback",
+    model_kind: str = "j1j2",
+    baseline_initial_params: dict[str, float] | None = None,
+    zc: float = 1.18,
+    damping: str = "constant",
+    background_order: int = -1,
+    elastic_hwhm_mev: float | None = None,
+    energy_shift_mev: float = 0.0,
+    fixed_j2_mev: float | None = None,
+    fixed_jperp_mev: float | None = None,
+    gamma_bounds: tuple[float, float] = (2.0, 280.0),
+    max_nfev: int = 120,
+    ftol: float = 1e-6,
+    xtol: float = 1e-6,
+) -> tuple[ModelFitSummary, dict[str, Any]]:
+    """Run deterministic refinement from both heuristic and baseline seeds, returning min(RSS).
+
+    Final physics parameters always come from deterministic nonlinear least squares;
+    the heuristic seed is strictly an initializer (`data_category="unverified_prediction"`).
+    """
+    is_sub = background_order == -1 and elastic_hwhm_mev is None
+    guess = estimate_magnon_initial_params(
+        [sp.scan for sp in spectra],
+        model="j1j2",
+        zc=zc,
+        subtracted=is_sub,
+    )
+    if baseline_initial_params is None:
+        j1_base = _estimate_initial_j1(spectra, zc=zc, subtracted=is_sub)
+        base_init = {"j1_mev": j1_base, "j2_mev": 0.0, "gamma_mev": 55.0}
+    else:
+        base_init = dict(baseline_initial_params)
+    heur_init = {**base_init, **guess.as_audit_dict()}
+
+    common = dict(
+        model_kind=model_kind,
+        zc=zc,
+        damping=damping,
+        background_order=background_order,
+        elastic_hwhm_mev=elastic_hwhm_mev,
+        energy_shift_mev=energy_shift_mev,
+        fixed_j2_mev=fixed_j2_mev,
+        fixed_jperp_mev=fixed_jperp_mev,
+        gamma_bounds=gamma_bounds,
+        max_nfev=max_nfev,
+        ftol=ftol,
+        xtol=xtol,
+    )
+    heur_fit = _fit_joint_model(spectra, fit_name=f"{fit_name}_heuristic", initial_params=heur_init, **common)
+    base_fit = _fit_joint_model(spectra, fit_name=f"{fit_name}_baseline", initial_params=base_init, **common)
+
+    if heur_fit.converged and (not base_fit.converged or heur_fit.rss <= base_fit.rss):
+        chosen, source = heur_fit, "heuristic"
+    elif base_fit.converged:
+        chosen, source = base_fit, "baseline"
+    else:
+        chosen, source = (heur_fit, "heuristic") if heur_fit.rss <= base_fit.rss else (base_fit, "baseline")
+
+    diagnostics = {
+        "selected_source": source,
+        "heuristic_rss": float(heur_fit.rss),
+        "baseline_rss": float(base_fit.rss),
+        "heuristic_nfev": int(heur_fit.nfev),
+        "baseline_nfev": int(base_fit.nfev),
+        "heuristic_guess": guess.to_dict(),
+    }
+    return chosen, diagnostics
 
 
 def _estimate_single_spectrum_init(

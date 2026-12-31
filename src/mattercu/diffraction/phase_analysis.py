@@ -10,6 +10,7 @@ from scipy.integrate import trapezoid
 from scipy.optimize import least_squares, nnls
 from scipy.signal import convolve, find_peaks
 
+from .heuristic_init import estimate_xrd_initial_params
 from .profile import _TAIL_FWHM, PowderPattern, _gaussian_sum, _profile_lines
 from .refinement import _uncertainty
 from .structure import PowderStructure, _require_gemmi
@@ -220,6 +221,7 @@ def fit_phase_mixture(
     fwhm_deg: float = 0.15,
     background_degree: int = 2,
     lorentz_fraction: float = 0.0,
+    init_mode: str = "baseline",
 ) -> PhaseMixtureFit:
     """Fit nonnegative fixed-structure profiles with common zero, width and background.
 
@@ -237,6 +239,10 @@ def fit_phase_mixture(
         raise ValueError("lorentz_fraction must be in [0, 1]")
     if not np.isfinite(wavelength) or wavelength <= 0:
         raise ValueError("wavelength must be positive and finite")
+    if init_mode not in ("baseline", "heuristic", "safe_heuristic"):
+        raise ValueError(
+            "init_mode must be one of 'baseline', 'heuristic', 'safe_heuristic'"
+        )
     radiation = [(wavelength, 1.0)]
     if secondary_wavelength is not None:
         if not np.isfinite(secondary_wavelength) or secondary_wavelength <= wavelength:
@@ -280,13 +286,56 @@ def fit_phase_mixture(
     )
     problem = _MixtureProblem(candidates, observed, curves, background)
     objective = problem.objective
-    shifts = np.linspace(-0.5, 0.5, 2 * max(8, int(np.ceil(1 / fwhm_deg))) + 1)
-    start = min(
-        ((z, fwhm_deg) for z in shifts), key=lambda p: np.linalg.norm(objective(p))
-    )
-    fit = least_squares(
-        objective, start, bounds=([-0.5, low], [0.5, high]), max_nfev=100
-    )
+    bounds = ([-0.5, low], [0.5, high])
+
+    def _baseline_start():
+        shifts = np.linspace(-0.5, 0.5, 2 * max(8, int(np.ceil(1 / fwhm_deg))) + 1)
+        return min(
+            ((z, fwhm_deg) for z in shifts), key=lambda p: np.linalg.norm(objective(p))
+        )
+
+    def _heuristic_start():
+        est = estimate_xrd_initial_params(
+            observed, candidates=candidates, wavelength=wavelength
+        )
+        z0 = float(np.clip(est.effective_zero_deg, -0.495, 0.495))
+        w0 = float(np.clip(est.fwhm_deg, low + 1e-4, high - 1e-4))
+        probe = [
+            (float(np.clip(z0 + dz, -0.495, 0.495)), w0) for dz in (-0.02, 0.0, 0.02)
+        ]
+        return min(probe, key=lambda p: np.linalg.norm(objective(p)))
+
+    if init_mode == "baseline":
+        fit = least_squares(
+            objective, _baseline_start(), bounds=bounds, max_nfev=100
+        )
+    elif init_mode == "heuristic":
+        fit = least_squares(
+            objective, _heuristic_start(), bounds=bounds, max_nfev=100
+        )
+    else:
+        start_h = _heuristic_start()
+        start_b = _baseline_start()
+        cost_h0 = float(np.linalg.norm(objective(start_h)))
+        cost_b0 = float(np.linalg.norm(objective(start_b)))
+        first, second = (start_h, start_b) if cost_h0 <= cost_b0 else (start_b, start_h)
+        fit = least_squares(objective, first, bounds=bounds, max_nfev=100)
+        clear_win = (
+            cost_h0 <= 0.995 * cost_b0
+            and fit.success
+            and float(np.linalg.norm(fit.fun)) < cost_h0
+        )
+        if not clear_win and (
+            not fit.success
+            or float(np.linalg.norm(fit.fun)) >= min(cost_h0, cost_b0)
+            or cost_h0 > 0.995 * cost_b0
+        ):
+            alt = least_squares(objective, second, bounds=bounds, max_nfev=100)
+            if alt.success and (
+                not fit.success
+                or float(np.linalg.norm(alt.fun)) < float(np.linalg.norm(fit.fun))
+            ):
+                fit = alt
     if not fit.success:
         raise RuntimeError(f"Mixture optimization failed: {fit.message}")
     return _summarize(problem, fit, fit.x[1], radiation, dof)

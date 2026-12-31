@@ -10,6 +10,16 @@ from mattercu.contracts.gqmc import (
     QMCObservableEstimate,
     compute_gqmc_scientific_hash,
 )
+from mattercu.gqmc.adaptive_rules import (
+    DQMCAdaptivePolicy,
+    DQMCJobFeatures,
+    DQMCRecommendation,
+    build_adaptive_dqmc_solver,
+    compute_safe_n_wrap,
+    default_dqmc_adaptive_policy,
+    recommend_dqmc_numerical_params,
+    verify_dqmc_rng_locked_parity,
+)
 from mattercu.gqmc.audit import audit_gqmc_capabilities, default_gqmc_pilot_spec
 from mattercu.gqmc.dqmc import HubbardDQMCSolver, exact_grand_canonical_ed_reference
 from mattercu.gqmc.hmc import ContinuousHubbardHMC
@@ -28,6 +38,9 @@ from mattercu.gqmc.stabilization import (
 
 __all__ = [
     "ContinuousHubbardHMC",
+    "DQMCAdaptivePolicy",
+    "DQMCJobFeatures",
+    "DQMCRecommendation",
     "GQMCPilotReport",
     "GQMCStageCheck",
     "HubbardDQMCSolver",
@@ -36,11 +49,15 @@ __all__ = [
     "QMCObservableEstimate",
     "audit_gqmc_capabilities",
     "build_2d_hubbard_kinetic",
+    "build_adaptive_dqmc_solver",
     "compute_exact_free_fermion_green",
     "compute_exact_free_fermion_unequal_green",
     "compute_gqmc_scientific_hash",
+    "compute_safe_n_wrap",
+    "default_dqmc_adaptive_policy",
     "default_gqmc_pilot_spec",
     "exact_grand_canonical_ed_reference",
+    "recommend_dqmc_numerical_params",
     "render_gqmc_journal_section",
     "run_gq3_long_range_kernel_benchmark",
     "run_gq4_low_rank_green_audit",
@@ -50,4 +67,5 @@ __all__ = [
     "stable_unequal_time_green",
     "udt_decompose",
     "udt_multiply_left",
+    "verify_dqmc_rng_locked_parity",
 ]

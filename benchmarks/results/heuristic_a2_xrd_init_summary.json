@@ -1,0 +1,1065 @@
+{
+  "benchmark_id": "heuristic_a2_xrd_init",
+  "data_category": "synthetic",
+  "heuristic_model_data_category": "unverified_prediction",
+  "total_runtime_s": 31.251,
+  "training_runtime_s": 6.613,
+  "anti_leakage_audit": {
+    "all_cifs": [
+      "EuAl4",
+      "La2CuO4",
+      "La3Ni2O7",
+      "La3Ni2O7_I4mmm_prim",
+      "La4Ni3O10",
+      "NdNiO2",
+      "PrNiO2",
+      "SLCO",
+      "SmNiO2",
+      "SrCuO2",
+      "alpha_Fe2O3"
+    ],
+    "train_families": [
+      "corundum_oxide",
+      "infinite_layer_cuprate",
+      "infinite_layer_nickelate",
+      "t_cuprate"
+    ],
+    "train_structures": [
+      "La2CuO4",
+      "NdNiO2",
+      "PrNiO2",
+      "SLCO",
+      "SmNiO2",
+      "SrCuO2",
+      "alpha_Fe2O3"
+    ],
+    "holdout_families": [
+      "baal4_intermetallic",
+      "rp_nickelate"
+    ],
+    "holdout_structures": [
+      "EuAl4",
+      "La3Ni2O7",
+      "La3Ni2O7_I4mmm_prim",
+      "La4Ni3O10"
+    ],
+    "group_disjoint_verified": true,
+    "min_normalized_feature_distance_train_to_holdout": 4.5359
+  },
+  "feature_selection": {
+    "profile_candidate_pool_size": 16,
+    "profile_candidate_features": [
+      "peak_fwhm_median",
+      "peak_fwhm_low",
+      "peak_fwhm_high",
+      "caglioti_tan_slope",
+      "peak_asym_half",
+      "peak_asym_quarter",
+      "peak_fw20_ratio",
+      "peak_wing_core_ratio",
+      "top_peak_d_ratio",
+      "top_peak_intensity_ratio",
+      "detrended_bg_energy_frac",
+      "log_snr_proxy",
+      "xcorr_best_lag",
+      "xcorr_zero_proxy",
+      "xcorr_disp_proxy",
+      "xcorr_peak_corr"
+    ],
+    "prescreen_candidate_pool_size": 12,
+    "prescreen_candidate_features": [
+      "xcorr_max",
+      "xcorr_zscore",
+      "xcorr_at_consensus",
+      "xcorr_lag_consistency",
+      "matched_nnls_score",
+      "peak_recall_top8",
+      "strong_line_absence_penalty",
+      "obs_peak_explained_frac",
+      "nnls_rel_weight",
+      "omission_r2_drop",
+      "low_angle_corr",
+      "high_angle_corr"
+    ],
+    "pruning_rule": "1se",
+    "max_features_cap": 6,
+    "profile_targets": {
+      "zero_deg": {
+        "selected_features": [
+          "xcorr_zero_proxy",
+          "xcorr_best_lag"
+        ],
+        "n_selected": 2,
+        "null_cv_rmse": 0.18888,
+        "pruned_cv_rmse": 0.07018,
+        "pruned_cv_se": 0.00389,
+        "best_alpha": 10.0
+      },
+      "displacement_deg": {
+        "selected_features": [
+          "xcorr_disp_proxy",
+          "peak_fwhm_low"
+        ],
+        "n_selected": 2,
+        "null_cv_rmse": 0.09755,
+        "pruned_cv_rmse": 0.06941,
+        "pruned_cv_se": 0.00775,
+        "best_alpha": 0.001
+      },
+      "fwhm_deg": {
+        "selected_features": [
+          "peak_fwhm_low"
+        ],
+        "n_selected": 1,
+        "null_cv_rmse": 0.13544,
+        "pruned_cv_rmse": 0.03504,
+        "pruned_cv_se": 0.00522,
+        "best_alpha": 0.001
+      },
+      "slope_deg": {
+        "selected_features": [
+          "peak_wing_core_ratio",
+          "caglioti_tan_slope"
+        ],
+        "n_selected": 2,
+        "null_cv_rmse": 0.13545,
+        "pruned_cv_rmse": 0.11499,
+        "pruned_cv_se": 0.00834,
+        "best_alpha": 10.0
+      },
+      "lorentz_fraction": {
+        "selected_features": [
+          "peak_wing_core_ratio",
+          "peak_fw20_ratio"
+        ],
+        "n_selected": 2,
+        "null_cv_rmse": 0.27344,
+        "pruned_cv_rmse": 0.21413,
+        "pruned_cv_se": 0.01841,
+        "best_alpha": 10.0
+      },
+      "skew": {
+        "selected_features": [
+          "peak_asym_quarter"
+        ],
+        "n_selected": 1,
+        "null_cv_rmse": 0.06987,
+        "pruned_cv_rmse": 0.05724,
+        "pruned_cv_se": 0.00323,
+        "best_alpha": 1.0
+      }
+    },
+    "phase_prescreener": {
+      "selected_features": [
+        "xcorr_max"
+      ],
+      "n_selected": 1,
+      "null_cv_rmse": 0.39326,
+      "pruned_cv_rmse": 0.22247,
+      "pruned_cv_se": 0.06,
+      "best_alpha": 0.001,
+      "decision_tree_rules": [
+        "IF xcorr_max <= 0.7287 THEN phase_present = absent (n=366)",
+        "IF xcorr_max > 0.7287 THEN phase_present = present (n=124)"
+      ]
+    }
+  },
+  "standalone_profile_initializer_holdout": {
+    "n_cases": 12,
+    "mae": {
+      "zero_deg": 0.05764,
+      "displacement_deg": 0.07579,
+      "effective_zero_deg": 0.00732,
+      "fwhm_deg": 0.01773,
+      "slope_deg": 0.08982,
+      "lorentz_fraction": 0.17878,
+      "skew": 0.05033
+    },
+    "median_elapsed_ms": 3.173,
+    "mean_elapsed_ms": 5.37
+  },
+  "phase_prescreening_holdout_11cif": {
+    "n_cases": 16,
+    "library_size": 11,
+    "shortlist_k": 4,
+    "top_2_recall": 0.8438,
+    "top_3_recall": 1.0,
+    "top_4_recall": 1.0,
+    "mean_prescreen_ms": 25.659,
+    "median_prescreen_ms": 15.502,
+    "mean_exhaustive_11cif_fit_ms": 1184.21,
+    "mean_prescreen_plus_top4_fit_ms": 396.93,
+    "end_to_end_speedup_vs_exhaustive": 2.983,
+    "cases": [
+      {
+        "case_id": 0,
+        "true_phases": [
+          "EuAl4"
+        ],
+        "true_families": [
+          "baal4_intermetallic"
+        ],
+        "shortlist_top4": [
+          "EuAl4",
+          "La4Ni3O10",
+          "La3Ni2O7",
+          "La3Ni2O7_I4mmm_prim"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 8.085,
+        "exhaustive_11cif_fit_ms": 885.3,
+        "prescreen_plus_top4_fit_ms": 392.07
+      },
+      {
+        "case_id": 1,
+        "true_phases": [
+          "La3Ni2O7"
+        ],
+        "true_families": [
+          "rp_nickelate"
+        ],
+        "shortlist_top4": [
+          "La3Ni2O7",
+          "La3Ni2O7_I4mmm_prim",
+          "La4Ni3O10",
+          "EuAl4"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 21.408
+      },
+      {
+        "case_id": 2,
+        "true_phases": [
+          "La3Ni2O7_I4mmm_prim"
+        ],
+        "true_families": [
+          "rp_nickelate"
+        ],
+        "shortlist_top4": [
+          "La3Ni2O7_I4mmm_prim",
+          "La3Ni2O7",
+          "La4Ni3O10",
+          "EuAl4"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 7.639
+      },
+      {
+        "case_id": 3,
+        "true_phases": [
+          "La4Ni3O10"
+        ],
+        "true_families": [
+          "rp_nickelate"
+        ],
+        "shortlist_top4": [
+          "La4Ni3O10",
+          "La3Ni2O7",
+          "La3Ni2O7_I4mmm_prim",
+          "EuAl4"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 6.378
+      },
+      {
+        "case_id": 4,
+        "true_phases": [
+          "La3Ni2O7",
+          "EuAl4"
+        ],
+        "true_families": [
+          "baal4_intermetallic",
+          "rp_nickelate"
+        ],
+        "shortlist_top4": [
+          "La3Ni2O7",
+          "La3Ni2O7_I4mmm_prim",
+          "EuAl4",
+          "La4Ni3O10"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 152.457,
+        "exhaustive_11cif_fit_ms": 1483.12,
+        "prescreen_plus_top4_fit_ms": 401.78
+      },
+      {
+        "case_id": 5,
+        "true_phases": [
+          "La4Ni3O10",
+          "EuAl4"
+        ],
+        "true_families": [
+          "baal4_intermetallic",
+          "rp_nickelate"
+        ],
+        "shortlist_top4": [
+          "La4Ni3O10",
+          "EuAl4",
+          "La3Ni2O7",
+          "La3Ni2O7_I4mmm_prim"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 22.68
+      },
+      {
+        "case_id": 6,
+        "true_phases": [
+          "La3Ni2O7",
+          "La4Ni3O10"
+        ],
+        "true_families": [
+          "rp_nickelate"
+        ],
+        "shortlist_top4": [
+          "La3Ni2O7",
+          "La3Ni2O7_I4mmm_prim",
+          "La4Ni3O10",
+          "EuAl4"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 7.892
+      },
+      {
+        "case_id": 7,
+        "true_phases": [
+          "La3Ni2O7_I4mmm_prim",
+          "EuAl4"
+        ],
+        "true_families": [
+          "baal4_intermetallic",
+          "rp_nickelate"
+        ],
+        "shortlist_top4": [
+          "EuAl4",
+          "La3Ni2O7_I4mmm_prim",
+          "La3Ni2O7",
+          "La4Ni3O10"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 27.972
+      },
+      {
+        "case_id": 8,
+        "true_phases": [
+          "EuAl4"
+        ],
+        "true_families": [
+          "baal4_intermetallic"
+        ],
+        "shortlist_top4": [
+          "EuAl4",
+          "La4Ni3O10",
+          "La3Ni2O7_I4mmm_prim",
+          "La3Ni2O7"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 7.062
+      },
+      {
+        "case_id": 9,
+        "true_phases": [
+          "La3Ni2O7"
+        ],
+        "true_families": [
+          "rp_nickelate"
+        ],
+        "shortlist_top4": [
+          "La3Ni2O7",
+          "La3Ni2O7_I4mmm_prim",
+          "La4Ni3O10",
+          "SmNiO2"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 9.595
+      },
+      {
+        "case_id": 10,
+        "true_phases": [
+          "La3Ni2O7_I4mmm_prim"
+        ],
+        "true_families": [
+          "rp_nickelate"
+        ],
+        "shortlist_top4": [
+          "La3Ni2O7_I4mmm_prim",
+          "La3Ni2O7",
+          "La4Ni3O10",
+          "EuAl4"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 25.267
+      },
+      {
+        "case_id": 11,
+        "true_phases": [
+          "La4Ni3O10"
+        ],
+        "true_families": [
+          "rp_nickelate"
+        ],
+        "shortlist_top4": [
+          "La4Ni3O10",
+          "La3Ni2O7_I4mmm_prim",
+          "La3Ni2O7",
+          "EuAl4"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 8.678
+      },
+      {
+        "case_id": 12,
+        "true_phases": [
+          "La3Ni2O7",
+          "EuAl4"
+        ],
+        "true_families": [
+          "baal4_intermetallic",
+          "rp_nickelate"
+        ],
+        "shortlist_top4": [
+          "EuAl4",
+          "La3Ni2O7_I4mmm_prim",
+          "La3Ni2O7",
+          "La4Ni3O10"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 9.132
+      },
+      {
+        "case_id": 13,
+        "true_phases": [
+          "La4Ni3O10",
+          "EuAl4"
+        ],
+        "true_families": [
+          "baal4_intermetallic",
+          "rp_nickelate"
+        ],
+        "shortlist_top4": [
+          "EuAl4",
+          "La4Ni3O10",
+          "La3Ni2O7_I4mmm_prim",
+          "La3Ni2O7"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 44.566
+      },
+      {
+        "case_id": 14,
+        "true_phases": [
+          "La3Ni2O7",
+          "La4Ni3O10"
+        ],
+        "true_families": [
+          "rp_nickelate"
+        ],
+        "shortlist_top4": [
+          "La3Ni2O7",
+          "La3Ni2O7_I4mmm_prim",
+          "La4Ni3O10",
+          "EuAl4"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 23.303
+      },
+      {
+        "case_id": 15,
+        "true_phases": [
+          "La3Ni2O7_I4mmm_prim",
+          "EuAl4"
+        ],
+        "true_families": [
+          "baal4_intermetallic",
+          "rp_nickelate"
+        ],
+        "shortlist_top4": [
+          "La3Ni2O7_I4mmm_prim",
+          "La3Ni2O7",
+          "EuAl4",
+          "La4Ni3O10"
+        ],
+        "top3_recall": 1.0,
+        "top4_recall": 1.0,
+        "prescreen_ms": 28.426
+      }
+    ]
+  },
+  "phase_mixture_paired_holdout": {
+    "baseline": {
+      "n_cases": 6,
+      "n_converged": 6,
+      "convergence_rate": 1.0,
+      "mean_rwp_percent": 4.446603280856749,
+      "median_rwp_percent": 4.4244786174542625,
+      "zero_deg_mae": 0.00045896845357393246,
+      "displacement_deg_mae": null,
+      "fwhm_deg_mae": 0.002619644069102907,
+      "mass_fraction_mae": 0.0021421250175250686,
+      "mean_wall_ms": 317.5796109717339,
+      "median_wall_ms": 351.63335397373885
+    },
+    "heuristic": {
+      "n_cases": 6,
+      "n_converged": 6,
+      "convergence_rate": 1.0,
+      "mean_rwp_percent": 4.446603280857249,
+      "median_rwp_percent": 4.424478617453873,
+      "zero_deg_mae": 0.0004589658470863234,
+      "displacement_deg_mae": null,
+      "fwhm_deg_mae": 0.002619630586932136,
+      "mass_fraction_mae": 0.0021421258816696673,
+      "mean_wall_ms": 161.49906255304813,
+      "median_wall_ms": 157.88000007160008
+    },
+    "safe_heuristic": {
+      "n_cases": 6,
+      "n_converged": 6,
+      "convergence_rate": 1.0,
+      "mean_rwp_percent": 4.446603280857249,
+      "median_rwp_percent": 4.424478617453873,
+      "zero_deg_mae": 0.0004589658470863234,
+      "displacement_deg_mae": null,
+      "fwhm_deg_mae": 0.002619630586932136,
+      "mass_fraction_mae": 0.0021421258816696673,
+      "mean_wall_ms": 307.1486943323786,
+      "median_wall_ms": 282.2996665490791
+    },
+    "heuristic_vs_baseline": {
+      "jointly_converged_cases": 6,
+      "jointly_converged_mean_rwp_baseline": 4.446603280856749,
+      "jointly_converged_mean_rwp_mode": 4.446603280857249,
+      "rwp_strictly_le_baseline_rate": 1.0,
+      "mean_rwp_improvement_pp": -4.996003610813204e-13,
+      "max_rwp_improvement_pp": 1.0169642905566434e-12,
+      "local_minimum_escape_count": 0,
+      "local_minimum_escape_rate": 0.0,
+      "speedup_vs_baseline": 1.9664486341362972
+    },
+    "safe_heuristic_vs_baseline": {
+      "jointly_converged_cases": 6,
+      "jointly_converged_mean_rwp_baseline": 4.446603280856749,
+      "jointly_converged_mean_rwp_mode": 4.446603280857249,
+      "rwp_strictly_le_baseline_rate": 1.0,
+      "mean_rwp_improvement_pp": -4.996003610813204e-13,
+      "max_rwp_improvement_pp": 1.0169642905566434e-12,
+      "local_minimum_escape_count": 0,
+      "local_minimum_escape_rate": 0.0,
+      "speedup_vs_baseline": 1.0339604785298797
+    },
+    "cases": [
+      {
+        "case_id": 0,
+        "phases": [
+          "EuAl4"
+        ],
+        "true_zero_deg": 0.3426,
+        "true_fwhm_deg": 0.0682,
+        "true_lorentz_fraction": 0.1732,
+        "baseline": {
+          "converged": true,
+          "rwp_percent": 4.748367620552318,
+          "zero_err_deg": 0.0001891086641562234,
+          "fwhm_err_deg": 0.0004815192260404083,
+          "mass_fraction_mae": null,
+          "wall_ms": 78.4227498807013
+        },
+        "heuristic": {
+          "converged": true,
+          "rwp_percent": 4.748367620551301,
+          "zero_err_deg": 0.00018910248008074948,
+          "fwhm_err_deg": 0.0004814951262987477,
+          "mass_fraction_mae": null,
+          "wall_ms": 50.12920801527798
+        },
+        "safe_heuristic": {
+          "converged": true,
+          "rwp_percent": 4.748367620551301,
+          "zero_err_deg": 0.00018910248008074948,
+          "fwhm_err_deg": 0.0004814951262987477,
+          "mass_fraction_mae": null,
+          "wall_ms": 89.72779102623463
+        }
+      },
+      {
+        "case_id": 1,
+        "phases": [
+          "La3Ni2O7"
+        ],
+        "true_zero_deg": -0.3393,
+        "true_fwhm_deg": 0.0535,
+        "true_lorentz_fraction": 0.7972,
+        "baseline": {
+          "converged": true,
+          "rwp_percent": 4.861954705233978,
+          "zero_err_deg": 7.616457974646273e-05,
+          "fwhm_err_deg": 0.0010999581016809326,
+          "mass_fraction_mae": null,
+          "wall_ms": 207.64641603454947
+        },
+        "heuristic": {
+          "converged": true,
+          "rwp_percent": 4.86195470523762,
+          "zero_err_deg": 7.6164839645676e-05,
+          "fwhm_err_deg": 0.001100022085760398,
+          "mass_fraction_mae": null,
+          "wall_ms": 121.83325015939772
+        },
+        "safe_heuristic": {
+          "converged": true,
+          "rwp_percent": 4.86195470523762,
+          "zero_err_deg": 7.6164839645676e-05,
+          "fwhm_err_deg": 0.001100022085760398,
+          "mass_fraction_mae": null,
+          "wall_ms": 233.53999992832541
+        }
+      },
+      {
+        "case_id": 2,
+        "phases": [
+          "La4Ni3O10"
+        ],
+        "true_zero_deg": 0.3592,
+        "true_fwhm_deg": 0.0733,
+        "true_lorentz_fraction": 0.7007,
+        "baseline": {
+          "converged": true,
+          "rwp_percent": 4.100589614356206,
+          "zero_err_deg": 0.000805068135681597,
+          "fwhm_err_deg": 0.001842218862299766,
+          "mass_fraction_mae": null,
+          "wall_ms": 399.5222500525415
+        },
+        "heuristic": {
+          "converged": true,
+          "rwp_percent": 4.100589614356444,
+          "zero_err_deg": 0.0008050526618780252,
+          "fwhm_err_deg": 0.0018421254174459806,
+          "mass_fraction_mae": null,
+          "wall_ms": 143.80691712722182
+        },
+        "safe_heuristic": {
+          "converged": true,
+          "rwp_percent": 4.100589614356444,
+          "zero_err_deg": 0.0008050526618780252,
+          "fwhm_err_deg": 0.0018421254174459806,
+          "mass_fraction_mae": null,
+          "wall_ms": 313.20595811121166
+        }
+      },
+      {
+        "case_id": 3,
+        "phases": [
+          "La3Ni2O7",
+          "EuAl4"
+        ],
+        "true_zero_deg": -0.2681,
+        "true_fwhm_deg": 0.5319,
+        "true_lorentz_fraction": 0.0706,
+        "baseline": {
+          "converged": true,
+          "rwp_percent": 4.024545874939305,
+          "zero_err_deg": 0.0012466669283092147,
+          "fwhm_err_deg": 0.005236851134018061,
+          "mass_fraction_mae": 0.003266516697827293,
+          "wall_ms": 303.7444578949362
+        },
+        "heuristic": {
+          "converged": true,
+          "rwp_percent": 4.0245458749393554,
+          "zero_err_deg": 0.001246665814210346,
+          "fwhm_err_deg": 0.005236833107082339,
+          "mass_fraction_mae": 0.0032665180482183143,
+          "wall_ms": 171.95308301597834
+        },
+        "safe_heuristic": {
+          "converged": true,
+          "rwp_percent": 4.0245458749393554,
+          "zero_err_deg": 0.001246665814210346,
+          "fwhm_err_deg": 0.005236833107082339,
+          "mass_fraction_mae": 0.0032665180482183143,
+          "wall_ms": 251.39337498694658
+        }
+      },
+      {
+        "case_id": 4,
+        "phases": [
+          "La4Ni3O10",
+          "EuAl4"
+        ],
+        "true_zero_deg": 0.4007,
+        "true_fwhm_deg": 0.4789,
+        "true_lorentz_fraction": 0.6493,
+        "baseline": {
+          "converged": true,
+          "rwp_percent": 4.878089399972818,
+          "zero_err_deg": 0.00034543722782981456,
+          "fwhm_err_deg": 0.002884638693280983,
+          "mass_fraction_mae": 0.0005890481722405916,
+          "wall_ms": 410.42754193767905
+        },
+        "heuristic": {
+          "converged": true,
+          "rwp_percent": 4.878089399972891,
+          "zero_err_deg": 0.00034544865352159615,
+          "fwhm_err_deg": 0.0028846357678598555,
+          "mass_fraction_mae": 0.0005890465118491006,
+          "wall_ms": 191.77470891736448
+        },
+        "safe_heuristic": {
+          "converged": true,
+          "rwp_percent": 4.878089399972891,
+          "zero_err_deg": 0.00034544865352159615,
+          "fwhm_err_deg": 0.0028846357678598555,
+          "mass_fraction_mae": 0.0005890465118491006,
+          "wall_ms": 389.0107918996364
+        }
+      },
+      {
+        "case_id": 5,
+        "phases": [
+          "La3Ni2O7",
+          "La4Ni3O10"
+        ],
+        "true_zero_deg": -0.281,
+        "true_fwhm_deg": 0.3989,
+        "true_lorentz_fraction": 0.5777,
+        "baseline": {
+          "converged": true,
+          "rwp_percent": 4.066072470085869,
+          "zero_err_deg": 9.13651857202824e-05,
+          "fwhm_err_deg": 0.004172678397297291,
+          "mass_fraction_mae": 0.0025708101825073215,
+          "wall_ms": 505.71425002999604
+        },
+        "heuristic": {
+          "converged": true,
+          "rwp_percent": 4.066072470085879,
+          "zero_err_deg": 9.136063318154752e-05,
+          "fwhm_err_deg": 0.004172672017145496,
+          "mass_fraction_mae": 0.0025708130849415867,
+          "wall_ms": 289.49720808304846
+        },
+        "safe_heuristic": {
+          "converged": true,
+          "rwp_percent": 4.066072470085879,
+          "zero_err_deg": 9.136063318154752e-05,
+          "fwhm_err_deg": 0.004172672017145496,
+          "mass_fraction_mae": 0.0025708130849415867,
+          "wall_ms": 566.014250041917
+        }
+      }
+    ]
+  },
+  "bragg_brentano_paired_holdout": {
+    "baseline": {
+      "n_cases": 6,
+      "n_converged": 5,
+      "convergence_rate": 0.8333333333333334,
+      "mean_rwp_percent": 9.130153822258226,
+      "median_rwp_percent": 9.27553957140107,
+      "zero_deg_mae": 0.06557064753380105,
+      "displacement_deg_mae": 0.06326566114968482,
+      "fwhm_deg_mae": 0.042374173282092184,
+      "mass_fraction_mae": 0.010296887361348414,
+      "mean_wall_ms": 1523.1410972774029,
+      "median_wall_ms": 1109.2310834210366
+    },
+    "heuristic": {
+      "n_cases": 6,
+      "n_converged": 6,
+      "convergence_rate": 1.0,
+      "mean_rwp_percent": 9.19626060092679,
+      "median_rwp_percent": 9.335248310352206,
+      "zero_deg_mae": 0.05886783069618027,
+      "displacement_deg_mae": 0.05776008070122601,
+      "fwhm_deg_mae": 0.03592385104257433,
+      "mass_fraction_mae": 0.010295366346606244,
+      "mean_wall_ms": 509.6124376480778,
+      "median_wall_ms": 449.49379190802574
+    },
+    "safe_heuristic": {
+      "n_cases": 6,
+      "n_converged": 6,
+      "convergence_rate": 1.0,
+      "mean_rwp_percent": 9.19626060092679,
+      "median_rwp_percent": 9.335248310352206,
+      "zero_deg_mae": 0.05886783069618027,
+      "displacement_deg_mae": 0.05776008070122601,
+      "fwhm_deg_mae": 0.03592385104257433,
+      "mass_fraction_mae": 0.010295366346606244,
+      "mean_wall_ms": 618.5936320495481,
+      "median_wall_ms": 570.1488545164466
+    },
+    "heuristic_vs_baseline": {
+      "jointly_converged_cases": 5,
+      "jointly_converged_mean_rwp_baseline": 9.130153822258226,
+      "jointly_converged_mean_rwp_mode": 9.130153822201585,
+      "rwp_strictly_le_baseline_rate": 1.0,
+      "mean_rwp_improvement_pp": 5.6642335266587905e-11,
+      "max_rwp_improvement_pp": 4.408510889675199e-09,
+      "local_minimum_escape_count": 1,
+      "local_minimum_escape_rate": 0.16666666666666666,
+      "speedup_vs_baseline": 2.9888224555642338
+    },
+    "safe_heuristic_vs_baseline": {
+      "jointly_converged_cases": 5,
+      "jointly_converged_mean_rwp_baseline": 9.130153822258226,
+      "jointly_converged_mean_rwp_mode": 9.130153822201585,
+      "rwp_strictly_le_baseline_rate": 1.0,
+      "mean_rwp_improvement_pp": 5.6642335266587905e-11,
+      "max_rwp_improvement_pp": 4.408510889675199e-09,
+      "local_minimum_escape_count": 1,
+      "local_minimum_escape_rate": 0.16666666666666666,
+      "speedup_vs_baseline": 2.4622644307392454
+    },
+    "cases": [
+      {
+        "case_id": 0,
+        "phases": [
+          "EuAl4"
+        ],
+        "true_zero_deg": 0.1725,
+        "true_displacement_deg": 0.2176,
+        "true_floor_deg": 0.0627,
+        "true_slope_deg": 0.0354,
+        "true_skew": 0.1432,
+        "true_lorentz_fraction": 0.2039,
+        "baseline": {
+          "converged": true,
+          "rwp_percent": 9.427521664997792,
+          "zero_err_deg": 0.07747456304271944,
+          "disp_err_deg": 0.07810847970477608,
+          "fwhm_err_deg": 0.012747163189456671,
+          "mass_fraction_mae": null,
+          "wall_ms": 785.9350829385221
+        },
+        "heuristic": {
+          "converged": true,
+          "rwp_percent": 9.427521665030106,
+          "zero_err_deg": 0.07747456304271944,
+          "disp_err_deg": 0.07810849041242648,
+          "fwhm_err_deg": 0.012747153773329897,
+          "mass_fraction_mae": null,
+          "wall_ms": 267.69575010985136
+        },
+        "safe_heuristic": {
+          "converged": true,
+          "rwp_percent": 9.427521665030106,
+          "zero_err_deg": 0.07747456304271944,
+          "disp_err_deg": 0.07810849041242648,
+          "fwhm_err_deg": 0.012747153773329897,
+          "mass_fraction_mae": null,
+          "wall_ms": 355.4717500228435
+        }
+      },
+      {
+        "case_id": 1,
+        "phases": [
+          "La3Ni2O7"
+        ],
+        "true_zero_deg": -0.2086,
+        "true_displacement_deg": -0.1931,
+        "true_floor_deg": 0.0714,
+        "true_slope_deg": 0.0625,
+        "true_skew": -0.1391,
+        "true_lorentz_fraction": 0.1096,
+        "baseline": {
+          "converged": true,
+          "rwp_percent": 9.394957054547062,
+          "zero_err_deg": 0.041359501152602424,
+          "disp_err_deg": 0.04348960507508015,
+          "fwhm_err_deg": 0.002929214855156112,
+          "mass_fraction_mae": null,
+          "wall_ms": 556.2144590076059
+        },
+        "heuristic": {
+          "converged": true,
+          "rwp_percent": 9.39495705013855,
+          "zero_err_deg": 0.04135917201094985,
+          "disp_err_deg": 0.04349098797776821,
+          "fwhm_err_deg": 0.0029308248823538274,
+          "mass_fraction_mae": null,
+          "wall_ms": 382.67691689543426
+        },
+        "safe_heuristic": {
+          "converged": true,
+          "rwp_percent": 9.39495705013855,
+          "zero_err_deg": 0.04135917201094985,
+          "disp_err_deg": 0.04349098797776821,
+          "fwhm_err_deg": 0.0029308248823538274,
+          "mass_fraction_mae": null,
+          "wall_ms": 395.5886249896139
+        }
+      },
+      {
+        "case_id": 2,
+        "phases": [
+          "La4Ni3O10"
+        ],
+        "true_zero_deg": 0.194,
+        "true_displacement_deg": 0.2325,
+        "true_floor_deg": 0.0537,
+        "true_slope_deg": 0.0334,
+        "true_skew": -0.093,
+        "true_lorentz_fraction": 0.096,
+        "baseline": {
+          "converged": false,
+          "error": "Laboratory profile optimization failed: The maximum number of function evaluations is exceeded.",
+          "wall_ms": 2363.1562918890268
+        },
+        "heuristic": {
+          "converged": true,
+          "rwp_percent": 9.526794494552808,
+          "zero_err_deg": 0.02535514699523636,
+          "disp_err_deg": 0.030230921508790476,
+          "fwhm_err_deg": 0.0036999387547449955,
+          "mass_fraction_mae": null,
+          "wall_ms": 516.3106669206172
+        },
+        "safe_heuristic": {
+          "converged": true,
+          "rwp_percent": 9.526794494552808,
+          "zero_err_deg": 0.02535514699523636,
+          "disp_err_deg": 0.030230921508790476,
+          "fwhm_err_deg": 0.0036999387547449955,
+          "mass_fraction_mae": null,
+          "wall_ms": 757.0555831771344
+        }
+      },
+      {
+        "case_id": 3,
+        "phases": [
+          "La3Ni2O7",
+          "EuAl4"
+        ],
+        "true_zero_deg": -0.1896,
+        "true_displacement_deg": -0.2235,
+        "true_floor_deg": 0.0746,
+        "true_slope_deg": 0.0304,
+        "true_skew": -0.0856,
+        "true_lorentz_fraction": 0.1925,
+        "baseline": {
+          "converged": true,
+          "rwp_percent": 9.27553957140107,
+          "zero_err_deg": 0.08006167981608088,
+          "disp_err_deg": 0.07654930517563518,
+          "fwhm_err_deg": 0.0010700432091165918,
+          "mass_fraction_mae": 0.008640420376314989,
+          "wall_ms": 1432.527083903551
+        },
+        "heuristic": {
+          "converged": true,
+          "rwp_percent": 9.275539570565863,
+          "zero_err_deg": 0.08006200927062036,
+          "disp_err_deg": 0.07654959535585404,
+          "fwhm_err_deg": 0.0010700591520940855,
+          "mass_fraction_mae": 0.008640460768223668,
+          "wall_ms": 655.3262500092387
+        },
+        "safe_heuristic": {
+          "converged": true,
+          "rwp_percent": 9.275539570565863,
+          "zero_err_deg": 0.08006200927062036,
+          "disp_err_deg": 0.07654959535585404,
+          "fwhm_err_deg": 0.0010700591520940855,
+          "mass_fraction_mae": 0.008640460768223668,
+          "wall_ms": 744.7090840432793
+        }
+      },
+      {
+        "case_id": 4,
+        "phases": [
+          "EuAl4"
+        ],
+        "true_zero_deg": 0.2264,
+        "true_displacement_deg": 0.2472,
+        "true_floor_deg": 0.3289,
+        "true_slope_deg": 0.2962,
+        "true_skew": 0.1063,
+        "true_lorentz_fraction": 0.7877,
+        "baseline": {
+          "converged": true,
+          "rwp_percent": 8.792360397175823,
+          "zero_err_deg": 0.06308784880041376,
+          "disp_err_deg": 0.05276275656296203,
+          "fwhm_err_deg": 0.005855653175478315,
+          "mass_fraction_mae": null,
+          "wall_ms": 631.5215830691159
+        },
+        "heuristic": {
+          "converged": true,
+          "rwp_percent": 8.792360397211944,
+          "zero_err_deg": 0.06308688048495154,
+          "disp_err_deg": 0.05276275423163057,
+          "fwhm_err_deg": 0.005855266149624505,
+          "mass_fraction_mae": null,
+          "wall_ms": 164.6393749397248
+        },
+        "safe_heuristic": {
+          "converged": true,
+          "rwp_percent": 8.792360397211944,
+          "zero_err_deg": 0.06308688048495154,
+          "disp_err_deg": 0.05276275423163057,
+          "fwhm_err_deg": 0.005855266149624505,
+          "mass_fraction_mae": null,
+          "wall_ms": 194.5698750205338
+        }
+      },
+      {
+        "case_id": 5,
+        "phases": [
+          "La3Ni2O7",
+          "EuAl4"
+        ],
+        "true_zero_deg": -0.1841,
+        "true_displacement_deg": -0.2012,
+        "true_floor_deg": 0.3589,
+        "true_slope_deg": 0.4026,
+        "true_skew": 0.097,
+        "true_lorentz_fraction": 0.8432,
+        "baseline": {
+          "converged": true,
+          "rwp_percent": 8.760390423169389,
+          "zero_err_deg": 0.06586964485718877,
+          "disp_err_deg": 0.06541815922997066,
+          "fwhm_err_deg": 0.1892687919812532,
+          "mass_fraction_mae": 0.01195335434638184,
+          "wall_ms": 3369.4920828565955
+        },
+        "heuristic": {
+          "converged": true,
+          "rwp_percent": 8.760390428061461,
+          "zero_err_deg": 0.0658692123726041,
+          "disp_err_deg": 0.06541773472088633,
+          "fwhm_err_deg": 0.1892398635432987,
+          "mass_fraction_mae": 0.01195027192498882,
+          "wall_ms": 1071.0256670136005
+        },
+        "safe_heuristic": {
+          "converged": true,
+          "rwp_percent": 8.760390428061461,
+          "zero_err_deg": 0.0658692123726041,
+          "disp_err_deg": 0.06541773472088633,
+          "fwhm_err_deg": 0.1892398635432987,
+          "mass_fraction_mae": 0.01195027192498882,
+          "wall_ms": 1264.166875043884
+        }
+      }
+    ]
+  }
+}
