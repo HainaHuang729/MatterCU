@@ -923,6 +923,9 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
         "--manifest", action="store_true", help="Also write the HPC manifest and Slurm array."
     )
 
+    from mattercu.rixs.scan_workflow import add_scan_parser, run_scan
+
+    add_scan_parser(sub)
     _sc_parser(sub)
     _sc3_parser(sub)
     _gqmc_parser(sub)
@@ -931,6 +934,9 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     _sis_parser(sub)
     _epi_parser(sub)
     args = parser.parse_args(argv)
+
+    if args.command == "rixs-scan":
+        return run_scan(args)
 
     if args.command == "sc3":
         return _run_sc3(args)

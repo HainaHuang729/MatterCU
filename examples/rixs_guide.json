@@ -1,0 +1,10 @@
+{
+  "category": "synthetic",
+  "matched": true,
+  "plan_deg": [12, 18, 24],
+  "events": [
+    {"theta_deg": 12, "kind": "counts", "value": 114, "seconds": 20, "flux": 1.0},
+    {"theta_deg": 12, "kind": "counts", "value": 119, "seconds": 20, "flux": 1.03},
+    {"theta_deg": 18, "kind": "counts", "value": 27, "seconds": 20, "flux": 0.97}
+  ]
+}

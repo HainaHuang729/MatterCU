@@ -360,9 +360,9 @@ Audited in [`platform_architecture_audit.md`](platform_architecture_audit.md), i
 - **Two-Magnon & Phonon Raman (`RamanSpectrumModel`)**: Fleury–Loudon $B_{1g}$ vs $A_{1g}$ BZ vertices on `LSWTSolver` magnon dispersion ($J_1 = 58$ meV) show bare pair peak at `230.0 meV` ($\approx 4 J_1$) redshifting via Elliott–Thorpe magnon–magnon ladder vertex to **`156.0 meV`** ($\approx 2.69 J_1$), `A1g` selection-rule suppression (`ratio = 2.72e-5` vs `B1g`), and exact harmonic phonon Stokes/anti-Stokes detailed balance ratio (`0.2582414`, diff `0.0` at `300 K`, `35 meV`).
 - **Inelastic Neutron Scattering (`INSSpectrumModel`)**: LSWT transverse magnetic projector $(\delta_{\alpha\beta} - \hat{q}_\alpha\hat{q}_\beta)$ + Ni²⁺ magnetic form factor + Bose detailed balance matches zone-boundary magnon energy (`116.0 meV` at $J_1=58$ meV).
 
-### 18.3 Cross-observable blind prediction (anti-leakage enforced)
-- **Transfer A (XPS + Raman $B_{1g}$ + XAS $\to$ Blind INS & Blind RIXS)**: without touching target INS or RIXS, blind INS $Q=(0.5,0,0)$ peak error dropped from `22.46 meV` to **`2.04 meV`** (`RMSE 0.01525 -> 0.00352`) and blind RIXS $dd$ peak error dropped from `60.0 meV` to **`0.0 meV`** (`RMSE 1.5119 -> 0.0968`).
-- **Transfer B (INS + XAS + XRD $\to$ Blind Raman $B_{1g}$ & Blind XPS)**: blind Raman $B_{1g}$ peak error dropped from `32.67 meV` to **`2.04 meV`** (`RMSE 0.00844 -> 0.00068`) and blind XPS $2p$ RMSE dropped from `0.0167` to **`0.0061`**.
+### 18.3 Cross-observable blind prediction (anti-leakage enforced, `seed=42`)
+- **Transfer A (XPS + Raman $B_{1g}$ + XAS XLD $\to$ Blind INS & Blind RIXS)**: without touching target INS or RIXS (all sensitivities linearized strictly around the prior), blind INS $Q=(0.5,0,0)$ peak error dropped from `22.46 meV` to **`0.00 meV`** (`RMSE 0.01521 -> 0.00049`) and blind RIXS $dd$ spectral RMSE dropped from `1.5119` to **`0.7787`** (blind RIXS $dd$ peak error remained `60.0 meV` on the coarse energy grid).
+- **Transfer B (INS + exact 3-axis isotropic XAS + XRD $\to$ Blind Raman $B_{1g}$ & Blind XPS)**: blind Raman $B_{1g}$ peak error dropped from `32.67 meV` to **`2.04 meV`** (`RMSE 0.00843 -> 0.00067`) and blind XPS $2p$ RMSE dropped from `0.01670` to **`0.00388`**.
 
 ---
 

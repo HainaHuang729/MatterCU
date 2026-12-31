@@ -6,6 +6,7 @@ import json
 
 import numpy as np
 import pytest
+from scipy.integrate import trapezoid
 
 import mattercu as ns
 from mattercu.cli import main as cli_main
@@ -129,3 +130,85 @@ def test_ins_spectrum_and_cross_observable_blind_prediction() -> None:
     assert ta["rixs_blind_rmse"] < ta["rixs_prior_rmse"]
     assert tb["raman_blind_rmse"] < tb["raman_prior_rmse"]
     assert tb["xps_blind_rmse"] < tb["xps_prior_rmse"]
+
+
+def test_cross_observable_transfer_no_xps_or_target_leakage(monkeypatch) -> None:
+    base = ns.run_cross_observable_blind_prediction(seed=42)
+    ta_probes = {p["name"]: p for p in base["transfer_a_xps_raman_to_ins_rixs"]["probes"]}
+    tb_probes = {p["name"]: p for p in base["transfer_b_ins_xas_to_raman_xps"]["probes"]}
+
+    # Transfer B must use genuine INS, exact 3-axis isotropic XAS white-line intensity, and XRD bond length
+    assert "ins" in ns.VALID_AUXILIARY_PROBES
+    assert tb_probes["ins_zone_boundary"]["probe"] == "ins"
+    assert tb_probes["xas_ct_proxy"]["probe"] == "xas"
+    assert tb_probes["xas_ct_proxy"]["unit"] == "a.u."
+    assert 0.01 < tb_probes["xas_ct_proxy"]["value"] < 0.5
+    assert tb_probes["xrd_cf_proxy"]["probe"] == "xrd"
+    assert tb_probes["xrd_cf_proxy"]["unit"] == "angstrom"
+    assert tb_probes["xrd_cf_proxy"]["value"] != pytest.approx(base["truth_params"]["ten_dq_ev"], abs=0.1)
+
+    # Verify xas_iso_area matches exact 3-orthogonal-axis trace (area_x + area_y + area_z) / 3
+    # and xas_xld matches exact pure ab vs c normalized dichroism without theta=20 deg mixing
+    tp = base["truth_params"]
+    xas_grid = np.linspace(851.5, 855.0, 71)
+    cf_truth = np.array([1.70, tp["ten_dq_ev"], tp["ten_dq_ev"], 0.0, tp["ten_dq_ev"]])
+    cl_truth = ns.NiOClusterRIXSModel(
+        model_type="nio6_3d9_ct",
+        crystal_field_ev=cf_truth,
+        delta_ct_ev=tp["delta_ct_ev"],
+        v_pd_ev=1.4,
+        gamma_ev=0.40,
+        edge_energy_ev=853.0,
+    )
+    area_x = float(trapezoid(cl_truth.compute_xas(xas_grid, [1.0, 0.0, 0.0], temperature_k=20.0), xas_grid))
+    area_y = float(trapezoid(cl_truth.compute_xas(xas_grid, [0.0, 1.0, 0.0], temperature_k=20.0), xas_grid))
+    area_z = float(trapezoid(cl_truth.compute_xas(xas_grid, [0.0, 0.0, 1.0], temperature_k=20.0), xas_grid))
+    expected_iso_area = (area_x + area_y + area_z) / 3.0
+    area_ab = 0.5 * (area_x + area_y)
+    expected_xld = (area_ab - area_z) / (area_ab + area_z)
+    assert tb_probes["xas_ct_proxy"]["value"] == pytest.approx(expected_iso_area, rel=1e-12, abs=1e-12)
+    assert ta_probes["xas_dd_cf_proxy"]["value"] == pytest.approx(expected_xld, rel=1e-12, abs=1e-12)
+
+    # Transfer A's XAS probe must use genuine XLD rather than raw truth ten_dq_ev
+    assert ta_probes["xas_dd_cf_proxy"]["probe"] == "xas"
+    assert ta_probes["xas_dd_cf_proxy"]["unit"] == "dimensionless"
+    assert ta_probes["xas_dd_cf_proxy"]["value"] != pytest.approx(base["truth_params"]["ten_dq_ev"], abs=0.1)
+
+    # Corrupting XPS centroid_splitting_ev must leave Transfer B bit-for-bit invariant while altering Transfer A
+    orig_compute_xps = ns.XPSSpectrumModel.compute_xps
+
+    def corrupted_xps(self, *args, **kwargs):
+        res = orig_compute_xps(self, *args, **kwargs)
+        res.metadata["centroid_splitting_ev"] = 999.0
+        return res
+
+    monkeypatch.setattr(ns.XPSSpectrumModel, "compute_xps", corrupted_xps)
+    after_xps_corrupt = ns.run_cross_observable_blind_prediction(seed=42)
+    assert (
+        after_xps_corrupt["transfer_b_ins_xas_to_raman_xps"]["posterior_params"]
+        == base["transfer_b_ins_xas_to_raman_xps"]["posterior_params"]
+    )
+    assert (
+        after_xps_corrupt["transfer_a_xps_raman_to_ins_rixs"]["posterior_params"]["delta_ct_ev"]
+        != base["transfer_a_xps_raman_to_ins_rixs"]["posterior_params"]["delta_ct_ev"]
+    )
+
+    # Restore XPS and corrupt INS peak_mev: Transfer A must remain invariant while Transfer B changes
+    monkeypatch.setattr(ns.XPSSpectrumModel, "compute_xps", orig_compute_xps)
+    orig_compute_q_cut = ns.INSSpectrumModel.compute_q_cut
+
+    def corrupted_ins(self, *args, **kwargs):
+        res = orig_compute_q_cut(self, *args, **kwargs)
+        res.metadata["peak_mev"] = 999.0
+        return res
+
+    monkeypatch.setattr(ns.INSSpectrumModel, "compute_q_cut", corrupted_ins)
+    after_ins_corrupt = ns.run_cross_observable_blind_prediction(seed=42)
+    assert (
+        after_ins_corrupt["transfer_a_xps_raman_to_ins_rixs"]["posterior_params"]
+        == base["transfer_a_xps_raman_to_ins_rixs"]["posterior_params"]
+    )
+    assert (
+        after_ins_corrupt["transfer_b_ins_xas_to_raman_xps"]["posterior_params"]["j1_mev"]
+        != base["transfer_b_ins_xas_to_raman_xps"]["posterior_params"]["j1_mev"]
+    )

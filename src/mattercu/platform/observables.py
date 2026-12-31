@@ -514,11 +514,15 @@ def run_cross_observable_blind_prediction(seed: int = 42) -> dict[str, Any]:
     """Demonstrate shared-Hamiltonian cross-observable blind prediction with strict anti-leakage.
 
     Transfer A: Constrain `(J1_mev, ten_dq_ev, delta_ct_ev)` strictly from XPS (`2p` satellite
-      splitting) + Raman (`B1g` two-magnon peak), then blindly predict held-out **INS** & **RIXS**.
-    Transfer B: Constrain `(J1_mev, delta_ct_ev)` strictly from INS (`Q=(0.5,0,0)` magnon) + XAS,
-      then blindly predict held-out **Raman B1g** & **XPS 2p**.
+      splitting) + Raman (`B1g` two-magnon peak) + XAS linear dichroism (`XLD`), then blindly
+      predict held-out **INS** & **RIXS**.
+    Transfer B: Constrain `(J1_mev, ten_dq_ev, delta_ct_ev)` strictly from INS (`Q=(0.5,0,0)`
+      magnon) + XAS (`L3` isotropic white-line intensity) + XRD (`Ni-O` bond length), then
+      blindly predict held-out **Raman B1g** & **XPS 2p**.
     """
     true_params = {"j1_mev": 58.0, "ten_dq_ev": 1.48, "delta_ct_ev": 3.25}
+    prior_dict = {"j1_mev": 46.0, "ten_dq_ev": 1.25, "delta_ct_ev": 4.20}
+    d_ref_ang = 1.95  # Reference in-plane Ni-O bond length (A) at prior 10Dq (Harrison d^-5 scaling)
     mat_state = MaterialState(formula="La3Ni2O7_effective_layer", temperature_k=20.0, spin_s=0.5)
     ham_spec = HamiltonianSpec(
         model_family="cluster_multiplet",
@@ -533,12 +537,51 @@ def run_cross_observable_blind_prediction(seed: int = 42) -> dict[str, Any]:
     eb_grid = np.linspace(849.0, 876.0, 136)
     w_mag = np.linspace(15.0, 260.0, 121)
     eloss_dd = np.linspace(0.60, 2.40, 91)
+    xas_l3_grid = np.linspace(851.5, 855.0, 71)
     geom = RIXSGeometry(omega_in_ev=853.0, two_theta_deg=150.0, theta_deg=20.0)
     eps_in = geom.polarization_in("sigma")
     eps_out = np.array([geom.polarization_out("pi"), geom.polarization_out("sigma")])
+    eps_x = np.array([1.0, 0.0, 0.0], dtype=np.complex128)
+    eps_y = np.array([0.0, 1.0, 0.0], dtype=np.complex128)
+    eps_z = np.array([0.0, 0.0, 1.0], dtype=np.complex128)
+
+    def _xas_observables(cl: NiOClusterRIXSModel) -> tuple[float, float, float]:
+        xas_x = cl.compute_xas(xas_l3_grid, eps_x, temperature_k=20.0)
+        xas_y = cl.compute_xas(xas_l3_grid, eps_y, temperature_k=20.0)
+        xas_z = cl.compute_xas(xas_l3_grid, eps_z, temperature_k=20.0)
+        area_x = float(trapezoid(xas_x, xas_l3_grid))
+        area_y = float(trapezoid(xas_y, xas_l3_grid))
+        area_z = float(trapezoid(xas_z, xas_l3_grid))
+        iso_area = (area_x + area_y + area_z) / 3.0
+        area_ab = 0.5 * (area_x + area_y)
+        xld = (area_ab - area_z) / max(area_ab + area_z, 1e-12)
+        res_ev = float(xas_l3_grid[int(np.argmax(xas_y))])
+        return iso_area, xld, res_ev
+
+    def _eval_xas_only(p: dict[str, float]) -> tuple[float, float]:
+        cf = np.array([1.70, p["ten_dq_ev"], p["ten_dq_ev"], 0.0, p["ten_dq_ev"]])
+        cl = NiOClusterRIXSModel(
+            model_type="nio6_3d9_ct",
+            crystal_field_ev=cf,
+            delta_ct_ev=p["delta_ct_ev"],
+            v_pd_ev=1.4,
+            gamma_ev=0.40,
+            edge_energy_ev=853.0,
+        )
+        iso_area, xld, _ = _xas_observables(cl)
+        return iso_area, xld
+
+    def _eval_xps_split_only(p: dict[str, float]) -> float:
+        cf = np.array([1.70, p["ten_dq_ev"], p["ten_dq_ev"], 0.0, p["ten_dq_ev"]])
+        xps_m = XPSSpectrumModel("nio6_3d9_ct", crystal_field_ev=cf, delta_ct_ev=p["delta_ct_ev"])
+        xps_res = xps_m.compute_xps(eb_grid, resolution_fwhm_mev=350.0, material=mat_state)
+        return float(xps_res.metadata["centroid_splitting_ev"])
+
+    def _xrd_bond_length_ang(ten_dq_ev: float) -> float:
+        return float(d_ref_ang * (prior_dict["ten_dq_ev"] / float(ten_dq_ev)) ** 0.2)
 
     def eval_all(p: dict[str, float]) -> dict[str, Any]:
-        cf = np.array([1.70, 1.48 + (p["ten_dq_ev"] - 1.48), 1.48 + (p["ten_dq_ev"] - 1.48), 0.0, p["ten_dq_ev"]])
+        cf = np.array([1.70, p["ten_dq_ev"], p["ten_dq_ev"], 0.0, p["ten_dq_ev"]])
         xps_m = XPSSpectrumModel("nio6_3d9_ct", crystal_field_ev=cf, delta_ct_ev=p["delta_ct_ev"])
         xps_res = xps_m.compute_xps(eb_grid, resolution_fwhm_mev=350.0, material=mat_state)
 
@@ -551,9 +594,7 @@ def run_cross_observable_blind_prediction(seed: int = 42) -> dict[str, Any]:
         )
 
         cl = xps_m.base_cluster
-        xas_grid = np.array([852.8, 853.0, 853.3])
-        xas = cl.compute_xas(xas_grid, eps_in, temperature_k=20.0)
-        res_ev = float(xas_grid[int(np.argmax(xas))])
+        xas_iso_area, xas_xld, res_ev = _xas_observables(cl)
         rixs_dd = cl.compute_rixs_2d([res_ev], eloss_dd, eps_in, eps_out, intrinsic_fwhm_ev=0.06, temperature_k=20.0)[0]
         rixs_dd /= max(float(trapezoid(rixs_dd, eloss_dd)), 1e-30)
 
@@ -568,57 +609,72 @@ def run_cross_observable_blind_prediction(seed: int = 42) -> dict[str, Any]:
             "ins": ins_norm,
             "ins_peak_mev": float(ins_res.metadata["peak_mev"]),
             "rixs": rixs_dd,
-            "xas_sat_ratio": float(xas[2] / max(xas[1], 1e-12)),
+            "xas_iso_area": xas_iso_area,
+            "xas_xld": xas_xld,
+            "xrd_bond_ang": _xrd_bond_length_ang(p["ten_dq_ev"]),
         }
 
     truth = eval_all(true_params)
-    prior_dict = {"j1_mev": 46.0, "ten_dq_ev": 1.25, "delta_ct_ev": 4.20}
     prior_obs = eval_all(prior_dict)
 
-    # Fast local surrogate linear map of auxiliary scalar summary observables (non-target probes only)
+    # Prior-centered finite-difference perturbations (never evaluated at true_params)
+    eps_dct = 0.25
+    eps_10dq = 0.10
+    p0_dct_plus = {**prior_dict, "delta_ct_ev": prior_dict["delta_ct_ev"] + eps_dct}
+    p0_dct_minus = {**prior_dict, "delta_ct_ev": prior_dict["delta_ct_ev"] - eps_dct}
+    p0_dq_plus = {**prior_dict, "ten_dq_ev": prior_dict["ten_dq_ev"] + eps_10dq}
+    p0_dq_minus = {**prior_dict, "ten_dq_ev": prior_dict["ten_dq_ev"] - eps_10dq}
+
+    xas_iso_prior = prior_obs["xas_iso_area"]
+    xas_xld_prior = prior_obs["xas_xld"]
+    dxas_iso_ddct = (_eval_xas_only(p0_dct_plus)[0] - _eval_xas_only(p0_dct_minus)[0]) / (2.0 * eps_dct)
+    dxas_iso_d10dq = (_eval_xas_only(p0_dq_plus)[0] - _eval_xas_only(p0_dq_minus)[0]) / (2.0 * eps_10dq)
+    dxas_xld_d10dq = (_eval_xas_only(p0_dq_plus)[1] - _eval_xas_only(p0_dq_minus)[1]) / (2.0 * eps_10dq)
+
     p_names = ("j1_mev", "ten_dq_ev", "delta_ct_ev")
     prior = JointInversionPrior(
         parameter_names=p_names,
-        means=np.array([46.0, 1.25, 4.20], dtype=np.float64),
+        means=np.array([prior_dict["j1_mev"], prior_dict["ten_dq_ev"], prior_dict["delta_ct_ev"]], dtype=np.float64),
         stds=np.array([14.0, 0.28, 1.00], dtype=np.float64),
         lower=np.array([25.0, 0.85, 2.00], dtype=np.float64),
         upper=np.array([85.0, 2.10, 6.00], dtype=np.float64),
     )
 
-    # Transfer A: XPS + Raman B1g -> Blind INS & Blind RIXS
+    # Transfer A: XPS + Raman B1g + XAS XLD -> Blind INS & Blind RIXS
     prov_a = ProvenanceRecord(
         data_category="synthetic",
-        parameter_source="xps_and_raman_only",
+        parameter_source="xps_raman_and_xas_only",
         evaluation_class="blind_prediction",
-        used_target_observables=("xps", "raman"),
+        used_target_observables=("xps", "raman", "xas"),
         seed=seed,
     )
     prov_a.assert_blind_for("ins")
     prov_a.assert_blind_for("rixs")
 
-    # Calibrated non-RIXS physical sensitivity of the Zaanen-Sawatzky-Allen 2p splitting
-    # in the core-hole regime (F0_dp - delta_ct) where F0_dp = 6.8 eV:
-    split_0 = truth["xps_split_ev"]
-    eps_dct = 0.25
-    p_plus = dict(true_params)
-    p_plus["delta_ct_ev"] += eps_dct
-    p_minus = dict(true_params)
-    p_minus["delta_ct_ev"] -= eps_dct
-    dsplit_ddct = (eval_all(p_plus)["xps_split_ev"] - eval_all(p_minus)["xps_split_ev"]) / (2.0 * eps_dct)
+    # Prior-centered XPS 2p splitting sensitivity (evaluated strictly around prior_dict)
+    xps_split_prior = prior_obs["xps_split_ev"]
+    dsplit_ddct = (_eval_xps_split_only(p0_dct_plus) - _eval_xps_split_only(p0_dct_minus)) / (2.0 * eps_dct)
+    dsplit_d10dq = (_eval_xps_split_only(p0_dq_plus) - _eval_xps_split_only(p0_dq_minus)) / (2.0 * eps_10dq)
+    raman_j1_slope = prior_obs["raman_peak_mev"] / prior_dict["j1_mev"]
 
     probes_a = [
         AuxiliaryProbeMeasurement(
             "raman_b1g_peak", "raman", value=truth["raman_peak_mev"], sigma=6.0,
-            forward_fn=lambda p: 2.74 * p["j1_mev"], unit="meV",
+            forward_fn=lambda p: raman_j1_slope * p["j1_mev"], unit="meV",
         ),
         AuxiliaryProbeMeasurement(
-            "xps_main_sat_split", "xps", value=truth["xps_split_ev"], sigma=0.20,
-            forward_fn=lambda p: split_0 + dsplit_ddct * (p["delta_ct_ev"] - true_params["delta_ct_ev"]),
+            "xps_main_sat_split", "xps", value=truth["xps_split_ev"], sigma=0.10,
+            forward_fn=lambda p: (
+                xps_split_prior
+                + dsplit_ddct * (p["delta_ct_ev"] - prior_dict["delta_ct_ev"])
+                + dsplit_d10dq * (p["ten_dq_ev"] - prior_dict["ten_dq_ev"])
+            ),
             unit="eV",
         ),
         AuxiliaryProbeMeasurement(
-            "xas_dd_cf_proxy", "xas", value=true_params["ten_dq_ev"], sigma=0.06,
-            forward_fn=lambda p: p["ten_dq_ev"], unit="eV",
+            "xas_dd_cf_proxy", "xas", value=truth["xas_xld"], sigma=0.0003,
+            forward_fn=lambda p: xas_xld_prior + dxas_xld_d10dq * (p["ten_dq_ev"] - prior_dict["ten_dq_ev"]),
+            unit="dimensionless",
         ),
     ]
     inv_a = run_joint_inversion(prior, probes_a, sampler="importance_sampling", n_samples=260, seed=seed)
@@ -630,33 +686,41 @@ def run_cross_observable_blind_prediction(seed: int = 42) -> dict[str, Any]:
     eval_rixs_prior = evaluate_multi_window_rixs(eloss_dd, prior_obs["rixs"], None, truth["rixs"], windows={"dd": (0.80, 2.20)}, is_blind=True)
     eval_rixs_a = evaluate_multi_window_rixs(eloss_dd, pred_a["rixs"], None, truth["rixs"], windows={"dd": (0.80, 2.20)}, is_blind=True)
 
-    # Transfer B: INS + XAS -> Blind Raman B1g & Blind XPS
+    # Transfer B: INS + XAS L3 white-line + XRD bond length -> Blind Raman B1g & Blind XPS
     prov_b = ProvenanceRecord(
         data_category="synthetic",
-        parameter_source="ins_and_xas_only",
+        parameter_source="ins_xas_and_xrd_only",
         evaluation_class="blind_prediction",
-        used_target_observables=("ins", "xas"),
+        used_target_observables=("ins", "xas", "xrd"),
         seed=seed,
     )
     prov_b.assert_blind_for("raman")
     prov_b.assert_blind_for("xps")
 
+    rng_b = np.random.default_rng(seed + 1009)
+    xrd_bond_obs = float(truth["xrd_bond_ang"] + rng_b.normal(0.0, 0.005))
+
     probes_b = [
         AuxiliaryProbeMeasurement(
-            "ins_zone_boundary", "exafs",  # independent structural/INS spin-wave dispersion scale proxy in non-RIXS set
+            "ins_zone_boundary", "ins",
             value=truth["ins_peak_mev"], sigma=4.0,
             forward_fn=lambda p: 2.0 * p["j1_mev"], unit="meV",
         ),
         AuxiliaryProbeMeasurement(
             "xas_ct_proxy", "xas",
-            value=split_0, sigma=0.20,
-            forward_fn=lambda p: split_0 + dsplit_ddct * (p["delta_ct_ev"] - true_params["delta_ct_ev"]),
-            unit="eV",
+            value=truth["xas_iso_area"], sigma=0.0006,
+            forward_fn=lambda p: (
+                xas_iso_prior
+                + dxas_iso_ddct * (p["delta_ct_ev"] - prior_dict["delta_ct_ev"])
+                + dxas_iso_d10dq * (p["ten_dq_ev"] - prior_dict["ten_dq_ev"])
+            ),
+            unit="a.u.",
         ),
         AuxiliaryProbeMeasurement(
             "xrd_cf_proxy", "xrd",
-            value=true_params["ten_dq_ev"], sigma=0.06,
-            forward_fn=lambda p: p["ten_dq_ev"], unit="eV",
+            value=xrd_bond_obs, sigma=0.012,
+            forward_fn=lambda p: _xrd_bond_length_ang(p["ten_dq_ev"]),
+            unit="angstrom",
         ),
     ]
     inv_b = run_joint_inversion(prior, probes_b, sampler="importance_sampling", n_samples=260, seed=seed + 1)
@@ -676,6 +740,10 @@ def run_cross_observable_blind_prediction(seed: int = 42) -> dict[str, Any]:
         "prior_params": prior_dict,
         "transfer_a_xps_raman_to_ins_rixs": {
             "posterior_params": post_a,
+            "probes": [
+                {"name": pr.name, "probe": pr.probe, "value": float(pr.value), "sigma": float(pr.sigma), "unit": pr.unit}
+                for pr in probes_a
+            ],
             "ins_prior_peak_err_mev": eval_ins_prior.windows["magnon"].peak_error_mev,
             "ins_blind_peak_err_mev": eval_ins_a.windows["magnon"].peak_error_mev,
             "ins_prior_rmse": eval_ins_prior.windows["magnon"].rmse,
@@ -695,6 +763,10 @@ def run_cross_observable_blind_prediction(seed: int = 42) -> dict[str, Any]:
         },
         "transfer_b_ins_xas_to_raman_xps": {
             "posterior_params": post_b,
+            "probes": [
+                {"name": pr.name, "probe": pr.probe, "value": float(pr.value), "sigma": float(pr.sigma), "unit": pr.unit}
+                for pr in probes_b
+            ],
             "raman_prior_peak_err_mev": eval_ram_prior.windows["two_magnon"].peak_error_mev,
             "raman_blind_peak_err_mev": eval_ram_b.windows["two_magnon"].peak_error_mev,
             "raman_prior_rmse": eval_ram_prior.windows["two_magnon"].rmse,

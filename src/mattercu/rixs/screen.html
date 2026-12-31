@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MatterCU · RIXS 实验回传</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#112e46;font:15px/1.6 "Avenir Next","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}header{background:#112e46;color:white}header>div,main{width:min(1150px,94%);margin:auto}.bar,.actions,.row,.sel{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bar{height:64px;font-weight:600}.bar span{font-size:20px;letter-spacing:-.6px}.bar svg{width:42px}.bar small{margin-left:auto;color:#bae3ec}.row{justify-content:space-between}main{padding:24px 0 64px}h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,3.2vw,32px);font-weight:650;letter-spacing:-1px}h2{font-size:19px}h3{font-size:16px}small,.small{font-size:13px}p,small,summary{color:#486279}a,summary{color:#075d95}button,input,select{font:inherit;border:1px solid #c0d1dc;border-radius:6px;padding:9px 13px;min-width:0;background:white;color:inherit}input[type=checkbox]{width:17px;height:17px;vertical-align:middle;accent-color:#075d95}button,summary,select{cursor:pointer}button:hover{border-color:#075d95;color:#075d95}button:disabled{opacity:.46;cursor:default}button.main{color:white;background:#075d95;border-color:#075d95;font-weight:600}button.main:hover{background:#124975}button:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #edac4e;outline-offset:3px}.split{margin-top:21px;display:grid;grid-template-columns:355px minmax(0,1fr);gap:22px;align-items:start}.side,.pad{padding:22px;background:#fff;border-radius:10px}.sheet{background:white;border-radius:10px;overflow:hidden}.pad{padding-block:19px}.panel{padding:23px 24px 20px;background:#d9eeed;border-left:5px solid #007c79}.panel.wait{background:#fff0da;border-color:#bc7629}.panel.wait b{color:#864614}.panel b{color:#006e67}.panel h2{font-size:clamp(21px,2.7vw,28px);line-height:1.36;letter-spacing:-.65px;margin:5px 0 8px}.panel p{color:#244658}.side label{display:block;font-weight:600;margin:9px 0 5px}.side label.first{margin-top:0}#theta{width:100%;font-size:23px;padding-left:14px}#drop{width:100%;min-height:136px;display:grid;place-items:center;background:#f3f8fa;border:1.5px dashed #93b5c8;color:#075d95;line-height:1.8;padding:10px}#drop.over{border:2px solid #007c79}#drop img{width:100%;max-height:250px;object-fit:contain}#go{width:100%;margin:14px 0 7px}.side details{border-top:1px solid #dbe3e8;margin-top:15px;padding-top:13px}.side details input[type=text]{width:100%}.side details label{font-size:14px;font-weight:400}.stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 17px;margin:12px 0 18px}.stat div{padding-bottom:8px;border-bottom:1px solid #e2e9ec;overflow-wrap:anywhere}.stat b{font-size:19px;display:block}.stat small{display:block}.plot{display:block;width:100%;min-height:135px;max-height:260px}.sub{padding:15px 0 0;font-size:14px}.foot{margin:20px 0;padding:18px 22px;background:white;border-radius:10px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;margin:14px 0 6px;white-space:nowrap;font-size:14px}td,th{padding:8px 12px;border-bottom:1px solid #e2e9ed;}th{color:#597284;font-weight:500}#note,#errors{color:#914a17;overflow-wrap:anywhere}#note:empty,#errors:empty{display:none}.actions{margin-top:12px;gap:8px}.actions button{font-size:14px;padding:7px 12px}.step{display:grid;grid-template-columns:92px 1fr;align-items:center;text-align:left;margin:8px 0;width:100%;font-size:14px}.step strong{font-size:17px}.step.on{color:#075d95;background:#e7f3f9;border-color:#4082a7}#doc{padding:13px 0 0}#headline{max-width:780px}.sel label{white-space:nowrap;display:flex;align-items:center;gap:10px}#time{font-size:20px;margin:9px 0}.positive{color:#006e67}.negative{color:#914a17}#rawlink{padding:2px 0;font-size:13px}#basis{font-size:13px;margin-top:14px;line-height:1.75}#preview{width:100%;max-height:230px;object-fit:contain}#stats{margin-top:15px}.status{color:#007c79}input[type=range]{accent-color:#007c79;width:150px;padding:0}#results{min-height:310px}#empty{padding:58px 25px}.sr{position:absolute;left:-9999px}[hidden]{display:none!important}
+@media(max-width:850px){.split{grid-template-columns:310px minmax(0,1fr);gap:12px}.stat{grid-template-columns:repeat(2,1fr)}.pad,.side,.panel,.foot{padding:16px}.bar{height:55px}main{padding-top:15px}}
+@media(max-width:690px){.split{display:flex;flex-direction:column}.side,.sheet{width:100%}.bar{gap:7px;font-size:13px}.bar span{font-size:18px}.bar small{font-size:11px}.bar svg{width:30px}.side .step{display:inline-block;width:auto;margin:4px 3px;padding:7px}.step strong{font-size:14px}.step span{display:none}#demoList{display:flex;flex-wrap:wrap}#results{min-height:0}.plot{min-height:118px}.stat b{font-size:17px}#empty{padding:15px}td,th{padding:7px}#drop{min-height:98px}.sel{gap:6px}#time{font-size:17px}}
+</style>
+<header><div class="bar"><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M1 23h10Q17 23 20 5T26 23Q30 26 34 14T40 23H47" fill="none" stroke="#65d3ca" stroke-width="3"/></svg><span>MatterCU</span> RIXS 实验回传<small id="mode">本机处理 · 未连接线站</small></div></header>
+<main>
+<div class="row"><h1 id="title">这次测到了什么？</h1><button id="export" disabled>导出记录</button></div>
+<p id="headline">只需填样品角，粘贴实验截图。每条记录对应同一样品、测量方向、能窗和偏振。</p>
+<div class="split">
+<section class="side" id="live">
+<label for="theta" class="first">样品角 th / °</label><input type="number" id="theta" min="-360" max="360" step="any" placeholder="保留正负号">
+<label for="file">实验截图</label><input type="file" id="file" accept="image/png,image/jpeg" hidden>
+<button id="drop"><span>点击选图，或直接粘贴<br><small>PNG 或 JPEG，保留原始分辨率</small></span><img id="photo" alt="本次截图" hidden></button>
+<button class="main" id="go">识别并分析</button>
+<p id="note" role="status"></p>
+<small>保留 th、状态、帧号和坐标轴。仅支持可读的英文界面。首张图需初始化本机 OCR。图片只在本机处理。</small>
+<details id="setup"><summary>可选的测量计划</summary><fieldset style="border:0;margin:0;padding:0" id="cfg">
+<label for="plan">允许的样品角，按顺序用逗号分隔</label><input id="plan" type="text" placeholder="留空时不指定新的角度">
+<label><input id="reorder" type="checkbox"> 允许在计划内重排，保留全点</label>
+<label><input id="calibrated" type="checkbox"> 已用原始谱验证计数阈值，启用分帧试算</label>
+<div id="custom" hidden><label>全窗总计数目标 <input type="number" id="goal" min="100" step="1" value="26000" style="width:112px"></label>
+<label><input id="tunable" type="checkbox"> 现场允许调整曝光时间</label>
+<small>试算用 90 秒首帧、常规曝光累计上限 360 秒，额外参考和回访另计。需读出独立原始计数、平均 I₀ 和能窗标识。请先验证阈值，示例值不能保证磁峰精度。</small></div></fieldset></details>
+<details><summary>继续上一次测量</summary><p class="small">选择本工具导出的 JSON 文件，沿用原来的配置和测量记录。</p><input id="load" type="file" accept=".json" style="width:100%;margin-top:10px"></details>
+</section>
+<section id="demo" class="side" hidden><h2>公开界面样本</h2><button id="origin" class="step"><strong>实图</strong> <span>41A · 采集中</span></button><div id="doc"><h2>六张模拟截图</h2><p class="small">点击每一帧，检查下一步如何变化。</p></div><div id="demoList"></div><img hidden id="preview" alt="相应步骤的模拟截图"><div id="rawlink"><a href="https://tpsbl.nsrrc.org.tw/bd_page.aspx?lang=en&amp;pid=1249&amp;port=41A" target="_blank" rel="noreferrer">在 41A 官网核对原图</a></div></section>
+<div class="sheet" id="results" aria-live="polite">
+<section class="panel" id="advice"><b id="label">下一步</b><h2 id="next">先确认样品角，再看这一帧。</h2><p id="why">请用仪器显示的 th，保留单位和符号。tth 是散射角。</p></section>
+<div class="pad">
+<div id="empty"><h2>一张图能判断什么？</h2><p class="sub">可以核对样品角、采集状态和可读数值。连续两张同角度的独立帧可用于重复性检查。出现异常时，程序会建议复查一次已测角度。</p><p class="sub">只看单条谱，无法确认光斑所在区域，也无法推断 XYZ 调整方向。请在现场允许范围内执行建议。</p></div>
+<div id="details" hidden><div class="row"><h2>识别读数</h2><small id="kind"></small></div>
+<div class="stat" id="fields"></div><p id="errors"></p>
+<div id="plotBox"><div class="row"><h3>显示谱线</h3><small id="unit"></small></div>
+<svg class="plot" viewBox="0 0 640 214" id="plot" role="img" aria-label="从截图提取的强度曲线"></svg><small id="traceInfo"></small></div>
+<p id="basis"></p>
+<div class="actions" id="controls"><button class="main" id="commit">已核对，记下这一帧</button><button id="discard">放弃本次预览</button><button hidden id="checked">现场已确认位置，继续</button></div>
+</div></div></div></div>
+<section class="foot" id="log"><div class="row"><h2 id="histitle">已确认的测量</h2><div class="actions" style="margin:0"><button id="undo" disabled>撤销上一帧</button><button id="reset">新建记录</button></div></div><div id="history" class="scroll"></div><p class="small">只有核对过的帧才会计入历史。关闭页面前请导出记录，导出的 JSON 保留读数和曲线，不含原图。</p></section>
+<section class="foot" hidden id="timing"><div class="row"><h2>每次回传要多久才划算？</h2><div class="sel"><label>全窗计数率<select id="rate"><option>100</option><option selected>200</option><option>400</option></select> cps</label><label>回传 <strong id="sec">20 秒</strong> <input aria-label="回传秒数" id="lag" type="range" min="0" max="120" step="1" value="20"></label></div></div>
+<div id="time"></div><div class="scroll" id="tb"></div>
+<p class="small">这是模拟的时间敏感性分析。每轮 51 点，固定基准每点 360 秒，全程 6.47 小时。表中只改变传图等待时间，不重新模拟等待导致的漂移。需有可核对的分帧计数、曝光、平均通量、现场标定和独立原始谱。官网截图本身没有这些完整信息。</p></section>
+<p class="sub" id="credit">只提供一步建议，不连接电机。磁峰与整条谱的精度需使用原始谱验证。</p>
+</main>
+<script>
+const archive=null;
+const $=k=>document.getElementById(k),show=(k,yes)=>$(k).hidden=!yes,txt=(k,v)=>$(k).textContent=v,fmt=(v,n=3)=>v==null?'—':Number(v).toFixed(n).replace(/\.?0+$/,'')||'0';
+let session={events:[]},pending=null,img=null,current=null,busy=false;
+const explanations={
+acquiring:'采集进度尚未结束。等当前帧组完成后，保留帧号和完成状态再截一次。剩余时间不计作曝光。',
+angle_mismatch:'输入角与 th 读数不一致。请核对符号、角度定义与帧号，避免把 tth 或 th offset 填作样品角。',
+no_th:'没有可靠读出 th。请保留样品角栏位，只有 tth 时无法核对。',
+no_end:'未识别到明确的完成状态。保留谱线供查看，等待有完成标志的独立帧。',
+no_frame:'没有唯一帧号，不能排除重复截图。请保留 Frame 或 File number。',
+no_mode:'未确认是独立帧。累计谱不能当作多次独立测量。',
+no_data:'没有可靠的原始计数或可读单曲线。保留全图、坐标刻度、单位和完成状态再试。',
+stale:'图片或帧号重复、倒退。请用下一张已完成的独立帧。新文件序列应新建记录。',
+settings:'测量条件、窗口、归一化或单位发生变化。检查条件后分开记录。',
+off_plan:'输入角度不在本次计划内。请核对样品角与扫描线。',
+unsafe_frame:'画面包含累计、饱和、关闭或截断等提示，不能独立计数。',
+ambiguous_graph:'曲线有断裂、重叠或截断。请保留完整单条曲线和坐标。',
+ambiguous_units:'计数单位不明或已归一。不要把显示强度当原始光子数。',
+not_calibrated:'分帧试算需要独立帧总计数、能窗标识、曝光秒数和帧平均 I₀。可切换到普通记录。',
+first_read:'请优先用原计划中下一张同条件独立帧评估重复性。若无法追加曝光，保留本帧并注明待复核。',
+weak:'累计计数仍低，维持同一能窗和归一方法。弱信号本身不能证明偏离。',
+repeatable:'同角度读数通过重复性检查。位置和磁峰精度仍待独立验证。',
+flux_corrected:'平均入射通量有变化，校正后同角度读数可重复。请保留通量记录。',
+readback_changed:'同角 XYZ 回读相差至少 20 μm。请现场核对电机读数、转心和样品，勿直接按差值反向移动。',
+limit:'已到常规复测或曝光上限，重复性或信号仍不足。请核对原始计数和实际剂量。',
+contrast:'强度大幅降低或谱形改变。先回查已稳定的参考角，区分共同漂移与角度相关的变化。',
+same_angle_change:'同角重复不一致，先检查之前稳定的角度，暂不合并异常帧。',
+reference_ok:'参考角恢复。再测一次目标角，检查变化能否重现。',
+scale_confounded:'强度差能复现，但无法区分材料响应、遮挡或样品偏离。请现场核对光斑与区域。',
+reference_changed:'参考角也发生变化。先检查平均通量、归一化、零点和光路。',
+local_unstable:'参考角正常，目标角不稳定。请核对几何、样品区域、稳位及原始谱。',
+shape_repeats:'谱形差在返回后仍可见，符合可重复的角度响应。不同区域或能量漂移也可能产生同样结果。',
+site_checked:'已记录现场独立核对，保留这次强度差。程序未验证空间身份。',
+wrong_reference:'当前仍有一次参考或回程检查待完成。请核对角度和记录。',
+no_anchor:'同角结果不稳定且没有可用参考。请现场核对测量条件，再决定是否开始新的记录。'
+};
+
+function draw(trace){
+show('plotBox',!!trace);if(!trace)return;
+let x=trace.x,y=trace.y,lo=Math.min(0,...y),hi=Math.max(1,...y),sx=i=>60+555*i/(y.length-1),sy=v=>174-150*(v-lo)/(hi-lo||1);
+let out='';
+for(let j=0;j<=3;j++){
+ const a=174-j*50,b=60+j*185;
+ out+='<path d="M60 '+a+' H615" stroke="#dce6eb"/><text x="49" y="'+(a+4)+'" text-anchor="end">'+Number((lo+(hi-lo)*j/3).toPrecision(3))+'</text><text x="'+b+'" y="197" text-anchor="middle">'+Number((x[0]+(x.at(-1)-x[0])*j/3).toFixed(1))+'</text>';
+}
+const line=y.map((v,i)=>(i?'L':'M')+sx(i).toFixed(2)+' '+sy(v).toFixed(2)).join(' ');
+$('plot').innerHTML='<g font-size="13" fill="#587086">'+out+'</g><path d="'+line+' L615 174 L60 174Z" fill="#e0f3f1"/><path d="'+line+'" fill="none" stroke="#007c79" stroke-width="2.6"/>';
+txt("unit",trace.unit==='meV'?'能损 / meV':trace.unit==='pixel'?'探测器像素':'原图显示坐标');
+txt("traceInfo",'按可读刻度截取，峰顶显示坐标约 '+fmt(trace.peak_display,1)+'。只反映显示强度，不能当作磁峰位置。');
+}
+function render(e,d,preview=false){
+current=e;show('empty',!e);show('details',!!e);
+if(!e){txt('next','先确认样品角，再看这一帧。');txt('why','请用仪器显示的 th，保留单位和符号。tth 是散射角。');$('advice').className='panel';txt('label','下一步');return;}
+let t=d.target==null?'':fmt(d.target)+'°',a=d.action,f=e.fields;
+let wording={wait:'等待本次采集完成',recapture:'核对截图，暂不补曝光',check:'先核对测量条件',repeat:'保持 '+t+'，再测一帧',next:'按计划测 '+t,record:'保留当前结果',reference:'回查参考角 '+t,return:'回到目标角 '+t,review:'暂停推进，请现场核对'};
+txt('label',(archive?'回放 · ':preview?'核对读数后 · ':'')+'下一步');
+txt('next',(wording[a]||'先核对本帧')+(d.seconds?'，'+d.seconds+' 秒':''));
+txt('why',explanations[d.reason]||'请检查角度、单位和帧状态，提供清晰的原始截图。');
+$('advice').className='panel'+(['wait','recapture','check','review'].includes(a)?' wait':'');
+txt('kind',e.kind==='raw'?'独立帧计数':e.kind==='curve'?'仅显示曲线':'未取得读数');
+const items=[['样品角 th',f.th==null?'未识别':f.th+'°'],['散射角 tth',f.tth==null?'—':f.tth+'°'],['帧 / 文件号',f.frame],
+['曝光时间',f.seconds?f.seconds+' s':'未识别'],['原始总计数',f.counts],['采集状态',f.running?'采集中 '+(f.progress||''):f.complete?'已完成':'待确认']];
+if(f.i0_A)items.push(['瞬时 I₀',f.i0_A+' A']);
+if(f.mean_i0)items.push(['帧平均 I₀',f.mean_i0]);
+if(f.energy_ev)items.push(['入射能量',f.energy_ev+' eV']);
+if(f.offset!=null)items.push(['th offset',f.offset+'°']);
+for(const k of ['x','y','z'])if(f[k]!=null)items.push([k.toUpperCase()+' 回读',f[k]+' mm']);
+if(f.window)items.push(['能窗',f.window]);
+$('fields').replaceChildren();
+for(const [k,v] of items){const box=document.createElement('div'),l=document.createElement('small'),b=document.createElement('b');l.textContent=k;b.textContent=v??'—';box.append(l,b);$('fields').append(box)}
+txt('errors',e.flags.length?'本图只供查看，未加入独立测量记录。':'');
+draw(e.trace);
+let m=d.metrics||{},notes=[];
+if(d.total!=null)notes.push('普通帧累计 '+d.total+' 计数');
+if(d.goal_met===false&&(session.config||{}).calibrated)notes.push('未达到试算计数目标，请核对原始谱');
+if(m.ratio!=null)notes.push('较低与较高归一计数率之比 '+fmt(100*m.ratio,1)+'%');
+if(m.overlap!=null)notes.push('可比区间谱形重叠 '+fmt(100*m.overlap,1)+'%');
+if(m.readback_um!=null)notes.push('同角 XYZ 回读差 '+fmt(m.readback_um,1)+' μm');
+if(!f.mean_i0&&e.kind==='raw')notes.push('无帧平均 I₀，无法排除通量变化');
+if(e.kind==='raw'&&!e.trace)notes.push('没有可靠曲线，仅核对总计数');
+if(e.kind==='raw'&&f.counts<400)notes.push('低计数帧不判断谱形');
+txt('basis',notes.join(' · '));
+show('controls',!archive);show('commit',!!(preview&&pending?.valid));show('discard',preview);
+show('checked',!preview&&d.reason==='scale_confounded');
+}
+function log(){
+const es=session.events;txt('histitle','已确认的测量 · '+es.length);
+$('cfg').disabled=!!es.length||!!pending?.valid;$('undo').disabled=$('export').disabled=!es.length;
+$('history').replaceChildren();if(!es.length)return;
+const tb=document.createElement('table');
+for(const a of [['帧号','th / °','曝光 / s','总计数','平均 I₀','回读'],...es.slice().reverse().map(e=>[e.fields.frame,e.theta,e.fields.seconds,e.fields.counts,e.fields.mean_i0,e.site_checked?'现场确认':e.kind==='raw'?'计数':'显示曲线'])]){
+const row=tb.insertRow();for(const v of a)row.insertCell().textContent=v??'—';}
+$('history').append(tb);
+}
+function settings(){
+let p=$('plan').value.trim();return {plan:p?p.split(/[\s,，]+/).map(Number):[],calibrated:$('calibrated').checked,reorder:$('reorder').checked,tunable:$('tunable').checked,goal:Number($('goal').value)||26000};
+}
+async function send(doc){
+const r=await fetch('/read',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(doc)});
+const out=await r.json();if(!r.ok)throw Error(out.error);return out;
+}
+function clearImage(){
+img=null;pending=null;$('file').value='';show('photo',false);$('photo').removeAttribute('src');$('drop').firstElementChild.hidden=false;txt('note','');
+}
+function loading(on){
+busy=on;for(const k of ['drop','go','load','theta','reset','undo','commit','discard','checked'])$(k).disabled=on;
+$('cfg').disabled=on||!!session.events.length||!!pending?.valid;
+if(!on)log();
+}
+function pick(file){
+if(!file||busy)return;
+if(!['image/png','image/jpeg'].includes(file.type)||file.size>12000000){txt('note','请使用 12 MB 内的 PNG 或 JPEG。');return}
+clearImage();render(null);loading(true);
+let r=new FileReader();r.onload=()=>{img=r.result;$('photo').src=img;show('photo',true);$('drop').firstElementChild.hidden=true;loading(false)};r.onerror=()=>{loading(false);txt('note','无法读取图片。')};r.readAsDataURL(file);
+}
+async function restore(doc){
+if(busy)return;loading(true);
+try{
+const x=await send(doc);if(!x.valid)throw Error('文件中的记录顺序或条件无法核对。');
+session=x.session;clearImage();let cfg=session.config;
+$('plan').value=cfg.plan.join(', ');for(const k of ['calibrated','reorder','tunable'])$(k).checked=cfg[k];
+$('goal').value=cfg.goal;show('custom',cfg.calibrated);render(session.events.at(-1),x.decision);$('theta').value='';
+} catch(e){txt('note',e.message)}finally{loading(false)}
+}
+if(!archive){
+$('file').onchange=e=>pick(e.target.files[0]);$('drop').onclick=()=>$('file').click();
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};
+$('drop').ondragleave=()=>$('drop').classList.remove('over');
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');pick(e.dataTransfer.files[0])};
+document.onpaste=e=>{if(e.clipboardData.files.length)pick(e.clipboardData.files[0])};
+$('calibrated').onchange=()=>show('custom',$('calibrated').checked);
+$('theta').oninput=()=>{if(pending){pending=null;render(null);log()}};
+$('go').onclick=async()=>{
+if(!img||!$('theta').value.trim()){txt('note','请填写样品角并选择实验截图。');return}
+const theta=Number($('theta').value);
+const config=session.events.length?session.config:settings();
+if(!Number.isFinite(theta)||!config.plan.every(Number.isFinite)){txt('note','请检查角度数值。');return}
+loading(true);txt('note','本机正在读图，首次初始化可能需要约一分钟。');
+try{pending=await send({config,events:session.events,theta,image:img.split(',')[1]});session.config=config;render(pending.record,pending.decision,true);txt('note',pending.valid?'核对读数后再记录。':'本帧未加入记录。');}
+catch(e){txt('note',e.message);pending=null;render(null)}finally{loading(false)}
+};
+$('commit').onclick=()=>{if(!pending?.valid)return;let d=pending.decision;session=pending.session;clearImage();$('theta').value='';render(session.events.at(-1),d);log();txt('note','本帧已记录。下一帧请重新填写样品角。')};
+$('discard').onclick=()=>restore(session);
+$('undo').onclick=()=>restore({...session,events:session.events.slice(0,-1)});
+$('reset').onclick=()=>{if(!session.events.length||confirm('确定新建记录？未导出的历史将丢失。'))restore({events:[]})};
+$('checked').onclick=()=>{if(!confirm('现场人员已经独立确认当前位置和测量条件正确吗？'))return;const es=structuredClone(session.events);es.at(-1).site_checked=true;restore({...session,events:es})};
+$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(session,null,2)],{type:'application/json'}));a.download='MatterCU-session.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$('load').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const doc=JSON.parse(await f.text());if(doc.schema!==10||!Array.isArray(doc.events))throw Error();if(!session.events.length||confirm('用所选记录替换当前历史？'))await restore(doc)}catch{txt('note','请使用本工具导出的第十阶段 JSON。')}finally{$('load').value=''}};
+}else{
+for(const k of ['live','export','log'])show(k,false);for(const k of ['demo','timing'])show(k,true);
+txt('title','从一张截图到下一步测量');txt('mode','离线验收回放');txt('headline','先看 41A 公开实图的读取结果，再逐张切换模拟截图。实际读图请在 Mac 启动 MatterCU 回传助手。');
+function select(i){
+const official=i<0;document.querySelectorAll('.step').forEach((b,j)=>b.classList.toggle('on',j===i+1));
+show('rawlink',official);show('preview',!official);
+if(official)render(archive.real.record,archive.real.decision);
+else{$('preview').src=archive.images[i];render(archive.demo.events[i],archive.demo.steps[i])}
+txt('label',official?'公开实图 · 下一步':'模拟第 '+(i+1)+' 帧 · 下一步');
+}
+$('origin').onclick=()=>select(-1);
+archive.demo.events.forEach((e,i)=>{const b=document.createElement('button');b.className='step';b.innerHTML='<strong>'+(i+1)+' · '+e.theta+'°</strong><span>'+e.fields.counts+' 计数</span>';$('demoList').append(b);b.onclick=()=>select(i)});
+function clock(){
+const sec=+$('lag').value,rate=+$('rate').value;txt('sec',sec+' 秒');
+const rows=archive.time.filter(e=>e.rate===rate).map(e=>({...e,hh:e.hours+(sec-20)*e.uploads/3600}));
+const base=6.473375,d=base-rows[0].hh;
+txt('time','固定 90 秒分帧，按原计划走完全轮，预计'+(d>0?'节省 ':'多用 ')+Math.abs(d*60).toFixed(0)+' 分钟');
+$('time').className=d>0?'positive':'negative';
+$('tb').innerHTML='<table><tr><th>模拟方案</th><th>合计</th><th>较全点 360 s</th><th>峰位 MAE</th></tr>'+rows.map(e=>'<tr><td>'+e.name+'</td><td>'+e.hh.toFixed(2)+' h</td><td>'+(e.hh>base?'多用 ':'节省 ')+Math.abs(base-e.hh).toFixed(2)+' h</td><td>'+e.mae.toFixed(2)+' meV</td></tr>').join('')+'</table>';
+}
+$('rate').onchange=clock;$('lag').oninput=clock;clock();select(-1)
+}
+</script></html>

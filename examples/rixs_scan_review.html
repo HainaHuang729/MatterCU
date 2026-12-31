@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>MatterCU　磁谱复查</title>
+<style>
+:root{--paper:#f2f6f7;--ink:#153248;--muted:#50687a;--teal:#00766f;--line:#ccdade;--orange:#ac471a;--purple:#7442ae}
+*{box-sizing:border-box}body{background:var(--paper);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;font-variant-numeric:tabular-nums}
+main,footer,header{max-width:1340px;margin:auto;padding:0 3.2vw}
+button,select,.file{font:inherit;color:inherit;cursor:pointer;border:1px solid #9fb6be;background:white;border-radius:5px;padding:6px 12px}
+button:hover,.file:hover{background:#e3f4ef}button:focus-visible,select:focus-visible,.file:focus-within{outline:3px solid #239ad6;outline-offset:2px}
+header,.toolbar,.line,.nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{padding-top:19px;padding-bottom:16px}strong{font-weight:650}header strong{font-size:22px;letter-spacing:-.6px}header span{font-size:16px;color:var(--teal)}
+.file{margin-left:auto;background:var(--ink);color:white;position:relative;overflow:hidden}.file:hover{background:var(--teal)}input{position:absolute;width:100%;height:100%;opacity:0;left:0;top:0;cursor:pointer}
+.toolbar{padding:14px 0;border-top:1px solid #b6c9ce}select{min-width:192px;max-width:100%}
+#summary{margin-left:auto;color:var(--muted);font-size:14px}
+#layout{display:grid;grid-template-columns:284px minmax(0,1fr);background:white;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+aside{border-right:1px solid var(--line);background:#fbfdfd}
+aside select{width:calc(100% - 26px);margin:13px}
+#rows{max-height:647px;overflow:auto;border-top:1px solid var(--line)}
+#rows button{display:grid;grid-template-columns:54px 1fr 50px;align-items:center;text-align:left;border:0;border-bottom:1px solid #e0eaeb;border-radius:0;width:100%;padding:11px 12px;font-size:14px;background:transparent}
+#rows button:hover{background:#e4f1ef}#rows button[aria-current=true]{background:#d8efed;box-shadow:inset 4px 0 var(--teal)}#rows small{color:var(--muted);text-align:right}
+#rows .alert{color:var(--orange)}#rows b{font-weight:600}article{padding:22px 27px;min-width:0}
+h1,h2,p{margin:0}h1{font-size:24px;line-height:1.4}h2{font-size:18px}.line{justify-content:space-between}
+.nav{gap:4px}.nav button{padding:4px 10px}button[aria-pressed=true]{background:var(--teal);color:white;border-color:var(--teal)}
+.meta,footer{color:var(--muted);font-size:13px}.meta{margin:5px 0 15px}
+.notice{background:#fff1e5;color:#763210;padding:11px 14px;border-left:3px solid #d65c19;margin:9px 0 15px;line-height:1.65;font-size:14px}
+.calm{background:#e6f4f1;color:#125455;border-color:#128778}
+.chart{width:100%;display:block;margin:6px auto 0;max-height:360px}
+#legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px}#legend b{font-weight:500}
+.stat{display:flex;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:13px 0;margin:12px 0;flex-wrap:wrap;row-gap:12px}
+.stat div{flex:1;min-width:115px}.stat span{display:block;color:var(--muted);font-size:13px}.stat strong{font-size:21px}.stat small{font-size:13px;font-weight:400;color:var(--muted)}
+footer{padding-top:14px;padding-bottom:22px}a{color:var(--teal)}.table{overflow:auto;max-height:355px}table{border-collapse:collapse;text-align:right;width:100%;font-size:14px;white-space:nowrap}td,th{padding:7px 11px;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#e2eeef}td:first-child,th:first-child{text-align:left}
+#error{color:#99290d} [hidden]{display:none!important}
+@media(max-width:920px){#layout{grid-template-columns:215px minmax(0,1fr)}#rows button{grid-template-columns:42px 1fr 36px;font-size:12px}article{padding:17px}.stat strong{font-size:19px}#summary{margin:0}}
+@media(max-width:735px){#layout{display:flex;flex-direction:column}aside{border:0;background:#edf6f5}#rows{display:flex;max-height:none}#rows button{display:block;min-width:135px;padding:8px}#rows button span{display:block}#rows small{float:right;margin-top:-43px}#rows button[aria-current=true]{box-shadow:inset 0 -3px var(--teal)}
+aside select{margin:8px 12px;padding:4px 10px}.meta{font-size:12px}header strong{font-size:19px}header span{font-size:14px}button,select,.file{font-size:14px}h1{font-size:20px}.stat div{min-width:48%}.chart{min-height:168px}article{padding:13px}#summary{font-size:13px}#legend{font-size:12px;gap:9px}header{padding-top:12px;padding-bottom:12px}}
+@media print{aside,.file,.nav,button{display:none}#layout{display:block}.table{max-height:none}}
+</style></head>
+<body>
+<header><strong>MatterCU</strong><span>磁谱复查</span><label class="file">打开本地结果<input id="file" type="file" accept=".json"></label></header>
+<main>
+<p id="error" role="alert"></p><div class="toolbar"><select id="batch" aria-label="数据集"></select><span id="summary"></span></div>
+<section id="layout"><aside><select id="filter" aria-label="筛选测点"></select><div id="rows"></div></aside><article id="view"></article></section>
+</main>
+<footer>离线查看器。用 MatterCU 的 rixs-scan fit 或 plan 生成 review.json，在上方打开。所有数据只在当前页面中读取。<span id="source"></span></footer>
+<script id="demo" type="application/json">[]</script>
+<script>
+const $=id=>document.getElementById(id), sets=JSON.parse($('demo').textContent)
+const text=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const fmt=(v,n=1)=>v===''||v==null||!Number.isFinite(+v)?'—':Number(v).toFixed(n)
+const labels={ok:'通过',quarantine:'隔离',provisional:'待核',review:'复查',completed:'已测',planned:'计划',required:'标定',available:'备选',excluded:'排除'}
+let current,series,visible,active,plan,mode='mag'
+function option(name,value){return '<option value="'+text(value)+'">'+text(name)+'</option>'}
+function start(index=0){
+ $('batch').innerHTML=sets.map((s,i)=>option(s.title||s.meta.input_name,i)).join('')
+ $('batch').value=index
+ if(!sets.length){$('layout').hidden=true;$('batch').hidden=true;$('summary').textContent='请选择拟合或选点目录中的 review.json。';return}
+ $('batch').hidden=$('layout').hidden=false
+ current=sets[index]; plan=current.meta.action==='plan'
+ const t=current.tables, m=current.meta
+ $('source').innerHTML=current.title?' 示例数据由 Yan 等的<a href="https://doi.org/10.1038/s41467-026-73083-3">公开表格</a>整理，采用 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。':''
+ if(m.data_category==='synthetic')$('source').textContent=' 本批为人工模拟数据，用于校验计算。'
+ const steps=t['plan.csv']||[]
+ series=plan?[...steps,...t['geometry.csv'].filter(x=>!steps.some(y=>y.scan_id===x.scan_id))]:[...t['fits.csv']]
+ if(!plan)series.sort((a,b)=>severity(b)-severity(a))
+ $('filter').innerHTML=option('全部测点','')+[...new Set(series.map(x=>x.status))].map(s=>option((labels[s]||s)+'　'+series.filter(x=>x.status===s).length,s)).join('')
+ if(!plan){
+   const group=(label,tag,match)=>{const n=series.filter(match).length;if(n)$('filter').innerHTML+=option(label+'　'+n,tag)}
+   group('精修参考点','anchor',r=>r.anchor_role==='anchor')
+   group('有插值对照','predicted',r=>r.anchor_role==='predicted')
+   group('峰位差超限','disagree',r=>r.issues.includes('anchor_disagreement'))
+ }
+ $('summary').textContent=plan?'计划 '+m.planned+' 点　排除 '+m.excluded+' 点　预算 '+fmt(m.spent,2)+' / '+m.budget:
+    m.scans+' 条谱　'+m.bins+' 个能量点　'+m.review+' 待复查　'+m.quarantine+' 已隔离'
+ refresh()
+}
+function severity(r){return (r.status==='quarantine'?1e6:r.status==='review'?1e5:0)+Math.abs(+r.peak_minus_anchor_mev||0)+Math.abs(+r.peak_mev-(+r.alt_peak_mev||+r.peak_mev))}
+function refresh(){
+ const f=$('filter').value
+ visible=series.filter(r=>!f||r.status===f||r.anchor_role===f||(f==='disagree'&&r.issues.includes('anchor_disagreement')))
+ if(f==='predicted'||f==='disagree')visible.sort((a,b)=>(+a.anchor_rank||Infinity)-(+b.anchor_rank||Infinity))
+ $('rows').innerHTML=visible.map((r,i)=>'<button data-n="'+i+'"><b>'+text(r.scan_id)+'</b><span>('+text(r.H)+', '+text(r.K)+')</span><small class="'+(['excluded','review','quarantine'].includes(r.status)?'alert':'')+'">'+text(labels[r.status]||r.status)+'</small></button>').join('')
+ for(const b of $('rows').children)b.onclick=()=>show(+b.dataset.n)
+ if(visible.length)show(0)
+}
+const stat=(label,v,err='')=>'<div><span>'+label+'</span><strong>'+v+'</strong>'+(err!==''?'<small> ± '+err+'</small>':'')+'</div>'
+function show(i){
+ active=(i+visible.length)%visible.length
+ const r=visible[active], m=current.meta, list=$('rows')
+ for(const b of list.children)b.setAttribute('aria-current',+b.dataset.n===active)
+ const choice=list.children[active],b=choice.getBoundingClientRect(),p=list.getBoundingClientRect()
+ if(b.top<p.top||b.bottom>p.bottom||b.left<p.left||b.right>p.right)choice.scrollIntoView({block:'nearest',inline:'nearest'})
+ $('view').innerHTML='<div class="line"><h1>'+text(r.scan_id)+'　('+text(r.H)+', '+text(r.K)+', '+fmt(plan?r.abs_L:r.L,3)+')</h1><div class="nav"><button id="back" aria-label="上一条">←</button><button id="next" aria-label="下一条">→</button></div></div>'
+ if(plan){
+   const pp=current.tables['plan.csv']||[]
+   const reason=r.reason==='grazing margin'?'掠射角低于设置的最小余量。':r.reason?'当前几何不可达。':'列出共面、弹性近似下的角度。请在实验站复核样品朝向、角度零点和机械行程。'
+   $('view').innerHTML+='<p class="meta">入射能量 '+fmt(m.energy_ev)+' eV　散射角 '+fmt(r.two_theta_deg)+'°　掠射余量 '+fmt(m.min_grazing_deg)+'°</p><p class="notice '+(r.reason?'':'calm')+'">'+text(labels[r.status])+'　'+reason+'</p><div class="stat">'+stat('入射角',fmt(r.alpha_deg,2)+'°')+stat('出射角',fmt(r.exit_deg,2)+'°')+stat('面外 |L|',fmt(r.abs_L,4))+stat('累计成本',fmt(r.cumulative,2))+'</div><h2>扫描顺序</h2><div class="table"><table><thead><tr><th>点号</th><th>H</th><th>K</th><th>|L|</th><th>2θ</th><th>掠射角</th><th>累计</th></tr></thead><tbody>'+pp.map(q=>'<tr '+(q.scan_id===r.scan_id?'style="background:#d8efed"':'')+'><td>'+text(q.scan_id)+'</td>'+[q.H,q.K,fmt(q.abs_L,3),q.two_theta_deg,fmt(q.grazing_deg),fmt(q.cumulative,2)].map(x=>'<td>'+text(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p class="meta">成本按输入表单位累计。选点分数只用于规划。这里没有连接仪器。</p>'
+ }else{
+   const q=current.tables['components.csv'].filter(p=>p.scan_id===r.scan_id)
+   const has='alt_peak_mev' in r
+   const alerts=[]
+   if(r.same_trace_as)alerts.push('输入谱与 '+text(r.same_trace_as)+' 逐点相同。先核对扫描编号，两条都暂停用于训练。')
+   if(r.issues.includes('bound'))alerts.push('参数碰到边界。检查能量窗、弹性尾和初值。')
+   if(r.issues.includes('weak_constraint'))alerts.push('至少一项参数的相对标准误超过 '+fmt(m.max_relative_error*100,0)+'%。检查计数和可分辨性。')
+   if(r.issues.includes('model_sensitive'))alerts.push('加入声子后参数变化超出设置，先做背景对照。')
+   if(r.issues.includes('truncated_peak'))alerts.push('磁峰位于窗口边缘，请检查能量覆盖。')
+   if(r.issues.includes('large_residual'))alerts.push('残差超过设定的约化卡方阈值。')
+   if(r.issues.includes('nonlinear_reference_drift'))alerts.push('零点参考偏离线性漂移，请检查相邻时段。')
+   if(r.issues.includes('anchor_disagreement'))alerts.push('拟合峰与参考峰相差超过 '+fmt(m.max_peak_shift_mev)+' meV。请复查背景和局部变化。')
+   if(r.coverage)alerts.push('零点负侧覆盖不足，建议补测弹性参考。')
+   if(r.status==='review'&&!alerts.length)alerts.push('请检查拟合约束与误差。')
+   const alt=has?'加入 '+fmt(m.compare_phonon_mev,0)+' meV 声子后，拟合磁峰为 '+fmt(r.alt_peak_mev)+' meV。'+(r.alt_issues?'备选拟合也有警告。':''):''
+   $('view').innerHTML+='<p class="meta">样品 '+text(r.sample)+'　'+text(r.temperature_k)+' K　'+text(r.polarization)+' 入射　分辨率 '+text(r.resolution_mev)+' meV　'+r.bins+' 个能量点</p><div class="line"><div id="legend"></div><div class="nav"><button id="mag">磁分量</button><button id="total">总谱</button></div></div><div id="plot"></div><div class="stat">'+stat('磁峰 / meV',fmt(r.peak_mev))+stat('E₀ / meV',fmt(r.omega0_mev),r.omega0_se===''?'':fmt(r.omega0_se))+stat('γ / meV',fmt(r.gamma_mev),r.gamma_se===''?'':fmt(r.gamma_se))+stat('窗内磁面积',fmt(r.area,2),r.area_se===''?'':fmt(r.area_se,2))+'</div><div class="notice '+(alerts.length?'':'calm')+'"><strong>'+text(labels[r.status])+'　</strong>'+alerts.join(' ')+alt+(alerts.length||alt?'':'本轮检查未触发警告。')+'</div><p class="meta">γ 按 −2iγω 定义。图中磁分量由模型分解得到。面积受积分窗口和归一化影响。标准误只包含当前模型的局部拟合不确定度。</p>'
+   const check=(current.tables['anchor_check.csv']||[]).find(a=>a.scan_id===r.scan_id)
+   const suggested=(current.tables['suggested_anchors.csv']||[]).find(a=>a.scan_id===r.scan_id)
+   let info=''
+   if(check?.role==='predicted'){
+     info='复核顺序 '+text(r.anchor_rank||'—')+'　参考峰位 <b>'+fmt(r.anchor_peak_mev,2)+' meV</b>　拟合减参考 <b>'+fmt(r.peak_minus_anchor_mev,2)+' meV</b><br>'+text(check.left_id)+' 和 '+text(check.right_id)+' 的峰位与谱形分别插值。虚线按本条磁峰高度显示，不用于绝对面积。'
+   }else if(check?.role==='anchor'||suggested){
+     info=(check?.role==='anchor'?'已提供精修磁分量':'建议精修此点')+'　'+(suggested?'本方向顺序 '+text(suggested.priority):'')
+   }else if(check){ info='这个测点没有合适的参考范围，未插值。' }
+   if('reference_left' in r){
+     info+='　零点偏移 <b>'+fmt(r.zero_offset_mev,2)+' ± '+fmt(r.zero_se_mev,2)+' meV</b>　'+text(r.reference_left)+' → '+text(r.reference_right)+'。误差仅计局部拟合。'
+   }
+   if('film_factor_min' in r)info+='　薄膜透射因子 '+fmt(r.film_factor_min,3)+' – '+fmt(r.film_factor_max,3)
+   if(info)$('plot').insertAdjacentHTML('afterend','<div class="notice calm" id="guide">'+info+'</div>')
+   $('mag').onclick=()=>{mode='mag';draw(q,has)}
+   $('total').onclick=()=>{mode='total';draw(q,has)}
+   draw(q,has)
+ }
+ $('back').onclick=()=>show(active-1);$('next').onclick=()=>show(active+1)
+}
+
+function draw(q,has){
+ const mag=mode==='mag'
+ $('mag').setAttribute('aria-pressed',mag);$('total').setAttribute('aria-pressed',!mag)
+ const traces=mag?[['磁谱','#00766f',p=>+p.magnetic]]:[['实测','#153248',p=>+p.intensity],['拟合','#00766f',p=>p.intensity-p.residual],['背景与弹性','#87959e',p=>+p.background+(+p.elastic)+(+p.continuum)]]
+ if(has){
+   if(mag)traces.push(['含声子模型的磁谱','#7442ae',p=>+p.alt_magnetic],['声子','#ac471a',p=>+p.alt_phonon])
+   else traces.push(['含声子拟合','#7442ae',p=>p.intensity-p.alt_residual])
+ }
+ const ref=mag?(current.tables['anchor_shapes.csv']||[]).filter(a=>a.scan_id===q[0].scan_id):[]
+ const scale=q.reduce((v,p)=>Math.max(v,+p.magnetic),0)
+ $('legend').innerHTML=traces.map(([name,color])=>'<b style="color:'+color+'">━ '+name+'</b>').join('')
+ if(ref.length&&scale>0)$('legend').innerHTML+='<b style="color:#ab561b">┄ 参考谱形</b>'
+ const compact=innerWidth<620,w=compact?504:820,h=318,l=68,r=w-28,t=22,b=268
+ const lo=+q[0].loss_mev,hi=+q[q.length-1].loss_mev
+ let low=0,high=0
+ for(const [,,f] of traces)for(const p of q){low=Math.min(low,f(p));high=Math.max(high,f(p))}
+ if(high===low)high=1
+ const X=x=>l+(r-l)*(x-lo)/(hi-lo),Y=v=>b-(b-t)*(v-low)/(high-low)
+ const label=(x,y,v,align='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+align+'" font-size="15" fill="#4e6778">'+v+'</text>'
+ const path=(coords,c,style='')=>'<path fill="none" stroke="'+c+'" '+style+' d="M'+coords.map(p=>p.join(' ')).join(' L')+'"/>'
+ let svg='<svg class="chart" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="散射强度随能量损失的变化">'
+ for(let i=0;i<=4;i++){
+    let y=low+(high-low)*i/4
+    svg+=path([[l,Y(y)],[r,Y(y)]],'#d8e3e7')+label(l-8,Y(y)+4,Math.abs(y)>999||high-low<.01?y.toExponential(1):fmt(y,high>10?1:3),'end')
+ }
+ const spacing=[1,2,5,10,20,25,50,100,200,500,1000,5000].find(n=>(hi-lo)/n<=(compact?5:10))||(hi-lo)/8
+ for(let x=Math.ceil(lo/spacing)*spacing;x<=hi;x+=spacing)svg+=label(X(x),b+21,fmt(x,0))
+ svg+=label(r,h-4,'能量损失 / meV','end')+label(l,t-8,'强度 / a.u.','start')
+ traces.forEach(([name,color,f],i)=>{
+  const pts=q.map(p=>[X(+p.loss_mev),Y(f(p))])
+  if(!mag&&i===0)svg+=pts.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="3.1" fill="'+color+'"/>').join('')
+  else svg+=path(pts,color,'stroke-width="3" stroke-linejoin="round" '+(color==='#7442ae'?'stroke-dasharray="8 4"':''))
+ })
+ if(ref.length&&scale>0){
+   const pts=ref.map(a=>[X(+a.loss_mev),Y(+a.relative_magnetic*scale)])
+   if(pts.every(p=>p.every(Number.isFinite)))svg+=path(pts,'#ab561b','stroke-width="2.8" stroke-dasharray="6 4"')
+ }
+ $('plot').innerHTML=svg+'</svg>'
+}
+$('batch').onchange=e=>start(+e.target.value)
+$('filter').onchange=refresh
+$('file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return
+ try{
+  const s=JSON.parse(await f.text())
+  if(s.format!=='mattercu.scan.v1'||!['fit','plan'].includes(s.meta.action))throw Error()
+  const fit=s.meta.action==='fit',rows=s.tables[fit?'fits.csv':'geometry.csv']
+  if(!Array.isArray(rows)||!rows.length||!rows.every(r=>Object.hasOwn(labels,r.status)))throw Error()
+  if(fit&&(!rows.every(r=>typeof r.issues==='string'&&Number.isInteger(r.bins)&&r.bins>0)||!Array.isArray(s.tables['components.csv'])))throw Error()
+  if(fit&&rows.some(r=>s.tables['components.csv'].filter(c=>c.scan_id===r.scan_id).length!==r.bins))throw Error()
+  for(const name of ['anchor_check.csv','anchor_shapes.csv','suggested_anchors.csv']){
+    if(name in s.tables&&(!Array.isArray(s.tables[name])||s.tables[name].some(x=>!x||typeof x.scan_id!=='string')))throw Error()
+  }
+  s.title=null;sets.push(s);start(sets.length-1);$('error').textContent=''
+ }catch{ $('error').textContent='无法读取，请选择由 rixs-scan 生成的完整 review.json。' }
+ e.target.value=''
+}
+start()
+</script>
+</body></html>
