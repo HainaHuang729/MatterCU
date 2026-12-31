@@ -6,6 +6,11 @@ import importlib
 from typing import Any
 
 _LAZY_MAP: dict[str, tuple[str, str]] = {
+    "DirectionalMagnonFit": ("mattercu.inference.directional", "DirectionalMagnonFit"),
+    "fit_directional_magnons": ("mattercu.inference.directional", "fit_directional_magnons"),
+    "MagnonScan": ("mattercu.inference.magnon_fit", "MagnonScan"),
+    "MagnonFit": ("mattercu.inference.magnon_fit", "MagnonFit"),
+    "fit_magnon_spectra": ("mattercu.inference.magnon_fit", "fit_magnon_spectra"),
     # Differentiable RIXS & HMC / EIG
     "SUPPORTED_AD_PARAMETERS": ("mattercu.inference.differentiable", "SUPPORTED_AD_PARAMETERS"),
     "CandidateProbeExperiment": ("mattercu.inference.differentiable", "CandidateProbeExperiment"),
@@ -61,7 +66,7 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "sobol_sensitivity_analysis": ("mattercu.uncertainty", "sobol_sensitivity_analysis"),
 }
 
-_SUBMODULES = frozenset({"differentiable", "sample_constraints", "joint_inversion"})
+_SUBMODULES = frozenset({"directional", "differentiable", "sample_constraints", "joint_inversion", "magnon_fit"})
 
 __all__ = list(_LAZY_MAP.keys())
 

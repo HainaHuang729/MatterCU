@@ -135,7 +135,7 @@ Across six isolated native holdouts, the final emulator had **6.67 meV peak MAE*
 
 ## Issue #4 M0 & M2 · Unified platform contracts, `doctor` & multi-observable spectroscopy
 
-`mattercu.platform` introduces CU-Suite-style unified data contracts (`MaterialState`, `HamiltonianSpec`, `ExperimentSpec`, `ObservableResult`, anti-leakage `ProvenanceRecord`), `PluginRegistry`, `mattercu doctor [--json]` ([architecture audit & capability matrix](docs/platform_architecture_audit.md)), and distinct physics-grounded observable solvers: sudden-approximation $2p$ `XPSSpectrumModel` (exact sum rule `6.000000000000`, `17.40 eV` $2p_{3/2}/2p_{1/2}$ SOC, CT satellite), Fleury–Loudon `RamanSpectrumModel` ($B_{1g}$ bare `230 -> 156 meV` interacting redshift, $A_{1g}$ suppression `2.72e-5×`, exact Stokes/anti-Stokes detailed balance), and transverse `INSSpectrumModel`. Shared-Hamiltonian cross-observable blind prediction cuts INS peak error `22.5 -> 2.0 meV` & RIXS peak error `60 -> 0 meV` from XPS+Raman alone, and cuts Raman peak error `32.7 -> 2.0 meV` & XPS RMSE `0.0167 -> 0.0061` from INS+XAS alone. [Validation §18](docs/validation_report.md#issue4-m0-m2) · [Figure 16](benchmarks/results/fig16_issue4_multi_observable_platform.png)
+`mattercu.platform` introduces CU-Suite-style unified data contracts (`MaterialState`, `HamiltonianSpec`, `ExperimentSpec`, `ObservableResult`, anti-leakage `ProvenanceRecord`), `PluginRegistry`, `mattercu doctor [--json]` ([architecture audit & capability matrix](docs/platform_architecture_audit.md)), and distinct physics-grounded observable solvers: sudden-approximation $2p$ `XPSSpectrumModel` (exact sum rule `6.000000000000`, `17.40 eV` $2p_{3/2}/2p_{1/2}$ SOC, CT satellite), Fleury–Loudon `RamanSpectrumModel` ($B_{1g}$ bare `230 -> 156 meV` interacting redshift, $A_{1g}$ suppression `2.72e-5×`, exact Stokes/anti-Stokes detailed balance), and transverse `INSSpectrumModel`. Shared-Hamiltonian cross-observable blind prediction (anti-leakage verified, `seed=42`) cuts INS peak error `22.5 -> 0.0 meV` (`RMSE 0.0152 -> 0.00049`) & RIXS $dd$ RMSE `1.512 -> 0.779` (RIXS $dd$ peak error remains `60 meV` on the coarse grid) from XPS+Raman+XAS alone, and cuts Raman peak error `32.7 -> 2.0 meV` & XPS RMSE `0.0167 -> 0.0039` from INS+XAS+XRD alone. [Validation §18](docs/validation_report.md#issue4-m0-m2) · [Figure 16](benchmarks/results/fig16_issue4_multi_observable_platform.png)
 
 ## Issue #4 M4 & M5 · Cross-material extrapolation, inverse design & beamtime optimization
 
@@ -180,6 +180,24 @@ Across six isolated native holdouts, the final emulator had **6.67 meV peak MAE*
 **Explicitly Remaining / Unverified**: Independent cRPA (`#11`); full 3D vacancy supercells (`2×2×2`/`3×3×2`), full convex-hull stability & multi-material phonon/phase-diagram sweeps (`#17`); live TRIQS CT-HYB / GW-BSE / two-particle RIXS vertex (`#16`); and MatterCU-SC `FP2`/`FP3` (wider 20–40 -> 100–300 condition live HPC atlas), `SC2` (grouped statistical correlations/ablations), `SC3` (finite-temperature pairing & EPC/Eliashberg), and `SC4` (independent out-of-sample screening) (`#18`, `#19`). Zero experimental discovery claim, no universal $T_c$ formula, and no macroscopic $T_c$ prediction claim.
 
 ## Issues #22 & #24 · SECNO Microscopic Closure & MPF
+
+[Plan and review magnetic RIXS scans](docs/rixs_scan.md) with `mattercu rixs-scan plan` and `mattercu rixs-scan fit`. Register the energy zero against timed standards, correct homogeneous film attenuation and rank spectra for review using independently refined anchors. Budget instrument changes, distinguish different L, flag duplicate spectra, inspect phonon sensitivity and load the output into the [offline viewer](examples/rixs_scan_review.html).
+
+Use [paired counting and adaptive sampling](docs/rixs_adaptive.md) with `mattercu rixs-scan next` for offline recommendations during a calibrated scan. It requires an independent matched background.
+
+See [elastic standards and joint background estimation](docs/rixs_joint.md) for blockwise calibration, uncertainty propagation and two-read exposure allocation.
+
+For unsubtracted positive-loss spectra use [unpaired inversion and zero-drift checks](docs/rixs_unpaired.md). Compare nuisance models with `mattercu rixs-scan invert` and review pre-exposure standards with `mattercu rixs-scan drift`. Both operations are advisory.
+
+Use [signed-energy inversion and adaptive scan decisions](docs/rixs_campaign.md) with `mattercu rixs-scan invert --model balanced` and `mattercu rixs-scan campaign`. The latter replays a calibrated chronological count log to its next pending action.
+
+Replay [sample discovery and rotation-center checks](docs/rixs_positioning.md) with `mattercu rixs-scan locate`. This offline tool uses calibrated markers, independent angular checks and local focus measurements. It never drives motors.
+
+Run [the local RIXS screenshot assistant](docs/rixs_screen.md) with `mattercu rixs-scan screen --serve --open-browser`. The assistant reads screenshots locally and cannot move a beamline.
+
+Use [angle and result feedback, optional stripe tracking](docs/rixs_field.md) with `mattercu rixs-scan guide` or `mattercu rixs-scan stripe`. Only a signed sample angle and a result are required for a first quality check. Optical registration requires separate calibration.
+
+[Joint magnetic RIXS fitting](docs/magnon_fit.md) fits calibrated spectra with a Voigt elastic line, a polynomial background and a resolution-convolved DHO. Choose independent modes, square-lattice exchange or a restricted Hubbard model with self-consistent spin waves.
 
 The zero-target-fit Hubbard + ring model misses the two measured magnetic poles by 184.009 meV MAE. A Ni+O+Sm bath with static ED shifts places the local inelastic peak at 1.414 eV, 0.314 eV above the reference. `mattercu mpf evaluate` scores 52 transfers. All 16 tier/model combinations fall short of the predeclared thresholds, including every blind Tier A model. [Validation §29](docs/validation_report.md#issue22-issue24-secno-mpf) · [benchmark archive](benchmarks/results/issue22_24_secno_mpf_summary.json)
 

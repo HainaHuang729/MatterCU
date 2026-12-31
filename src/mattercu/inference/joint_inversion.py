@@ -34,6 +34,7 @@ VALID_AUXILIARY_PROBES: tuple[str, ...] = (
     "xps",
     "exafs",
     "raman",
+    "ins",
     "oxygen_stoichiometry",
 )
 

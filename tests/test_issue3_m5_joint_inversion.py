@@ -161,6 +161,7 @@ def test_simulation_based_calibration_and_auxiliary_ablation() -> None:
         ns.AuxiliaryProbeMeasurement("xps", "xps", 1.05, 0.10, lambda p: 0.35 * p["theta2"]),
         ns.AuxiliaryProbeMeasurement("exafs", "exafs", 1.5, 0.15, lambda p: p["theta1"]),
         ns.AuxiliaryProbeMeasurement("raman", "raman", 0.9, 0.12, lambda p: 0.6 * p["theta1"]),
+        ns.AuxiliaryProbeMeasurement("ins", "ins", 1.5, 0.14, lambda p: p["theta1"]),
         ns.AuxiliaryProbeMeasurement("oxy", "oxygen_stoichiometry", 6.0, 0.15, lambda p: 2.0 * p["theta2"]),
     ]
     sbc = ns.run_simulation_based_calibration(

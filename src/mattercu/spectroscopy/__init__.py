@@ -14,6 +14,7 @@ from mattercu.spectroscopy.lswt import (
     UnstableMagneticStateError,
     altermagnetic_magnon_chirality,
 )
+from mattercu.spectroscopy.square_magnon import SquareMagnons, hubbard_magnons, square_magnons
 from mattercu.spectroscopy.two_magnon import compare_pair_to_ed, pair_response
 from mattercu.spectroscopy.scattering import (
     convolve_resolution,
@@ -23,6 +24,9 @@ from mattercu.spectroscopy.scattering import (
 )
 
 __all__ = [
+    "SquareMagnons",
+    "square_magnons",
+    "hubbard_magnons",
     "KPath",
     "square_2d_path",
     "LSWTSolver",

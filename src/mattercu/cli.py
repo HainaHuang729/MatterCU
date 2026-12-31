@@ -994,6 +994,9 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
     )
 
     _xrd_parser(sub)
+    from mattercu.rixs.scan_workflow import add_scan_parser, run_scan
+
+    add_scan_parser(sub)
     _sc_parser(sub)
     _sc3_parser(sub)
     _gqmc_parser(sub)
@@ -1011,6 +1014,9 @@ def main(argv: list[str] | None = None, prog: str = "mattercu") -> int:
         except (ImportError, OSError, ValueError, RuntimeError) as exc:
             parser.error(str(exc))
         return 0
+
+    if args.command == "rixs-scan":
+        return run_scan(args)
 
     if args.command == "sc3":
         return _run_sc3(args)

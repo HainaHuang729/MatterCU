@@ -1,0 +1,6 @@
+scan_id,H,K,L,sample,temperature_k,resolution_mev,series_id
+OD00,0.32,0.0,0.34,OD,30.0,67.0,OD_H0
+OD01,0.35,0.0,0.31,OD,30.0,67.0,OD_H0
+OD02,0.38,0.0,0.29,OD,30.0,67.0,OD_H0
+OD03,0.41,0.0,0.26,OD,30.0,67.0,OD_H0
+OD04,0.44,0.0,0.22,OD,30.0,67.0,OD_H0
