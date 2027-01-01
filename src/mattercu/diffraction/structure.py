@@ -150,8 +150,22 @@ class PowderStructure:
             number = block.find_value(tag)
             if number is not None and gemmi.cif.as_int(number, 0) not in range(1, 231):
                 raise ValueError(f"Invalid space group number in {tag}")
+        for tag in ("_space_group_name_H-M_alt", "_symmetry_space_group_name_H-M"):
+            raw_hm = block.find_value(tag)
+            if raw_hm is None:
+                continue
+            hm_str = gemmi.cif.as_string(raw_hm).strip()
+            if hm_str and gemmi.find_spacegroup_by_name(hm_str) is None:
+                # Normalize standard CIF/pymatgen screw-axis subscripts (e.g. P2_1/c -> P21/c)
+                # before SmallStructure construction only when valid in International Tables.
+                normalized_hm = re.sub(r"([2346])_([1-5])", r"\1\2", hm_str)
+                if (
+                    normalized_hm != hm_str
+                    and gemmi.find_spacegroup_by_name(normalized_hm) is not None
+                ):
+                    block.set_pair(tag, gemmi.cif.quote(normalized_hm))
         crystal = gemmi.make_small_structure_from_block(block)
-        if crystal.spacegroup is None and crystal.spacegroup_number:
+        if crystal.spacegroup is None and (crystal.spacegroup_number or crystal.spacegroup_hm):
             crystal.determine_and_set_spacegroup("n")
         problem = crystal.check_spacegroup()
         if problem:

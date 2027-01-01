@@ -316,3 +316,48 @@ def test_index_cli_supplied_cell_and_incompatible_options(tmp_path, capsys):
     assert cell["rms_error_deg"] < 0.001
     match = cell["assignments"]["matches"][0]
     assert not match["ambiguous"] and match["reflection"]["intensity"] > 0
+
+
+def test_blind_hexagonal_and_hcp_indexing_with_valid_hkl_orbits():
+    # Synthetic HCP lattice: systematic absences when (h+2k)%3==0 and l%2==1.
+    a_true, c_true = 2.95, 4.68
+    h, k, ell = np.indices((5, 5, 7)).reshape(3, -1)
+    valid = (h + k + ell > 0) & ~(((h + 2 * k) % 3 == 0) & (ell % 2 == 1))
+    q_hcp = np.unique(
+        ((4.0 / 3.0) * (h**2 + h * k + k**2) / a_true**2 + ell**2 / c_true**2)[valid]
+    )
+    ideal = _bragg_angles(q_hcp[q_hcp < (2 * sin(radians(45)) / 1.5406) ** 2])
+    noise = np.random.default_rng(123).normal(0, 0.01, len(ideal))
+    obs = ideal + noise
+    cands = index_peaks(
+        obs,
+        two_theta_range=(20, 92),
+        tolerance_deg=0.08,
+        systems=("cubic", "tetragonal", "hexagonal", "hcp"),
+    )
+    best = cands[0]
+    assert best.name == "hcp"
+    assert (best.a, best.b, best.c) == pytest.approx((a_true, a_true, c_true), abs=0.003)
+    assert best.angles_deg == pytest.approx((90.0, 90.0, 120.0))
+    assert best.coverage == 1.0
+    # Verify EVERY signed HKL in every matched line has the exact same hexagonal d-spacing!
+    for m in best.assignments.matches:
+        d_ref = m.reflection.d_spacing
+        for hh, kk, ll in m.reflection.hkls:
+            inv_d2 = (4.0 / 3.0) * (hh * hh + hh * kk + kk * kk) / best.a**2 + ll * ll / best.c**2
+            assert 1.0 / sqrt(inv_d2) == pytest.approx(d_ref, rel=1e-6)
+            assert not ((hh + 2 * kk) % 3 == 0 and ll % 2 == 1)
+
+    # Primitive hexagonal lattice (including 001 / 003 lines forbidden in HCP).
+    a_hex, c_hex = 4.10, 5.60
+    h2, k2, l2 = np.indices((4, 4, 6)).reshape(3, -1)
+    q_hex = np.unique(
+        ((4.0 / 3.0) * (h2**2 + h2 * k2 + k2**2) / a_hex**2 + l2**2 / c_hex**2)[h2 + k2 + l2 > 0]
+    )
+    obs_hex = _bragg_angles(q_hex[q_hex < 0.45])
+    hex_cands = index_peaks(
+        obs_hex, two_theta_range=(10, obs_hex[-1] + 2), tolerance_deg=0.08, systems=("hexagonal", "hcp")
+    )
+    assert hex_cands[0].name == "hexagonal"
+    assert (hex_cands[0].a, hex_cands[0].c) == pytest.approx((a_hex, c_hex), abs=0.003)
+    assert hex_cands[0].angles_deg == pytest.approx((90.0, 90.0, 120.0))

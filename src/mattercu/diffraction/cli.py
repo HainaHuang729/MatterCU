@@ -282,7 +282,7 @@ def _analyze(args):
         else:
             params.update(
                 systems=args.systems
-                or ("cubic", "bcc", "fcc", "diamond", "tetragonal"),
+                or ("cubic", "bcc", "fcc", "diamond", "tetragonal", "hexagonal", "hcp"),
                 a_range=args.a_range or (2, 10),
                 c_range=args.c_range or (2, 15),
             )
@@ -402,7 +402,11 @@ def add_xrd_parser(sub):
     index.add_argument("--separation", type=float, default=0.1, help="Minimum peak separation in degrees.")
     index.add_argument("--zero", type=float, default=0.0, help="Known 2θ shift in degrees.")
     index.add_argument("--tolerance", type=float, default=0.1, help="Assignment tolerance in degrees.")
-    index.add_argument("--systems", nargs="+", choices=("cubic", "bcc", "fcc", "diamond", "tetragonal", "bct"))
+    index.add_argument(
+        "--systems",
+        nargs="+",
+        choices=("cubic", "bcc", "fcc", "diamond", "tetragonal", "bct", "hexagonal", "hcp"),
+    )
     index.add_argument("--a-range", nargs=2, type=float, metavar=("MIN", "MAX"))
     index.add_argument("--c-range", nargs=2, type=float, metavar=("MIN", "MAX"))
     quantify = actions.add_parser("quantify", help="Fit a mixture of candidate crystal structures.")

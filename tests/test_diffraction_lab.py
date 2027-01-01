@@ -296,3 +296,44 @@ def test_calibrated_mixture_command(tmp_path, laboratory, capsys):
         "fluorite"
     ] == pytest.approx(0.55, abs=0.001)
     assert record["phases"][0]["mass_fraction"] == pytest.approx(0.63, abs=0.001)
+
+
+def test_lab_configurable_max_dilation_recovers_perturbed_cell(laboratory):
+    cells, _, _ = laboratory
+    true_cell = cells["fluorite"]
+    perturbed = replace(true_cell, lattice=true_cell.lattice * 0.985)  # -1.5% perturbed start
+    x = np.linspace(20, 110, 4501)
+    y = np.full_like(x, 15.0)
+    for line in powder_reflections(true_cell, wavelength=1.54056, two_theta_range=(18.0, 112.0)):
+        sigma = 0.14 / np.sqrt(8 * np.log(2))
+        y += 8.0 * line.intensity * np.exp(-0.5 * ((x - line.two_theta) / sigma) ** 2) / (
+            np.sqrt(2 * np.pi) * sigma
+        )
+    obs = PowderPattern(x, y, np.sqrt(np.maximum(y, 1.0)))
+    tight = fit_bragg_brentano({"F": perturbed}, obs, wavelength=1.54056)
+    wide = fit_bragg_brentano({"F": perturbed}, obs, wavelength=1.54056, max_dilation=0.025)
+    assert wide.rwp_percent < 0.3 * tight.rwp_percent
+    assert wide.profile_parameters["dilation/F"] == pytest.approx(1.0 / 0.985 - 1.0, abs=0.001)
+    for bad_dil in (0.0, -0.01, 0.08, np.nan):
+        with pytest.raises(ValueError, match="max_dilation"):
+            fit_bragg_brentano({"F": perturbed}, obs, wavelength=1.54056, max_dilation=bad_dil)
+
+
+def test_lab_wide_dilation_keeps_high_angle_support_envelope(laboratory):
+    """At 2theta ~ 120 deg, +3% dilation shifts peaks > 5 deg; support envelope must cover it."""
+    cells, _, _ = laboratory
+    base_cell = cells["fluorite"]
+    dilated_cell = replace(base_cell, lattice=base_cell.lattice * 1.03)
+    x = np.linspace(80.0, 125.0, 2251)
+    y = np.full_like(x, 12.0)
+    for line in powder_reflections(dilated_cell, wavelength=1.54056, two_theta_range=(78.0, 127.0)):
+        sigma = 0.16 / np.sqrt(8 * np.log(2))
+        y += 10.0 * line.intensity * np.exp(-0.5 * ((x - line.two_theta) / sigma) ** 2) / (
+            np.sqrt(2 * np.pi) * sigma
+        )
+    obs = PowderPattern(x, y, np.sqrt(np.maximum(y, 1.0)))
+    fit = fit_bragg_brentano(
+        {"F": base_cell}, obs, wavelength=1.54056, max_dilation=0.04, init_mode="baseline"
+    )
+    assert fit.profile_parameters["dilation/F"] == pytest.approx(0.03, abs=0.001)
+    assert fit.rwp_percent < 5.0

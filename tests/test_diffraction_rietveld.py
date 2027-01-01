@@ -182,3 +182,214 @@ def test_external_rietveld(tmp_path):
     assert not stage["accepted"] and stage["rwp_percent"] < rejected["rwp_percent"]
     assert "occupancy" in stage["reason"]
     assert (tmp_path / "reject" / stage["project"]).is_file()
+
+
+@pytest.mark.skipif(
+    "MATTERCU_GSASII_TESTDATA" not in os.environ, reason="needs GSAS-II tests/testinp"
+)
+def test_prescale_cell_recovers_perturbed_cif_for_gsasii(tmp_path):
+    """Wide-dilation Bragg-Brentano prescaling brings a 1.8%-shifted CIF into GSAS-II's basin."""
+    import gemmi
+
+    root = Path(os.environ["MATTERCU_GSASII_TESTDATA"])
+    src_cif = root / "PbSO4-Wyckoff.cif"
+    doc = gemmi.cif.read_string(src_cif.read_text(encoding="utf-8-sig"))
+    block = doc.sole_block()
+    for tag in ("_cell_length_a", "_cell_length_b", "_cell_length_c"):
+        val = block.find_value(tag)
+        if val is not None:
+            block.set_pair(tag, f"{gemmi.cif.as_number(val) * 1.018:.6f}")
+    vtag = block.find_value("_cell_volume")
+    if vtag is not None:
+        block.set_pair("_cell_volume", f"{gemmi.cif.as_number(vtag) * (1.018**3):.6f}")
+    perturbed = tmp_path / "PbSO4_shifted.cif"
+    perturbed.write_text(doc.as_string(), encoding="utf-8")
+
+    report = refine_rietveld(
+        perturbed,
+        root / "PBSO4.XRA",
+        root / "INST_XRY.PRM",
+        out_dir=tmp_path / "prescaled_fit",
+        data_category="published_experiment",
+        two_theta_range=(16, 110),
+        refine_shift=True,
+        prescale_cell=True,
+    )
+    assert report["prescale"]["applied"] is True
+    assert report["prescale"]["scale_factor"] == pytest.approx(1.0 / 1.018, abs=0.005)
+    assert report["status"] == "completed", report.get("error")
+    cell = CellEstimate.from_rietveld(report, "PbSO4_shifted", reviewed=True)
+    np.testing.assert_allclose(
+        cell.values[:3], [8.48140, 5.39952, 6.96126], atol=0.001
+    )
+
+
+def test_unphysical_short_interatomic_distances_are_rejected():
+    """Symmetry-expanded periodic distance checks reject collapsed covalent/H bonds."""
+    pytest.importorskip("gemmi")
+    base = {
+        "space_group": "P 1",
+        "cell": {
+            "a": 10.0,
+            "b": 10.0,
+            "c": 10.0,
+            "alpha": 90.0,
+            "beta": 90.0,
+            "gamma": 90.0,
+            "volume": 1000.0,
+        },
+        "max_site_occupancy": 1.0,
+        "sites": [
+            {
+                "element": "C",
+                "label": "C1",
+                "multiplicity": 1,
+                "symmetry": "1",
+                "xyz": [0.10, 0.10, 0.10],
+                "occupancy": 1.0,
+                "u_iso": 0.02,
+            },
+            {
+                "element": "C",
+                "label": "C2",
+                "multiplicity": 1,
+                "symmetry": "1",
+                "xyz": [0.25, 0.10, 0.10],  # 1.50 A from C1
+                "occupancy": 1.0,
+                "u_iso": 0.02,
+            },
+            {
+                "element": "H",
+                "label": "H1",
+                "multiplicity": 1,
+                "symmetry": "1",
+                "xyz": [0.10, 0.20, 0.10],  # 1.00 A from C1
+                "occupancy": 1.0,
+                "u_iso": 0.03,
+            },
+        ],
+    }
+    # Valid starting geometry passes.
+    engine._check_structure(deepcopy(base), base)
+
+    # Collapsed non-H bond (1.02 A C-C) must be rejected even with small fractional delta.
+    bad_cc = deepcopy(base)
+    bad_cc["sites"][1]["xyz"] = [0.202, 0.10, 0.10]  # 1.02 A from C1
+    with pytest.raises(ValueError, match="interatomic distance"):
+        engine._check_structure(bad_cc, base)
+
+    # Collapsed H-X bond (0.65 A C-H) must also be rejected.
+    bad_ch = deepcopy(base)
+    bad_ch["sites"][2]["xyz"] = [0.10, 0.165, 0.10]  # 0.65 A from C1
+    with pytest.raises(ValueError, match="interatomic distance"):
+        engine._check_structure(bad_ch, base)
+
+    # Symmetry-generated collision across a glide/inversion image must be caught too.
+    sym_base = {
+        "space_group": "P -1",
+        "cell": {
+            "a": 8.0,
+            "b": 8.0,
+            "c": 8.0,
+            "alpha": 90.0,
+            "beta": 90.0,
+            "gamma": 90.0,
+            "volume": 512.0,
+        },
+        "max_site_occupancy": 1.0,
+        "sites": [
+            {
+                "element": "O",
+                "label": "O1",
+                "multiplicity": 2,
+                "symmetry": "1",
+                "xyz": [0.15, 0.0, 0.0],  # 2.40 A from inversion image (-0.15, 0, 0)
+                "occupancy": 1.0,
+                "u_iso": 0.01,
+            }
+        ],
+    }
+    engine._check_structure(deepcopy(sym_base), sym_base)
+    sym_bad = deepcopy(sym_base)
+    sym_bad["sites"][0]["xyz"] = [0.06, 0.0, 0.0]  # 0.96 A from (-0.06, 0, 0)
+    with pytest.raises(ValueError, match="interatomic distance"):
+        engine._check_structure(sym_bad, sym_base)
+
+    # Oblique triclinic cell with shortest periodic self-image (-2a + b) = 0.837 A
+    # (outside naive [-1, 0, 1]^3 shifts!) must be caught via LLL-reduced search.
+    oblique = {
+        "space_group": "P 1",
+        "cell": {
+            "a": 3.0,
+            "b": 6.0,
+            "c": 8.0,
+            "alpha": 90.0,
+            "beta": 90.0,
+            "gamma": 8.0,
+            "volume": 3.0 * 6.0 * 8.0 * np.sin(np.deg2rad(8.0)),
+        },
+        "max_site_occupancy": 1.0,
+        "sites": [
+            {
+                "element": "Cu",
+                "label": "Cu1",
+                "multiplicity": 1,
+                "symmetry": "1",
+                "xyz": [0.0, 0.0, 0.0],
+                "occupancy": 1.0,
+                "u_iso": 0.01,
+            }
+        ],
+    }
+    with pytest.raises(ValueError, match="interatomic distance"):
+        engine._check_structure(oblique, oblique)
+
+    # Degenerate non-positive-definite cell metric (150 + 150 + 70 = 370 > 360 deg).
+    degen = deepcopy(base)
+    degen["cell"].update({"alpha": 150.0, "beta": 150.0, "gamma": 70.0})
+    with pytest.raises(ValueError, match="Degenerate unit cell metric"):
+        engine._check_structure(degen, degen)
+
+    # Two full-occupancy atoms 1e-5 A apart must be rejected; half-occupied split site allowed.
+    coinc = deepcopy(base)
+    coinc["sites"] = coinc["sites"][:2]
+    coinc["sites"][1]["xyz"] = [0.100001, 0.10, 0.10]  # 1e-5 A away, occ 1.0 + 1.0 = 2.0
+    with pytest.raises(ValueError, match="interatomic distance"):
+        engine._check_structure(coinc, coinc)
+    subst = deepcopy(coinc)
+    subst["sites"][0]["occupancy"] = 0.5
+    subst["sites"][1]["occupancy"] = 0.5
+    engine._check_structure(subst, subst)
+
+    # Origin choice 2 (Fd-3m:2) with 8-fold site at (1/8, 1/8, 1/8) and a=3.0 A has d=1.299 A
+    # (must NOT be mis-expanded as 16-fold origin choice 1 with d=1.061 A!).
+    fd3m2 = {
+        "space_group": "F d -3 m",
+        "cell": {
+            "a": 3.0,
+            "b": 3.0,
+            "c": 3.0,
+            "alpha": 90.0,
+            "beta": 90.0,
+            "gamma": 90.0,
+            "volume": 27.0,
+        },
+        "max_site_occupancy": 1.0,
+        "sites": [
+            {
+                "element": "Si",
+                "label": "Si1",
+                "multiplicity": 8,
+                "symmetry": "-43m",
+                "xyz": [0.125, 0.125, 0.125],
+                "occupancy": 1.0,
+                "u_iso": 0.01,
+            }
+        ],
+    }
+    engine._check_structure(deepcopy(fd3m2), fd3m2)
+
+    # Oxidation state normalization matches across Gemmi & GSAS-II labels.
+    assert engine._element_symbol("Fe3+") == "Fe"
+    assert engine._element_symbol("Fe+3") == "Fe"
+    assert engine._element_symbol("O2-") == "O"

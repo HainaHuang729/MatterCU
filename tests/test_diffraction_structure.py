@@ -140,3 +140,54 @@ def test_cif_no_silent_merging_of_close_split_sites(tmp_path) -> None:
     path.write_text(_CIF.replace("0.25 0.125 0.4 0.8", "0.02 0 0 0.5"))
     with pytest.raises(ValueError, match="Ambiguous symmetry expansion"):
         PowderStructure.from_cif(path)
+
+
+def test_cif_accepts_subscript_underscore_hm_symbols_and_rejects_invalid(tmp_path) -> None:
+    pytest.importorskip("gemmi")
+    p21c = """# data_category: synthetic
+data_p21c_example
+_symmetry_space_group_name_H-M   P2_1/c
+_symmetry_Int_Tables_number      14
+_cell_length_a   5.40
+_cell_length_b   6.20
+_cell_length_c   7.10
+_cell_angle_alpha 90
+_cell_angle_beta  98.5
+_cell_angle_gamma 90
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Si1 Si 0.21 0.14 0.33 1.0 0.006
+"""
+    path = tmp_path / "p21c.cif"
+    path.write_text(p21c)
+    cell = PowderStructure.from_cif(path)
+    assert len(cell.species) == 4
+    assert cell.species == ("Si", "Si", "Si", "Si")
+    assert cell.data_category == "synthetic"
+
+    # Subscript symbol must also parse cleanly when IT number is omitted.
+    no_it = tmp_path / "p21c_no_it.cif"
+    no_it.write_text(p21c.replace("_symmetry_Int_Tables_number      14\n", ""))
+    cell_no_it = PowderStructure.from_cif(no_it)
+    assert len(cell_no_it.species) == 4
+    assert cell_no_it.species == ("Si", "Si", "Si", "Si")
+
+    # Truly invalid underscore symbol must still be rejected.
+    bad = tmp_path / "bad_hm.cif"
+    bad.write_text(p21c.replace("P2_1/c", "P2_1/z"))
+    with pytest.raises(ValueError, match="symmetry"):
+        PowderStructure.from_cif(bad)
+
+    # Mismatched IT number vs H-M symbol must still be rejected.
+    mismatch = tmp_path / "mismatch_hm.cif"
+    mismatch.write_text(
+        p21c.replace("_symmetry_Int_Tables_number      14", "_symmetry_Int_Tables_number      2")
+    )
+    with pytest.raises(ValueError, match="symmetry"):
+        PowderStructure.from_cif(mismatch)

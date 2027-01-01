@@ -38,6 +38,14 @@ from .indexing import (
     index_peaks,
     match_peaks,
 )
+from .peaks import (
+    BroadeningPeak,
+    BroadeningResult,
+    FittedPeak,
+    PeakDeconvolutionResult,
+    analyze_broadening,
+    fit_peaks,
+)
 from .phase_analysis import PhaseEstimate, PhaseMixtureFit, fit_phase_mixture
 from .profile import PowderPattern, simulate_pattern
 from .refinement import FitStage, ProfileFit, fit_profile
@@ -46,6 +54,8 @@ from .structure import PowderStructure
 from .uncertainty import CellEstimate, compare_xrd_constraints
 
 __all__ = [
+    "BroadeningPeak",
+    "BroadeningResult",
     "CalibratedCell",
     "CalibratedComposition",
     "CellCandidate",
@@ -57,7 +67,9 @@ __all__ = [
     "DetectedPeak",
     "FilmReflection",
     "FitStage",
+    "FittedPeak",
     "MetricLine",
+    "PeakDeconvolutionResult",
     "PeakMatch",
     "PeakMatchResult",
     "PhaseCandidateScore",
@@ -72,6 +84,7 @@ __all__ = [
     "WavelengthMatch",
     "XRDHeuristicModels",
     "XRDInitialParams",
+    "analyze_broadening",
     "check_cubic_scale",
     "compare_cells",
     "compare_xrd_constraints",
@@ -80,6 +93,7 @@ __all__ = [
     "estimate_xrd_initial_params",
     "fit_bragg_brentano",
     "fit_film_reflection",
+    "fit_peaks",
     "fit_phase_mixture",
     "fit_profile",
     "group_wavelength_peaks",

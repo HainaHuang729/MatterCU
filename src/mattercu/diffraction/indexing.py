@@ -315,28 +315,48 @@ def compare_cells(
     return _rank(results)
 
 
-_SYSTEMS = ("cubic", "bcc", "fcc", "diamond", "tetragonal", "bct")
+_SYSTEMS = ("cubic", "bcc", "fcc", "diamond", "tetragonal", "bct", "hexagonal", "hcp")
+_HEX_SYSTEMS = frozenset({"hexagonal", "hcp"})
 
 
 def _families(system, limits, max_inv_d):
-    """Group unsigned triples sharing the same coefficients of 1/a² and 1/c²."""
+    """Group unsigned triples sharing the same reciprocal-metric coefficients."""
     a_max, c_max = limits[1, 0], limits[1, -1]
-    shape = tuple(int(v * max_inv_d * (1 + 1e-12)) + 1 for v in (a_max, a_max, c_max))
+    is_hex = system in _HEX_SYSTEMS
+    h_max = int(a_max * max_inv_d * (1 + 1e-12)) + 1
+    c_count = int(c_max * max_inv_d * (1 + 1e-12)) + 1
+    shape = (h_max, h_max, c_count)
     if prod(shape) > 200_000:
         raise ValueError("Index search too large. Reduce the cell bounds or angular range.")
     families = {}
-    for h, k, ell in product(*(range(n) for n in shape)):
-        total = h + k + ell
-        if total == 0 or (system in ("bcc", "bct") and total % 2):
-            continue
-        if system in ("fcc", "diamond") and not (h % 2 == k % 2 == ell % 2):
-            continue
-        if system == "diamond" and total % 4 == 2:
-            continue  # even FCC reflections with h+k+l = 4n+2
-        if (h * h + k * k) / a_max**2 + ell**2 / c_max**2 > max_inv_d**2 * (1 + 1e-12):
-            continue
-        coeff = (h * h + k * k, ell * ell) if limits.shape[1] == 2 else (h * h + k * k + ell * ell,)
-        families.setdefault(coeff, []).append((h, k, ell))
+    if is_hex:
+        for h in range(h_max):
+            for k in range(h + 1):
+                hk = h * h + h * k + k * k
+                base = (4.0 / 3.0) * hk / a_max**2
+                if base > max_inv_d**2 * (1 + 1e-12):
+                    break
+                for ell in range(c_count):
+                    if h + k + ell == 0:
+                        continue
+                    if system == "hcp" and (h + 2 * k) % 3 == 0 and ell % 2 == 1:
+                        continue
+                    if base + ell**2 / c_max**2 > max_inv_d**2 * (1 + 1e-12):
+                        break
+                    families.setdefault((hk, ell * ell), []).append((h, k, ell))
+    else:
+        for h, k, ell in product(*(range(n) for n in shape)):
+            total = h + k + ell
+            if total == 0 or (system in ("bcc", "bct") and total % 2):
+                continue
+            if system in ("fcc", "diamond") and not (h % 2 == k % 2 == ell % 2):
+                continue
+            if system == "diamond" and total % 4 == 2:
+                continue  # even FCC reflections with h+k+l = 4n+2
+            if (h * h + k * k) / a_max**2 + ell**2 / c_max**2 > max_inv_d**2 * (1 + 1e-12):
+                continue
+            coeff = (h * h + k * k, ell * ell) if limits.shape[1] == 2 else (h * h + k * k + ell * ell,)
+            families.setdefault(coeff, []).append((h, k, ell))
     if len(families) > 2048:
         raise ValueError("Too many line families. Reduce the cell bounds or angular range.")
     return np.asarray(list(families), dtype=float), list(families.values())
@@ -424,14 +444,40 @@ def _refine_metric(seed, terms, bounds, angles, window, wavelength, tolerance):
     return metric
 
 
-def _metric_lines(terms, families, metric, window, wavelength):
+def _hex_hk_orbit(h: int, k: int) -> set[tuple[int, int]]:
+    """Return the exact 6-fold + mirror in-plane hexagonal orbit preserving h² + hk + k²."""
+    pairs = {
+        (h, k),
+        (-k, h + k),
+        (-h - k, h),
+        (-h, -k),
+        (k, -h - k),
+        (h + k, -h),
+        (k, h),
+        (-h, h + k),
+        (-h - k, k),
+        (-k, -h),
+        (h, -h - k),
+        (h + k, -k),
+    }
+    return pairs
+
+
+def _metric_lines(terms, families, metric, window, wavelength, *, hexagonal: bool = False):
     positions, indices, groups = _lines(terms, metric, window, wavelength)
     lines = []
     for angle, idx, group in zip(positions, indices, groups):
-        signed = []
+        signed: set[tuple[int, int, int]] = set()
         for family in group:
-            for hkl in families[family]:
-                signed.extend(product(*[(-v, v) if v else (0,) for v in hkl]))
+            for h, k, ell in families[family]:
+                l_vals = (-ell, ell) if ell else (0,)
+                if hexagonal:
+                    for hh, kk in _hex_hk_orbit(h, k):
+                        for ll in l_vals:
+                            signed.add((hh, kk, ll))
+                else:
+                    for hkl in product(*[(-v, v) if v else (0,) for v in (h, k, ell)]):
+                        signed.add(hkl)
         lines.append(MetricLine(float(angle), 1 / sqrt(terms[idx] @ metric), tuple(sorted(signed))))
     return lines
 
@@ -445,15 +491,16 @@ def index_peaks(
     zero_deg: float = 0.0,
     a_range: tuple[float, float] = (2.0, 10.0),
     c_range: tuple[float, float] = (2.0, 15.0),
-    systems: Iterable[str] = ("cubic", "bcc", "fcc", "diamond", "tetragonal"),
+    systems: Iterable[str] = ("cubic", "bcc", "fcc", "diamond", "tetragonal", "hexagonal", "hcp"),
     max_results: int = 5,
 ) -> tuple[CellCandidate, ...]:
-    """Propose bounded cubic or tetragonal cells without a supplied structure.
+    """Propose bounded cubic, tetragonal, or hexagonal cells without a supplied structure.
 
     Input angles and scan limits are measured 2θ. At least three distinct
-    observations are required for cubic candidates and four for tetragonal.
-    The optional bct filter models body centering. See diffraction_indexing.md
-    for seed limits and score assumptions. An empty tuple means no admissible
+    observations are required for cubic candidates and four for tetragonal or
+    hexagonal. Optional bct and hcp filters model body-centered tetragonal and
+    hexagonal close-packed systematic absences. See diffraction_indexing.md for
+    seed limits and score assumptions. An empty tuple means no admissible
     candidate was found by this search. Results do not establish space group,
     phase identity, atomic coordinates, or uniqueness.
     """
@@ -478,9 +525,13 @@ def index_peaks(
     max_inv_d = 2 * np.sin(np.radians(window[1] / 2)) / wavelength
     results = []
     for system in systems:
-        dimensions = 2 if system in ("tetragonal", "bct") else 1
+        is_hex = system in _HEX_SYSTEMS
+        dimensions = 2 if (system in ("tetragonal", "bct") or is_hex) else 1
         limits = ranges[:, :dimensions]
         bounds = 1 / limits[::-1] ** 2
+        if is_hex:
+            bounds = bounds.copy()
+            bounds[:, 0] *= 4.0 / 3.0
         terms, families = _families(system, limits, max_inv_d)
         if len(terms) < dimensions + 2 or len(angles) < dimensions + 2:
             continue
@@ -491,12 +542,19 @@ def index_peaks(
             if metric is None or any(np.allclose(metric, prev, rtol=1e-5, atol=0) for prev in seen):
                 continue
             seen.append(metric)
-            lines = _metric_lines(terms, families, metric, window, wavelength)
+            lines = _metric_lines(terms, families, metric, window, wavelength, hexagonal=is_hex)
             pairs = match_peaks(obs, lines, tolerance_deg=tolerance_deg, zero_deg=zero_deg)
             if len(pairs.matches) < dimensions + 2:
                 continue
-            lengths = 1 / np.sqrt(metric[[0, 0, -1]])
-            item = _candidate(system, lengths, (90, 90, 90), pairs)
+            if is_hex:
+                a_len = sqrt(4.0 / (3.0 * float(metric[0])))
+                c_len = 1.0 / sqrt(float(metric[1]))
+                lengths = (a_len, a_len, c_len)
+                angles_deg = (90.0, 90.0, 120.0)
+            else:
+                lengths = tuple(1 / np.sqrt(metric[[0, 0, -1]]))
+                angles_deg = (90.0, 90.0, 90.0)
+            item = _candidate(system, lengths, angles_deg, pairs)
             if np.any(np.isclose(metric, bounds, atol=0, rtol=1e-6)):
                 item = replace(item, warnings=(*item.warnings, "bound_limited"))
             results.append(item)

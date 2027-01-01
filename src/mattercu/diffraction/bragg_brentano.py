@@ -35,10 +35,24 @@ def _response_id(instrument, candidates, settings, x, weighted):
     return digest.hexdigest()
 
 
-def _design(candidates, x, wavelengths, mono):
-    # Fix support before optimization. No wraparound or normalization at grid edges.
+def _design(candidates, x, wavelengths, mono, max_dilation=0.002):
+    # Fix support before optimization. Preserve exact ±4° window for default tight
+    # dilation (<=0.002), and expand envelope for wide-dilation fits so high-angle
+    # shifted peaks stay inside their grid support.
     pad = 4.0
-    limits = max(0.0, x[0] - pad), x[-1] + pad
+    dil = float(max_dilation)
+    if dil > 0.002:
+        lo_sin = max(0.0, (1.0 - dil) * float(np.sin(np.deg2rad(max(0.0, x[0] - pad) / 2.0))))
+        hi_sin = min(
+            1.0 - 1e-9,
+            (1.0 + dil) * float(np.sin(np.deg2rad(min(179.9, x[-1] + pad) / 2.0))),
+        )
+        limits = (
+            float(np.rad2deg(2.0 * np.arcsin(lo_sin))),
+            float(np.rad2deg(2.0 * np.arcsin(hi_sin))),
+        )
+    else:
+        limits = max(0.0, x[0] - pad), x[-1] + pad
     table = []
     for j, cell in enumerate(candidates.values()):
         for role, wave in enumerate(wavelengths):
@@ -58,7 +72,12 @@ def _design(candidates, x, wavelengths, mono):
     phase, line_type = phase.astype(int), line_type.astype(int)
     theta = np.deg2rad(angle / 2)
     tangent, sine = np.tan(theta), np.sin(theta)
-    lo, hi = x.searchsorted([angle - pad, angle + pad])
+    if dil > 0.002:
+        angle_lo = np.rad2deg(2.0 * np.arcsin(np.minimum(sine / (1.0 + dil), 1.0 - 1e-12)))
+        angle_hi = np.rad2deg(2.0 * np.arcsin(np.minimum(sine / (1.0 - dil), 1.0 - 1e-12)))
+        lo, hi = x.searchsorted([angle_lo - pad, angle_hi + pad])
+    else:
+        lo, hi = x.searchsorted([angle - pad, angle + pad])
     size = hi - lo
     if size.sum() > 2_000_000:
         raise ValueError(
@@ -74,13 +93,16 @@ def _design(candidates, x, wavelengths, mono):
         zero, displacement, slope, intercept, skew0, skew1 = p[:6]
         ratio = np.r_[1.0, p[7 : -4 * n]]
         floors, eta, b, strain = np.split(p[-4 * n :], 4)
+        arg = sine / (1 + strain[phase])
+        reachable = arg < 1.0 - 1e-12
         strength = area * ratio[line_type] / ratio.sum() * np.exp(-2 * s2 * b[phase])
+        strength = np.where(reachable, strength, 0.0)
         if primary_only:
             strength[line_type != 0] = 0.0
         center = (
             zero
             + displacement * np.cos(theta)
-            + np.rad2deg(2 * np.arcsin(sine / (1 + strain[phase])))
+            + np.rad2deg(2 * np.arcsin(np.minimum(arg, 1.0 - 1e-12)))
         )
         fwhm = np.hypot(slope * tangent - intercept, floors[phase])
         skew = np.clip(skew0 + skew1 / tangent, -0.5, 0.5)
@@ -118,6 +140,7 @@ def fit_bragg_brentano(
     monochromator_two_theta_deg: float = 0.0,
     fwhm_deg: float = 0.115,
     background_degree: int = 6,
+    max_dilation: float = 0.002,
     instrument_id: str | None = None,
     init_mode: str = "baseline",
 ) -> PhaseMixtureFit:
@@ -129,8 +152,9 @@ def fit_bragg_brentano(
     and acquisition ID to enable separate standard-based response calibration.
 
     Each phase has a width floor, mixing fraction, extra isotropic B and small
-    isotropic dilation. The latter updates angles and volume only. This is
-    a profile approximation, not a refinement of the atomic sites.
+    isotropic dilation bounded by ±max_dilation (default ±0.002, up to 0.05).
+    The latter updates angles and volume only. This is a profile approximation,
+    not a refinement of the atomic sites.
     """
     names = tuple(candidates)
     n = len(names)
@@ -138,6 +162,8 @@ def fit_bragg_brentano(
         raise ValueError("Supply at least one named candidate structure")
     if not isinstance(background_degree, int) or not 0 <= background_degree <= 6:
         raise ValueError("background_degree must be an integer from 0 to 6")
+    if not np.isfinite(max_dilation) or not 0.0 < max_dilation <= 0.05:
+        raise ValueError("max_dilation must be in (0, 0.05]")
     if not 0.5 <= wavelength <= 3:
         raise ValueError("Expected laboratory wavelength in [0.5, 3] Å")
     if init_mode not in ("baseline", "heuristic", "safe_heuristic"):
@@ -184,11 +210,12 @@ def fit_bragg_brentano(
         start.append(0.001)
         lower.append(0.0)
         upper.append(0.02)
+    dil_bound = float(max_dilation)
     for label, init, lo, hi in [
         ("floor_deg", fwhm_deg, low, 0.45),
         ("lorentz_fraction", 0.5, 0.0, 1.0),
         ("extra_b_a2", 0.4, 0.0, 2.0),
-        ("dilation", 0.0, -0.002, 0.002),
+        ("dilation", 0.0, -dil_bound, dil_bound),
     ]:
         labels.extend(f"{label}/{name}" for name in names)
         start.extend([init] * n)
@@ -204,11 +231,13 @@ def fit_bragg_brentano(
         background_degree,
         float(fwhm_deg),
     )
+    if dil_bound != 0.002:
+        settings = (*settings, dil_bound)
     response = _response_id(
         instrument_id, candidates, settings, x, observed.sigma is not None
     )
     scan = sha256(y.astype("<f8").tobytes()).hexdigest()
-    curves = _design(candidates, x, waves, monochromator_two_theta_deg)
+    curves = _design(candidates, x, waves, monochromator_two_theta_deg, max_dilation=dil_bound)
     cheb = np.polynomial.chebyshev.chebvander(
         2 * (x - x[0]) / np.ptp(x) - 1, background_degree
     )
@@ -227,6 +256,17 @@ def fit_bragg_brentano(
             raise ValueError("Indistinguishable candidate structures")
     def _baseline_start() -> list[float]:
         cand = list(start)
+        if dil_bound > 0.002:
+            # Coarse shared-dilation search (0.001 step ≈ 0.08° shift) prevents non-overlapping
+            # peaks from stalling local gradient descent when cells are perturbed beyond ±0.2%.
+            n_grid = max(19, int(round(dil_bound / 0.001)) * 2 + 1)
+            best_dil = float(
+                min(
+                    np.linspace(-0.95 * dil_bound, 0.95 * dil_bound, n_grid),
+                    key=lambda d: np.linalg.norm(objective(np.array([*cand[:-n], *([d] * n)]))),
+                )
+            )
+            cand[-n:] = [best_dil] * n
         cand[0] = float(
             min(
                 np.linspace(-0.24, 0.24, 13),
@@ -269,7 +309,7 @@ def fit_bragg_brentano(
 
     solve_kw = {
         "bounds": (lower, upper),
-        "max_nfev": 80,
+        "max_nfev": 120 if dil_bound > 0.002 else 80,
         "x_scale": "jac",
         "ftol": 1e-8,
         "gtol": 1e-11,
