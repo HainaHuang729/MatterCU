@@ -207,21 +207,19 @@ def _parse_gsas_icons_fields(line: str, tag_end: int, rest: str) -> list[float |
     """Parse GSAS-I ICONS using exact Fortran columns (3F10, I10, F10, I5, F10)."""
     if tag_end == 12:
         raw = line.rstrip("\r\n")
-        straddles = False
-        for k in (22, 32, 42, 52, 62, 67, 77):
-            if k < len(raw) and not raw[k - 1].isspace() and not raw[k].isspace():
-                straddles = True
-                break
-        if not straddles and not raw[77:].strip():
+        if len(raw) >= 22 and not raw[77:].strip():
             slots: list[float | None] = []
             fixed_ok = True
-            for lo, hi in _ICONS_SLICES:
+            for idx, (lo, hi) in enumerate(_ICONS_SLICES):
                 chunk = raw[lo:hi]
                 stripped = chunk.strip()
                 if not stripped:
                     slots.append(None)
                     continue
                 if len(stripped.split()) != 1:
+                    fixed_ok = False
+                    break
+                if idx == 5 and re.fullmatch(r"[+-]?\d+", stripped) is None:
                     fixed_ok = False
                     break
                 try:
@@ -233,7 +231,7 @@ def _parse_gsas_icons_fields(line: str, tag_end: int, rest: str) -> list[float |
                     fixed_ok = False
                     break
                 slots.append(val)
-            if fixed_ok and any(v is not None for v in slots):
+            if fixed_ok and slots[0] is not None and slots[0] > 0.0:
                 return slots
 
     vals: list[float | None] = []
@@ -266,6 +264,29 @@ def _parse_gsas_prm(text: str) -> InstrumentParams:
                 break
         return out
 
+    def _record_prcf(fam: str, role: str, vals: list[float]) -> None:
+        nonlocal prcf_family, prcf_hdr, prcf_c1, prcf_c2, saw_prcf_hdr
+        if prcf_family is None:
+            prcf_family = fam
+        elif prcf_family != fam:
+            raise ValueError(
+                "Ambiguous GSAS-I PRCF profile records: cannot mix numbered "
+                "PRCF1/PRCF11/PRCF12 with alternate PRCF/PRCF 1/PRCF 2"
+            )
+        if role == "hdr":
+            if saw_prcf_hdr:
+                raise ValueError("Duplicate GSAS-I PRCF record: profile header")
+            saw_prcf_hdr = True
+            prcf_hdr = vals
+        elif role == "c1":
+            if prcf_c1 is not None:
+                raise ValueError("Duplicate GSAS-I PRCF record: coefficient record 1")
+            prcf_c1 = vals
+        else:
+            if prcf_c2 is not None:
+                raise ValueError("Duplicate GSAS-I PRCF record: coefficient record 2")
+            prcf_c2 = vals
+
     for line in text.splitlines():
         gmatch = _INS_GLOBAL_RE.match(line)
         if gmatch:
@@ -292,21 +313,7 @@ def _parse_gsas_prm(text: str) -> InstrumentParams:
                 elif bank_num != chosen_bank:
                     continue
                 fam, role = _PRCF_KEY_MAP[key6]
-                if prcf_family is None:
-                    prcf_family = fam
-                elif prcf_family != fam:
-                    raise ValueError(
-                        "Ambiguous GSAS-I PRCF profile records: cannot mix numbered "
-                        "PRCF1/PRCF11/PRCF12 with alternate PRCF/PRCF 1/PRCF 2"
-                    )
-                vals = _parse_floats(line[12:])
-                if role == "hdr":
-                    saw_prcf_hdr = True
-                    prcf_hdr = vals
-                elif role == "c1":
-                    prcf_c1 = vals
-                else:
-                    prcf_c2 = vals
+                _record_prcf(fam, role, _parse_floats(line[12:]))
                 continue
 
         match = _INS_RE.match(line)
@@ -352,20 +359,7 @@ def _parse_gsas_prm(text: str) -> InstrumentParams:
                 fam, role = "alternate", "hdr"
             else:
                 raise ValueError(f"Ambiguous GSAS-I PRCF record tag: {raw_tag!r}")
-            if prcf_family is None:
-                prcf_family = fam
-            elif prcf_family != fam:
-                raise ValueError(
-                    "Ambiguous GSAS-I PRCF profile records: cannot mix numbered "
-                    "PRCF1/PRCF11/PRCF12 with alternate PRCF/PRCF 1/PRCF 2"
-                )
-            if role == "hdr":
-                saw_prcf_hdr = True
-                prcf_hdr = vals
-            elif role == "c1":
-                prcf_c1 = vals
-            else:
-                prcf_c2 = vals
+            _record_prcf(fam, role, vals)
 
     if has_irad0 and (htype is None or not htype.startswith("PXC")):
         raise ValueError(
@@ -410,6 +404,9 @@ def _parse_gsas_prm(text: str) -> InstrumentParams:
         sec_wav = lam2
         sec_ratio = ratio
 
+    has_any_prcf = saw_prcf_hdr or prcf_c1 is not None or prcf_c2 is not None
+    if has_any_prcf and not saw_prcf_hdr:
+        raise ValueError("Missing GSAS-I PRCF profile header before coefficient records")
     if saw_prcf_hdr:
         if not prcf_hdr:
             raise ValueError("Incomplete GSAS-I PRCF profile header")
@@ -420,11 +417,10 @@ def _parse_gsas_prm(text: str) -> InstrumentParams:
     if ptype not in {2, 3}:
         raise ValueError(f"Unsupported GSAS-I CW profile function type: {ptype}")
 
-    has_any_prcf = saw_prcf_hdr or prcf_c1 is not None or prcf_c2 is not None
     if has_any_prcf:
         if prcf_c1 is None or prcf_c2 is None:
             raise ValueError(
-                "Incomplete GSAS-I PRCF profile definition: both coefficient records are required"
+                "Incomplete GSAS-I PRCF profile records: both coefficient records are required"
             )
         if ptype == 3:
             if len(prcf_c1) < 3 or len(prcf_c2) < 4:
@@ -1515,10 +1511,10 @@ def _prescale_cell_isotropic(
 ) -> AsymmetricCrystal:
     if max_dilation <= 0.0:
         return crystal
-    # Expand reciprocal search bounds to cover the entire dilation interval.
+    # Expand reciprocal search bounds without clipping at 3.99 on the reference cell.
     g_min, g_max, _ = _search_g_limits(x, instrument)
-    g_lo = g_min * (1.0 - max_dilation)
-    g_hi = min(g_max * (1.0 + max_dilation), 3.99)
+    g_lo = max(1e-4, g_min * (1.0 - max_dilation))
+    g_hi = g_max * (1.0 + max_dilation) * 1.02
     ps = crystal.expand_to_powder_structure()
     coeffs, site_idx = _it92_coefficients(ps.species)
     hkls, lengths = _friedel_pairs(ps.lattice, g_lo, g_hi)
@@ -1555,8 +1551,9 @@ def _prescale_cell_isotropic(
         inv_2s2 = 0.5 / (sigma_deg * sigma_deg)
         rad = 4.0 * sigma_deg
         for dil in dilations:
-            sin_t = g_ref * (0.5 * wav / (1.0 + float(dil)))
-            valid = (sin_t > 0.0) & (sin_t < 1.0 - 1e-12)
+            g_trial = g_ref / (1.0 + float(dil))
+            sin_t = g_trial * (0.5 * wav)
+            valid = (g_trial < 4.0 - 1e-9) & (sin_t > 0.0) & (sin_t < 1.0 - 1e-12)
             if not np.any(valid):
                 continue
             tth = np.rad2deg(2.0 * np.arcsin(sin_t[valid])) + zero
@@ -1874,8 +1871,18 @@ def run_le_bail(
     denom_w0 = float(np.sum((y_obs / sigma) ** 2))
     if not np.all(np.isfinite(y_obs)) or np.all(y_obs <= 0.0) or not math.isfinite(denom_w0) or denom_w0 <= 0.0:
         raise ValueError("Undefined Rwp: zero or nonfinite observed intensity norm")
-    if background_terms > 0 and float(np.ptp(y_obs)) <= 0.0:
-        raise ValueError("Observed pattern is constant with no Bragg peaks above background")
+    bg_basis = _chebyshev_basis(x, background_terms)
+    bg_only: np.ndarray | None = None
+    chi2_bg: float | None = None
+    if background_terms > 0:
+        if float(np.ptp(y_obs)) <= 0.0:
+            raise ValueError("Observed pattern is constant with no Bragg peaks above background")
+        bg_only, _ = _solve_linear_background(bg_basis, y_obs, np.zeros_like(y_obs), sigma)
+        chi2_bg = float(np.sum(((y_obs - bg_only) / sigma) ** 2))
+        if chi2_bg <= 1e-12 * max(denom_w0, 1.0):
+            raise ValueError(
+                "Observed pattern is fully explained by background with no Bragg signal"
+            )
 
     cur_crys = crystal
     cur_inst = inst
@@ -1897,7 +1904,6 @@ def run_le_bail(
             cur_crys, x, y_obs, cur_inst, max_dilation=max_prescale_dilation
         )
 
-    bg_basis = _chebyshev_basis(x, background_terms)
     bg = (
         np.zeros_like(y_obs)
         if background_terms == 0
@@ -2184,6 +2190,29 @@ def run_le_bail(
             contrib_tths.append(np.rad2deg(2.0 * np.arcsin(st_c[v_c])))
     _validate_contributing_profile(x, cur_inst, contrib_tths, min_hg2=_MIN_HG2_DEFAULT)
 
+    # Filter out reflection groups with zero profile support on the observed grid
+    # so unsupported tail-pad groups are neither reported nor counted in GoF.
+    _, sup_gids, sup_vals = _build_lebail_support(
+        x, hkls, group_ids, group_mults, final_lat, cur_inst, components
+    )
+    n_raw_groups = len(group_mults)
+    sup_sum = np.bincount(sup_gids, weights=sup_vals, minlength=n_raw_groups)
+    supported_mask = sup_sum > 0.0
+    if not np.any(supported_mask):
+        raise ValueError("No allowed reflections fall inside the scan window")
+    if not np.all(supported_mask):
+        old_to_new = np.full(n_raw_groups, -1, dtype=int)
+        old_to_new[supported_mask] = np.arange(
+            int(np.count_nonzero(supported_mask)), dtype=int
+        )
+        keep_hkl = supported_mask[group_ids]
+        hkls = hkls[keep_hkl]
+        final_lengths = final_lengths[keep_hkl]
+        group_ids = old_to_new[group_ids[keep_hkl]]
+        group_mults = group_mults[supported_mask]
+        if intensities is not None:
+            intensities = intensities[supported_mask]
+
     if not outer_converged:
         warnings.append("max_iter_reached")
     if not converged_all:
@@ -2195,9 +2224,14 @@ def run_le_bail(
     y_calc = y_bragg + bg
     resid = y_obs - y_calc
     final_intensities = intensities if intensities is not None else np.empty(0, dtype=float)
-    if background_terms > 0:
-        max_bragg_snr = float(np.max(y_bragg / sigma))
-        if max_bragg_snr < 3.0 or bool(np.all(final_intensities <= 1e-12)):
+    if background_terms > 0 and bg_only is not None and chi2_bg is not None:
+        chi2_fit = float(np.sum((resid / sigma) ** 2))
+        max_obs_above_bg_snr = float(np.max((y_obs - bg_only) / sigma))
+        if (
+            max_obs_above_bg_snr < 3.0
+            or (chi2_bg - chi2_fit) < 25.0
+            or bool(np.all(final_intensities <= 1e-12))
+        ):
             warnings.append("no_bragg_signal")
     n_extracted_groups = int(len(final_intensities))
     n_params = (
@@ -2963,7 +2997,7 @@ def _compute_cov_from_jac(
         s2 = float(np.sum(r_w * r_w)) / dof
     if not math.isfinite(s2) or s2 < 0.0:
         raise ValueError("Nonfinite residual variance")
-    s2_eff = 1.0 if s2 <= 1e-30 else s2
+    s2_eff = max(float(s2), 1.0)
     col_norm = np.linalg.norm(jac_phys, axis=0)
     safe_norm = np.where(col_norm > 1e-30, col_norm, 1.0)
     jac_norm = jac_phys / safe_norm[None, :]
@@ -3699,6 +3733,7 @@ def refine_rietveld_native(
         for i, name in enumerate(sequence):
             stage: dict[str, Any] = {"name": name, "accepted": False}
             report["stages"].append(stage)
+            bragg_failed = False
             try:
                 if name == "initial":
                     y_calc, y_bg, _, init_line_tths = _eval_fresh_per_phase(
@@ -4338,6 +4373,7 @@ def refine_rietveld_native(
                 )
                 if name == "scale_background":
                     if chi2_bg <= 1e-12 * max(denom_w0, 1.0):
+                        bragg_failed = True
                         raise ValueError(
                             "No statistically significant Bragg signal above background "
                             "(background-only model explains observations)"
@@ -4348,29 +4384,36 @@ def refine_rietveld_native(
                     n_bragg_params = max(n_vars - n_bg, 0)
                     max_bragg_snr = float(np.max((y_calc - y_bg) * inv_sig))
                     phase_snrs = [float(np.max(yb * inv_sig)) for yb in y_bragg_phases]
-                    s2_stage = chi2_fit / max(len(x) - n_vars, 1)
+                    obs_bragg_channels = int(
+                        np.count_nonzero(
+                            ((y_obs - y_bg) * inv_sig >= 3.0)
+                            & ((y_calc - y_bg) * inv_sig >= 2.0)
+                        )
+                    )
                     low_scale_sig = False
-                    if s2_stage > 1e-12:
-                        for j, p in enumerate(phase_names):
-                            sc_sd = math.sqrt(
-                                max(
-                                    float(cov_phys[scale_var_indices[p], scale_var_indices[p]]),
-                                    0.0,
-                                )
+                    for j, p in enumerate(phase_names):
+                        sc_sd = math.sqrt(
+                            max(
+                                float(cov_phys[scale_var_indices[p], scale_var_indices[p]]),
+                                0.0,
                             )
-                            if sc_sd > 0.0 and float(trial_scales[j]) / sc_sd < 3.0:
-                                low_scale_sig = True
-                                break
+                        )
+                        if sc_sd <= 0.0 or float(trial_scales[j]) / sc_sd < 3.0:
+                            low_scale_sig = True
+                            break
                     if (
                         max_bragg_snr < 5.0
                         or delta_chi2 < max(25.0, 5.0 * n_bragg_params)
                         or any(psnr < 3.0 for psnr in phase_snrs)
+                        or obs_bragg_channels < 2
                         or low_scale_sig
                     ):
+                        bragg_failed = True
                         raise ValueError(
                             "No statistically significant Bragg signal above background "
                             f"(max_snr={max_bragg_snr:.2f}, delta_chi2={delta_chi2:.2f}, "
-                            f"min_phase_snr={min(phase_snrs, default=0.0):.2f})"
+                            f"min_phase_snr={min(phase_snrs, default=0.0):.2f}, "
+                            f"obs_bragg_channels={obs_bragg_channels})"
                         )
 
                 if not math.isfinite(rwp) or rwp < 0.0 or not math.isfinite(gof):
@@ -4439,7 +4482,11 @@ def refine_rietveld_native(
                 reason = f"{type(exc).__name__}: {exc}"
                 stage["accepted"] = False
                 stage["reason"] = reason
-                if not rollback_on_reject or name in {"scale_background", "cell"}:
+                if (
+                    not rollback_on_reject
+                    or bragg_failed
+                    or name in {"scale_background", "cell", "profile"}
+                ):
                     report.update(
                         status="incomplete" if report.get("last_accepted") else "failed",
                         error=reason,
@@ -4456,7 +4503,7 @@ def refine_rietveld_native(
                 _write_summary(out, report)
 
         # Finalize report from last accepted state
-        if cur_cell_estimates and {"scale_background", "cell"}.issubset(accepted_stages):
+        if cur_cell_estimates and {"scale_background", "cell", "profile"}.issubset(accepted_stages):
             wf, wfsd = _hill_howard_qpa(
                 phase_names,
                 cur_crystals,

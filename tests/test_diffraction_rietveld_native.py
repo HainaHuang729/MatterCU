@@ -224,6 +224,7 @@ def test_read_instrument_params_gsas1_prm_doublet_and_synchrotron(tmp_path: Path
                 "INS   HTYPE   PXCR",
                 "INS  1 ICONS  0.408000  0.000000      0.50      0.00      0.99    0      0.00",
                 "INS  1 DETAZM   90.0",
+                "INS  1PRCF1   2  15  0.001",
                 "INS  1PRCF11  1.500E+00 -2.000E-01  8.000E-01  6.000E-01",
                 "INS  1PRCF12  3.000E-01",
             ]
@@ -3443,3 +3444,186 @@ Ni1 Ni 0.0 0.0 0.0 1.0 0.005
     cov_nl, sing_nl, _, _ = _compute_cov_from_jac(jac_nl, np.zeros(3), 3, 2, ["a", "b"])
     assert sing_nl == 0
     assert np.all(np.diag(cov_nl) > 0.0)
+
+
+def test_gpt_round3_closure_regressions(tmp_path: Path) -> None:
+    from mattercu.diffraction.rietveld_native import (
+        _compute_cov_from_jac,
+        _prescale_cell_isotropic,
+    )
+
+    # --- 1. C5 + Smooth Covariance: max(s2, 1.0) continuity & overlapping 2-phase Cu rejection ---
+    jac = np.array([[1.0, 0.2], [0.0, 2.0], [1.0, 1.0]], dtype=float)
+    dof = 1
+    cov_by_s2: dict[float, np.ndarray] = {}
+    for s2_val in (0.0, 1e-30, 1.01e-30, 0.5, 1.0, 2.0):
+        r_w = np.array([math.sqrt(s2_val * dof), 0.0, 0.0], dtype=float)
+        cov_s, sing_s, _, _ = _compute_cov_from_jac(jac, r_w, 3, 2, ["a", "b"])
+        assert sing_s == 0
+        cov_by_s2[s2_val] = cov_s
+    for s2_val in (0.0, 1e-30, 1.01e-30, 0.5):
+        np.testing.assert_allclose(cov_by_s2[s2_val], cov_by_s2[1.0], rtol=1e-12, atol=1e-15)
+    np.testing.assert_allclose(cov_by_s2[2.0], 2.0 * cov_by_s2[1.0], rtol=1e-12, atol=1e-15)
+
+    cu1_cif = _cu_cif(tmp_path, a=3.615, name="cu_ov1.cif")
+    cu2_cif = _cu_cif(tmp_path, a=3.616, name="cu_ov2.cif")
+    cu1 = AsymmetricCrystal.from_cif(cu1_cif)
+    cu2 = AsymmetricCrystal.from_cif(cu2_cif)
+    x_ov = np.linspace(35.0, 95.0, 1201)
+    inst_ov = InstrumentParams(wavelength=1.5406, x_deg=0.04, y_deg=0.02)
+    y_ov1 = simulate_rietveld_pattern(cu1, x_ov, inst_ov, scale=0.00015).intensity
+    y_ov2 = simulate_rietveld_pattern(cu2, x_ov, inst_ov, scale=0.00015).intensity
+    pat_ov = PowderPattern(
+        x_ov,
+        100.0 + y_ov1 + y_ov2,
+        sigma=np.full_like(x_ov, 10.0),
+        data_category="synthetic",
+    )
+    rep_ov = refine_rietveld_native(
+        {"cu1": cu1_cif, "cu2": cu2_cif},
+        pat_ov,
+        inst_ov,
+        out_dir=tmp_path / "out_r3_overlap",
+        background_degree=1,
+        rollback_on_reject=True,
+    )
+    assert rep_ov["status"] != "completed"
+    assert rep_ov["cell_estimates"] == {}
+    assert "bragg" in rep_ov.get("error", "").lower()
+
+    # --- 2. SF-1: fixed-width ICONS with completely occupied 10-char ratio ---
+    for ratio_str, ratio_val in (("0.51234567", 0.51234567), ("1.00000000", 1.0)):
+        p_ic = tmp_path / f"icons_full_{ratio_str}.prm"
+        p_ic.write_text(
+            f"INS   HTYPE   PXCR\n"
+            f"INS  1 ICONS  1.540500  1.544300       0.0                 0.7    0{ratio_str}\n",
+            encoding="utf-8",
+        )
+        inst_ic = read_instrument_params(p_ic)
+        assert inst_ic.polarization == pytest.approx(0.7)
+        assert inst_ic.secondary_ratio == pytest.approx(ratio_val)
+
+    # --- 3. Adversarial #1: single-channel spike rejected even with rollback_on_reject=True ---
+    x_spk = np.linspace(35.0, 95.0, 601)
+    y_spk = np.full_like(x_spk, 100.0)
+    idx_spk = int(np.argmin(np.abs(x_spk - 43.3)))
+    y_spk[idx_spk] = 300.0
+    pat_spk = PowderPattern(
+        x_spk, y_spk, sigma=np.full_like(x_spk, 10.0), data_category="synthetic"
+    )
+    rep_spk = refine_rietveld_native(
+        cu1_cif,
+        pat_spk,
+        InstrumentParams(wavelength=1.5406, u_deg2=0.01, v_deg2=-0.002, w_deg2=0.01),
+        out_dir=tmp_path / "out_r3_spike",
+        background_degree=1,
+        rollback_on_reject=True,
+    )
+    assert rep_spk["status"] != "completed"
+    assert rep_spk["cell_estimates"] == {}
+    assert "bragg" in rep_spk.get("error", "").lower()
+
+    # --- 4. Adversarial #2: _prescale_cell_isotropic unclipped beyond 3.99 A^-1 ---
+    ni_cif = _write_cif(
+        tmp_path,
+        "ni_prescale_r3.cif",
+        """
+# data_category: synthetic
+data_NiR3
+_cell_length_a 3.524000
+_cell_length_b 3.524000
+_cell_length_c 3.524000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'F m -3 m'
+_space_group_IT_number 225
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Ni1 Ni 0.0 0.0 0.0 1.0 0.005
+""",
+    )
+    ni_true_cif = _write_cif(
+        tmp_path,
+        "ni_prescale_r3_true.cif",
+        ni_cif.read_text(encoding="utf-8").replace("3.524000", f"{3.524 * 1.03:.6f}"),
+    )
+    ni_ref = AsymmetricCrystal.from_cif(ni_cif)
+    ni_true = AsymmetricCrystal.from_cif(ni_true_cif)
+    x_ni = np.linspace(104.7, 106.2, 601)
+    inst_ni = InstrumentParams(wavelength=0.408, u_deg2=0.0, v_deg2=0.0, w_deg2=0.0005)
+    y_ni = simulate_rietveld_pattern(
+        ni_true, x_ni, inst_ni, scale=0.05, background_coeffs=[20.0]
+    ).intensity
+    ni_aligned = _prescale_cell_isotropic(ni_ref, x_ni, y_ni, inst_ni, max_dilation=0.04)
+    dil_found = ni_aligned.cell[0] / ni_ref.cell[0] - 1.0
+    assert dil_found == pytest.approx(0.03, abs=0.003)
+
+    # --- 5. Adversarial #3: Le Bail rejects exact linear background (100 + x) ---
+    x_lin = np.linspace(35.0, 95.0, 1201)
+    pat_lin = PowderPattern(
+        x_lin, 100.0 + x_lin, sigma=np.full_like(x_lin, 10.0), data_category="synthetic"
+    )
+    with pytest.raises(ValueError, match="background|Bragg"):
+        run_le_bail(
+            cu1,
+            pat_lin,
+            InstrumentParams(wavelength=1.5406, x_deg=0.2, y_deg=0.1),
+        )
+
+    # --- 6. Adversarial #4: missing-header and duplicate GSAS-I PRCF records rejected ---
+    prcf_base_hdr = "INS  1PRCF1     3    8      0.01"
+    prcf_base_c1 = "INS  1PRCF11   2.0  -2.0  5.0  0.1"
+    prcf_base_c2 = "INS  1PRCF12   1.0   0.5  0.015 0.015"
+    icons_line = (
+        "INS  1 ICONS  1.540500  1.544300       0.0         0       0.7    0       0.5   "
+    )
+    for label, extra_lines, pat_re in (
+        ("missing_hdr_num", [prcf_base_c1, prcf_base_c2], "Missing.*PRCF"),
+        (
+            "missing_hdr_alt",
+            [prcf_base_c1.replace("PRCF11", "PRCF 1"), prcf_base_c2.replace("PRCF12", "PRCF 2")],
+            "Missing.*PRCF",
+        ),
+        ("dup_hdr", [prcf_base_hdr, prcf_base_hdr, prcf_base_c1, prcf_base_c2], "Duplicate.*PRCF"),
+        ("dup_c1", [prcf_base_hdr, prcf_base_c1, prcf_base_c1, prcf_base_c2], "Duplicate.*PRCF"),
+        ("dup_c2", [prcf_base_hdr, prcf_base_c1, prcf_base_c2, prcf_base_c2], "Duplicate.*PRCF"),
+    ):
+        p_bad = tmp_path / f"prcf_{label}.prm"
+        p_bad.write_text(
+            "\n".join(["INS   HTYPE   PXCR", icons_line, *extra_lines]) + "\n",
+            encoding="utf-8",
+        )
+        with pytest.raises(ValueError, match=pat_re):
+            read_instrument_params(p_bad)
+
+    # --- 7. Adversarial #5: Le Bail excludes zero-support (200) group from HKLs & GoF ---
+    x_cu_win = np.linspace(35.0, 49.0, 701)
+    inst_cu_win = InstrumentParams(wavelength=1.54059, u_deg2=0.0, v_deg2=0.0, w_deg2=0.01)
+    clean_cu_win = simulate_rietveld_pattern(
+        cu1, x_cu_win, inst_cu_win, scale=0.05, background_coeffs=[20.0]
+    )
+    obs_cu_win = PowderPattern(
+        x_cu_win,
+        clean_cu_win.intensity,
+        sigma=np.sqrt(np.maximum(clean_cu_win.intensity, 1.0)),
+        data_category="synthetic",
+    )
+    res_cu_win = run_le_bail(
+        cu1, obs_cu_win, inst_cu_win, max_iter=1, refine_profile=False, prescale_cell=False
+    )
+    all_hkls = {h for grp in res_cu_win.reflection_hkls for h in grp}
+    assert (2, 0, 0) not in all_hkls
+    assert (1, 1, 1) in all_hkls
+    assert len(res_cu_win.reflection_hkls) == 1
+    assert len(res_cu_win.reflection_intensities) == 1
+    # n_params = 1 (cell a) + 1 (shift) + 6 (bg) + 1 (supported group (111)) = 9
+    expected_chi2 = float(np.sum((res_cu_win.residual / obs_cu_win.sigma) ** 2))
+    expected_gof = math.sqrt(expected_chi2 / (len(x_cu_win) - 9))
+    assert res_cu_win.gof == pytest.approx(expected_gof, rel=1e-12, abs=1e-12)
