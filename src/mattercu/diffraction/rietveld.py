@@ -264,11 +264,22 @@ def _prescale_cif_if_needed(
     if lam1_raw is None or not math.isfinite(float(lam1_raw)) or float(lam1_raw) <= 0:
         raise ValueError("Missing valid primary wavelength in GSAS-II instrument parameters")
     lam1 = float(lam1_raw)
+    if not 0.5 <= lam1 <= 3.0:
+        return cif_path, {
+            "applied": False,
+            "dilation": 0.0,
+            "scale_factor": 1.0,
+            "reason": f"wavelength_outside_bragg_brentano_range: {lam1:.6f}",
+        }
     lam2_raw = radiation.get("Lam2")
     ratio_raw = float(radiation.get("I(L2)/I(L1)", 0.5))
     lam2 = (
         float(lam2_raw)
-        if (lam2_raw is not None and float(lam2_raw) > lam1 and ratio_raw > 0)
+        if (
+            lam2_raw is not None
+            and lam1 < float(lam2_raw) <= 1.05 * lam1
+            and 0.0 < ratio_raw <= 1.0
+        )
         else None
     )
 
@@ -280,7 +291,13 @@ def _prescale_cif_if_needed(
     x = np.asarray(grid[use], dtype=float)
     y = np.asarray(obs_y[use], dtype=float)
     w = np.asarray(weight[use], dtype=float)
-    if len(x) < 16 or np.ptp(x) < 30.0 or np.ptp(y) <= 0.0:
+    if (
+        len(x) < 16
+        or len(x) > 4_000_000
+        or np.ptp(x) < 30.0
+        or float(np.max(x)) > 165.0
+        or np.ptp(y) <= 0.0
+    ):
         return cif_path, {
             "applied": False,
             "dilation": 0.0,
@@ -301,16 +318,24 @@ def _prescale_cif_if_needed(
     fwhm_bb = float(min(0.44, max(0.115, low_fwhm * 1.15)))
     pat = PowderPattern(x, y, 1.0 / np.sqrt(w), data_category=data_category)
 
-    fit = fit_bragg_brentano(
-        {cif_path.stem: data},
-        pat,
-        wavelength=lam1,
-        secondary_wavelength=lam2,
-        secondary_ratio=ratio_raw if lam2 is not None else 0.5,
-        fwhm_deg=fwhm_bb,
-        max_dilation=max_dilation,
-        init_mode="safe_heuristic",
-    )
+    try:
+        fit = fit_bragg_brentano(
+            {cif_path.stem: data},
+            pat,
+            wavelength=lam1,
+            secondary_wavelength=lam2,
+            secondary_ratio=ratio_raw if lam2 is not None else 0.5,
+            fwhm_deg=fwhm_bb,
+            max_dilation=max_dilation,
+            init_mode="safe_heuristic",
+        )
+    except (ValueError, RuntimeError) as exc:
+        return cif_path, {
+            "applied": False,
+            "dilation": 0.0,
+            "scale_factor": 1.0,
+            "reason": f"prescale_failed: {type(exc).__name__}: {exc}",
+        }
     dil = float((fit.profile_parameters or {}).get(f"dilation/{cif_path.stem}", 0.0))
     bad_warnings = {"unsupported_candidate", "boundary_solution"} & set(fit.warnings)
     if bad_warnings or not fit.phases or not fit.phases[0].supported:

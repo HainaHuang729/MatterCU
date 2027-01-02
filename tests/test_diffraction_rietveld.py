@@ -393,3 +393,97 @@ def test_unphysical_short_interatomic_distances_are_rejected():
     assert engine._element_symbol("Fe3+") == "Fe"
     assert engine._element_symbol("Fe+3") == "Fe"
     assert engine._element_symbol("O2-") == "O"
+
+
+def test_prescale_skips_gracefully_outside_bragg_brentano_domain(tmp_path):
+    """Synchrotron short wavelengths (<0.5 A) and scans >165 deg skip prescaling cleanly."""
+    from mattercu.diffraction import PowderStructure
+
+    class _StubHist:
+        def __init__(self, x, y):
+            self._x = np.asarray(x, dtype=float)
+            self._y = np.asarray(y, dtype=float)
+            self._w = 1.0 / np.maximum(self._y, 1.0)
+            self._limits = (float(self._x[0]), float(self._x[-1]))
+
+        def __getitem__(self, key):
+            if key == "Limits":
+                return (None, self._limits)
+            raise KeyError(key)
+
+        def getdata(self, key):
+            return {"x": self._x, "yobs": self._y, "yweight": self._w}[key]
+
+    cif = tmp_path / "dummy.cif"
+    cif.write_text(
+        "data_dummy\n"
+        "_cell_length_a 3.615\n"
+        "_cell_length_b 3.615\n"
+        "_cell_length_c 3.615\n"
+        "_cell_angle_alpha 90\n"
+        "_cell_angle_beta 90\n"
+        "_cell_angle_gamma 90\n"
+        "_symmetry_space_group_name_H-M 'F m -3 m'\n"
+        "_symmetry_Int_Tables_number 225\n"
+        "loop_\n"
+        "_atom_site_label\n"
+        "_atom_site_type_symbol\n"
+        "_atom_site_fract_x\n"
+        "_atom_site_fract_y\n"
+        "_atom_site_fract_z\n"
+        "_atom_site_occupancy\n"
+        "_atom_site_U_iso_or_equiv\n"
+        "Cu1 Cu 0.0 0.0 0.0 1.0 0.01\n",
+        encoding="utf-8",
+    )
+    struct = PowderStructure.from_cif(cif)
+    x_syn = np.linspace(3.0, 40.0, 1000)
+    y_syn = 100.0 + 50.0 * np.exp(-0.5 * ((x_syn - 12.0) / 0.1) ** 2)
+
+    # Hard-X-ray synchrotron (<0.5 A) must skip cleanly instead of raising ValueError.
+    out_cif, info = engine._prescale_cif_if_needed(
+        cif, struct, _StubHist(x_syn, y_syn), {"Lam": 0.441657}, 0.03, tmp_path, "published_experiment"
+    )
+    assert out_cif == cif
+    assert info["applied"] is False
+    assert info["scale_factor"] == 1.0
+    assert "wavelength" in info["reason"]
+
+    # Ultra-long wavelength (>3.0 A) must also skip cleanly.
+    out_cif2, info2 = engine._prescale_cif_if_needed(
+        cif, struct, _StubHist(x_syn, y_syn), {"Lam": 3.5}, 0.03, tmp_path, "published_experiment"
+    )
+    assert out_cif2 == cif
+    assert info2["applied"] is False
+    assert "wavelength" in info2["reason"]
+
+    # Scan exceeding Bragg-Brentano 165 deg ceiling must skip cleanly.
+    x_hi = np.linspace(20.0, 170.0, 1000)
+    y_hi = 100.0 + 50.0 * np.exp(-0.5 * ((x_hi - 43.3) / 0.1) ** 2)
+    out_cif3, info3 = engine._prescale_cif_if_needed(
+        cif, struct, _StubHist(x_hi, y_hi), {"Lam": 1.5406}, 0.03, tmp_path, "published_experiment"
+    )
+    assert out_cif3 == cif
+    assert info3["applied"] is False
+    assert "scan_range" in info3["reason"]
+
+    # Lab wavelength where Bragg-Brentano finds no reflections inside the scan (Cu 111 is at 43.3 deg)
+    # must fall back cleanly instead of aborting GSAS-II refinement.
+    x_empty = np.linspace(5.0, 35.0, 800)
+    y_empty = 100.0 + 10.0 * np.sin(x_empty)
+    out_cif4, info4 = engine._prescale_cif_if_needed(
+        cif, struct, _StubHist(x_empty, y_empty), {"Lam": 1.5406}, 0.03, tmp_path, "published_experiment"
+    )
+    assert out_cif4 == cif
+    assert info4["applied"] is False
+    assert info4["reason"].startswith(("prescale_failed:", "prescale_untrusted:"))
+
+    # Missing or non-positive primary wavelength must still fail loudly.
+    with pytest.raises(ValueError, match="primary wavelength"):
+        engine._prescale_cif_if_needed(
+            cif, struct, _StubHist(x_syn, y_syn), {}, 0.03, tmp_path, "published_experiment"
+        )
+    with pytest.raises(ValueError, match="primary wavelength"):
+        engine._prescale_cif_if_needed(
+            cif, struct, _StubHist(x_syn, y_syn), {"Lam": 0.0}, 0.03, tmp_path, "published_experiment"
+        )
