@@ -208,29 +208,50 @@ def _parse_gsas_icons_fields(line: str, tag_end: int, rest: str) -> list[float |
     if tag_end == 12:
         raw = line.rstrip("\r\n")
         if len(raw) >= 22 and not raw[77:].strip():
+            # Reject fixed-width slicing if a token straddles a 10-char boundary.
+            fixed_ok = all(
+                not (b < len(raw) and not raw[b - 1].isspace() and not raw[b].isspace())
+                for b in (22, 32, 42, 52, 62)
+            )
+            # Only allow IPOLA[62:67] and Ratio[67:77] to touch when IPOLA is 0/1
+            # and Ratio completely fills its 10-char float field.
+            if (
+                fixed_ok
+                and 67 < len(raw)
+                and not raw[66].isspace()
+                and not raw[67].isspace()
+            ):
+                ipola_chunk = raw[62:67].strip()
+                ratio_chunk = raw[67:77].strip()
+                if (
+                    ipola_chunk not in {"0", "1"}
+                    or len(ratio_chunk) != 10
+                    or not any(ch in ratio_chunk for ch in (".", "e", "E"))
+                ):
+                    fixed_ok = False
             slots: list[float | None] = []
-            fixed_ok = True
-            for idx, (lo, hi) in enumerate(_ICONS_SLICES):
-                chunk = raw[lo:hi]
-                stripped = chunk.strip()
-                if not stripped:
-                    slots.append(None)
-                    continue
-                if len(stripped.split()) != 1:
-                    fixed_ok = False
-                    break
-                if idx == 5 and re.fullmatch(r"[+-]?\d+", stripped) is None:
-                    fixed_ok = False
-                    break
-                try:
-                    val = _fortran_float(stripped)
-                except ValueError:
-                    fixed_ok = False
-                    break
-                if not math.isfinite(val):
-                    fixed_ok = False
-                    break
-                slots.append(val)
+            if fixed_ok:
+                for idx, (lo, hi) in enumerate(_ICONS_SLICES):
+                    chunk = raw[lo:hi]
+                    stripped = chunk.strip()
+                    if not stripped:
+                        slots.append(None)
+                        continue
+                    if len(stripped.split()) != 1:
+                        fixed_ok = False
+                        break
+                    if idx == 5 and re.fullmatch(r"[+-]?\d+", stripped) is None:
+                        fixed_ok = False
+                        break
+                    try:
+                        val = _fortran_float(stripped)
+                    except ValueError:
+                        fixed_ok = False
+                        break
+                    if not math.isfinite(val):
+                        fixed_ok = False
+                        break
+                    slots.append(val)
             if fixed_ok and slots[0] is not None and slots[0] > 0.0:
                 return slots
 
@@ -2224,16 +2245,20 @@ def run_le_bail(
     y_calc = y_bragg + bg
     resid = y_obs - y_calc
     final_intensities = intensities if intensities is not None else np.empty(0, dtype=float)
+    n_extracted_groups = int(len(final_intensities))
     if background_terms > 0 and bg_only is not None and chi2_bg is not None:
-        chi2_fit = float(np.sum((resid / sigma) ** 2))
-        max_obs_above_bg_snr = float(np.max((y_obs - bg_only) / sigma))
+        inv_sigma = 1.0 / sigma
+        chi2_fit = float(np.sum((resid * inv_sigma) ** 2))
+        max_fitted_bragg_snr = float(np.max(np.abs(y_bragg) * inv_sigma))
+        max_obs_above_bg_snr = float(np.max((y_obs - bg_only) * inv_sigma))
+        delta_chi2 = chi2_bg - chi2_fit
         if (
-            max_obs_above_bg_snr < 3.0
-            or (chi2_bg - chi2_fit) < 25.0
-            or bool(np.all(final_intensities <= 1e-12))
+            bool(np.all(final_intensities <= 1e-12))
+            or max_fitted_bragg_snr < 3.0
+            or max_obs_above_bg_snr < 3.0
+            or delta_chi2 < max(25.0, 2.0 * n_extracted_groups)
         ):
             warnings.append("no_bragg_signal")
-    n_extracted_groups = int(len(final_intensities))
     n_params = (
         n_cell
         + int(refine_shift)

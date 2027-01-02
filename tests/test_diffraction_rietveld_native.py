@@ -3627,3 +3627,128 @@ Ni1 Ni 0.0 0.0 0.0 1.0 0.005
     expected_chi2 = float(np.sum((res_cu_win.residual / obs_cu_win.sigma) ** 2))
     expected_gof = math.sqrt(expected_chi2 / (len(x_cu_win) - 9))
     assert res_cu_win.gof == pytest.approx(expected_gof, rel=1e-12, abs=1e-12)
+
+
+def test_round4_audit_regressions(tmp_path: Path) -> None:
+    """Round-4 audit regressions: whitespace ICONS straddling and Le Bail noise warning."""
+    # --- 1. R4-1: whitespace ICONS lines must not split tokens across fixed columns ---
+    p_single = tmp_path / "icons_ws_single.prm"
+    p_single.write_text(
+        "INS   HTYPE   PXCR\n"
+        "INS  1 ICONS 1.54059001\n",
+        encoding="utf-8",
+    )
+    inst_single = read_instrument_params(p_single)
+    assert inst_single.wavelength == pytest.approx(1.54059001, abs=1e-12)
+    assert inst_single.secondary_wavelength is None
+    assert inst_single.secondary_ratio == pytest.approx(0.0, abs=1e-12)
+    assert inst_single.zero_deg == pytest.approx(0.0, abs=1e-12)
+
+    p_ws_col22_32 = tmp_path / "icons_ws_col22_32.prm"
+    p_ws_col22_32.write_text(
+        "INS   HTYPE   PXCR\n"
+        "INS  1 ICONS 1.54059001 1.54439005 0.0\n",
+        encoding="utf-8",
+    )
+    inst_ws2 = read_instrument_params(p_ws_col22_32)
+    assert inst_ws2.wavelength == pytest.approx(1.54059001, abs=1e-12)
+    assert inst_ws2.secondary_wavelength == pytest.approx(1.54439005, abs=1e-12)
+    assert inst_ws2.zero_deg == pytest.approx(0.0, abs=1e-12)
+
+    p_ws_col32_only = tmp_path / "icons_ws_col32_only.prm"
+    p_ws_col32_only.write_text(
+        "INS   HTYPE   PXCR\n"
+        "INS  1 ICONS  1.540590  1.54439005\n",
+        encoding="utf-8",
+    )
+    inst_ws32 = read_instrument_params(p_ws_col32_only)
+    assert inst_ws32.wavelength == pytest.approx(1.54059, abs=1e-12)
+    assert inst_ws32.secondary_wavelength == pytest.approx(1.54439005, abs=1e-12)
+    assert inst_ws32.zero_deg == pytest.approx(0.0, abs=1e-12)
+
+    # Whitespace token straddling col 67 with short ratio must not use fixed-width slicing.
+    p_ws_col67 = tmp_path / "icons_ws_col67.prm"
+    p_ws_col67.write_text(
+        "INS   HTYPE   PXCR\n"
+        "INS  1 ICONS  1.540500  1.544300       0.0                 0.7   00.50\n",
+        encoding="utf-8",
+    )
+    inst_ws67 = read_instrument_params(p_ws_col67)
+    assert inst_ws67.wavelength == pytest.approx(1.5405, abs=1e-12)
+    assert inst_ws67.secondary_wavelength == pytest.approx(1.5443, abs=1e-12)
+    assert inst_ws67.zero_deg == pytest.approx(0.0, abs=1e-12)
+    # In whitespace fallback, fields are [1.5405, 1.5443, 0.0, 0.7, 0.5] -> IPOLA defaults to 0.
+    assert inst_ws67.polarization == pytest.approx(0.5, abs=1e-12)
+    assert inst_ws67.secondary_ratio == pytest.approx(0.5, abs=1e-12)
+
+    # Valid fixed-width blank reserved + POLA=0.7 + IPOLA=0 + full 10-char ratio touching col 67.
+    for ratio_str, ratio_val in (("0.51234567", 0.51234567), ("1.00000000", 1.0)):
+        p_full = tmp_path / f"icons_r4_full_{ratio_str}.prm"
+        p_full.write_text(
+            "INS   HTYPE   PXCR\n"
+            f"INS  1 ICONS  1.540500  1.544300       0.0                 0.7    0{ratio_str}\n",
+            encoding="utf-8",
+        )
+        inst_full = read_instrument_params(p_full)
+        assert inst_full.wavelength == pytest.approx(1.5405, abs=1e-12)
+        assert inst_full.secondary_wavelength == pytest.approx(1.5443, abs=1e-12)
+        assert inst_full.zero_deg == pytest.approx(0.0, abs=1e-12)
+        assert inst_full.polarization == pytest.approx(0.7, abs=1e-12)
+        assert inst_full.secondary_ratio == pytest.approx(ratio_val, abs=1e-12)
+
+    # Real INST_XRY.PRM format (blank reserved, POLA=0.7, IPOLA=0, Ratio=0.5).
+    p_xry = tmp_path / "inst_xry_fmt.prm"
+    p_xry.write_text(
+        "INS   HTYPE   PXCR\n"
+        "INS  1 ICONS  1.540500  1.544300       0.0                 0.7    0       0.5   \n",
+        encoding="utf-8",
+    )
+    inst_xry = read_instrument_params(p_xry)
+    assert inst_xry.wavelength == pytest.approx(1.5405, abs=1e-12)
+    assert inst_xry.secondary_wavelength == pytest.approx(1.5443, abs=1e-12)
+    assert inst_xry.zero_deg == pytest.approx(0.0, abs=1e-12)
+    assert inst_xry.polarization == pytest.approx(0.7, abs=1e-12)
+    assert inst_xry.secondary_ratio == pytest.approx(0.5, abs=1e-12)
+
+    # --- 2. R4-2: orthorhombic P m m m Ni (5, 6, 7) pure Poisson noise warns no_bragg_signal ---
+    ni_ortho_cif = _write_cif(
+        tmp_path,
+        "ni_ortho_pmmm_r4.cif",
+        """
+# data_category: synthetic
+data_NiOrthoR4
+_cell_length_a 5.000000
+_cell_length_b 6.000000
+_cell_length_c 7.000000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'P m m m'
+_space_group_IT_number 47
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Ni1 Ni 0.0 0.0 0.0 1.0 0.005
+""",
+    )
+    ni_ortho = AsymmetricCrystal.from_cif(ni_ortho_cif)
+    x_noise = np.linspace(35.0, 95.0, 1201)
+    y_noise = np.random.default_rng(16).poisson(100.0, size=len(x_noise)).astype(float)
+    inst_noise = InstrumentParams(wavelength=1.5406)
+    for sig_val in (10.0, 11.0):
+        pat_noise = PowderPattern(
+            x_noise,
+            y_noise,
+            sigma=np.full_like(x_noise, sig_val),
+            data_category="synthetic",
+        )
+        res_noise = run_le_bail(ni_ortho, pat_noise, inst_noise)
+        assert "no_bragg_signal" in res_noise.warnings, (
+            f"Expected no_bragg_signal for sigma={sig_val}, "
+            f"got warnings={res_noise.warnings}, n_groups={len(res_noise.reflection_intensities)}"
+        )
