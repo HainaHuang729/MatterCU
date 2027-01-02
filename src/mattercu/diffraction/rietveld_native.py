@@ -203,32 +203,58 @@ def _fortran_float(token: str) -> float:
     return float(token.replace("D", "E").replace("d", "e"))
 
 
+def _contiguous_token_at(raw: str, idx: int) -> str:
+    lo = idx
+    while lo > 0 and not raw[lo - 1].isspace():
+        lo -= 1
+    hi = idx
+    while hi < len(raw) and not raw[hi].isspace():
+        hi += 1
+    return raw[lo:hi]
+
+
+def _is_single_fortran_float(token: str) -> bool:
+    try:
+        return math.isfinite(_fortran_float(token))
+    except ValueError:
+        return False
+
+
 def _parse_gsas_icons_fields(line: str, tag_end: int, rest: str) -> list[float | None]:
     """Parse GSAS-I ICONS using exact Fortran columns (3F10, I10, F10, I5, F10)."""
     if tag_end == 12:
         raw = line.rstrip("\r\n")
         if len(raw) >= 22 and not raw[77:].strip():
-            # Reject fixed-width slicing if a token straddles a 10-char boundary.
-            fixed_ok = all(
-                not (b < len(raw) and not raw[b - 1].isspace() and not raw[b].isspace())
-                for b in (22, 32, 42, 52, 62)
-            )
-            # Only allow IPOLA[62:67] and Ratio[67:77] to touch when IPOLA is 0/1
-            # and Ratio completely fills its 10-char float field.
-            if (
-                fixed_ok
-                and 67 < len(raw)
-                and not raw[66].isspace()
-                and not raw[67].isspace()
-            ):
-                ipola_chunk = raw[62:67].strip()
-                ratio_chunk = raw[67:77].strip()
-                if (
-                    ipola_chunk not in {"0", "1"}
-                    or len(ratio_chunk) != 10
-                    or not any(ch in ratio_chunk for ch in (".", "e", "E"))
-                ):
-                    fixed_ok = False
+            fixed_ok = True
+            for b in (22, 32, 42, 52, 62, 67):
+                if b >= len(raw) or raw[b - 1].isspace() or raw[b].isspace():
+                    continue
+                span = _contiguous_token_at(raw, b)
+                # Adjacent Fortran numbers like "1.544300-10.000000" or
+                # "1.5443001.25000000" cannot be one valid float token, so they
+                # unambiguously belong to separate fixed-width columns.
+                if not _is_single_fortran_float(span):
+                    continue
+                if b == 67:
+                    ipola_chunk = raw[62:67].strip()
+                    ratio_chunk = raw[67:77].strip()
+                    if (
+                        ipola_chunk in {"0", "1"}
+                        and len(ratio_chunk) == 10
+                        and any(ch in ratio_chunk for ch in (".", "e", "E", "d", "D"))
+                    ):
+                        continue
+                elif b == 52:
+                    res_chunk = raw[42:52].strip()
+                    pola_chunk = raw[52:62].strip()
+                    if (
+                        re.fullmatch(r"[+-]?\d+", res_chunk) is not None
+                        and len(pola_chunk) == 10
+                        and any(ch in pola_chunk for ch in (".", "e", "E", "d", "D"))
+                    ):
+                        continue
+                fixed_ok = False
+                break
             slots: list[float | None] = []
             if fixed_ok:
                 for idx, (lo, hi) in enumerate(_ICONS_SLICES):
@@ -258,9 +284,12 @@ def _parse_gsas_icons_fields(line: str, tag_end: int, rest: str) -> list[float |
     vals: list[float | None] = []
     for tok in rest.split():
         try:
-            vals.append(_fortran_float(tok))
-        except ValueError:
-            break
+            val = _fortran_float(tok)
+        except ValueError as exc:
+            raise ValueError(f"Invalid GSAS-I ICONS token {tok!r}") from exc
+        if not math.isfinite(val):
+            raise ValueError(f"Nonfinite GSAS-I ICONS token {tok!r}")
+        vals.append(val)
     return vals
 
 

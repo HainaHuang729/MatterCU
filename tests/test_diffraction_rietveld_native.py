@@ -3710,6 +3710,56 @@ def test_round4_audit_regressions(tmp_path: Path) -> None:
     assert inst_xry.polarization == pytest.approx(0.7, abs=1e-12)
     assert inst_xry.secondary_ratio == pytest.approx(0.5, abs=1e-12)
 
+    # R5-1: adjacent occupied fixed-width fields (full-width zero, Lam2, POLA) must parse cleanly.
+    for tag, icons_line, exp_lam2, exp_zero, exp_pola in (
+        (
+            "neg_zero",
+            "INS  1 ICONS  1.540500  1.544300-10.000000         0       0.7    0       0.5   \n",
+            1.5443,
+            -0.1,
+            0.7,
+        ),
+        (
+            "pos_zero",
+            "INS  1 ICONS  1.540500  1.5443001.25000000         0       0.7    0       0.5   \n",
+            1.5443,
+            0.0125,
+            0.7,
+        ),
+        (
+            "full_lam2",
+            "INS  1 ICONS  1.5405001.54439005       0.0         0       0.7    0       0.5   \n",
+            1.54439005,
+            0.0,
+            0.7,
+        ),
+        (
+            "full_pola",
+            "INS  1 ICONS  1.540500  1.544300       0.0         00.70000000    0       0.5   \n",
+            1.5443,
+            0.0,
+            0.7,
+        ),
+    ):
+        p_adj = tmp_path / f"icons_r5_{tag}.prm"
+        p_adj.write_text("INS   HTYPE   PXCR\n" + icons_line, encoding="utf-8")
+        inst_adj = read_instrument_params(p_adj)
+        assert inst_adj.wavelength == pytest.approx(1.5405, abs=1e-12)
+        assert inst_adj.secondary_wavelength == pytest.approx(exp_lam2, abs=1e-12)
+        assert inst_adj.zero_deg == pytest.approx(exp_zero, abs=1e-12)
+        assert inst_adj.polarization == pytest.approx(exp_pola, abs=1e-12)
+        assert inst_adj.secondary_ratio == pytest.approx(0.5, abs=1e-12)
+
+    # Malformed non-numeric token in whitespace ICONS must raise ValueError (never silently truncate).
+    p_bad_ws = tmp_path / "icons_r5_bad_ws.prm"
+    p_bad_ws.write_text(
+        "INS   HTYPE   PXCR\n"
+        "INS  1 ICONS 1.5405 BADTOKEN 0.0\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Invalid GSAS-I ICONS token"):
+        read_instrument_params(p_bad_ws)
+
     # --- 2. R4-2: orthorhombic P m m m Ni (5, 6, 7) pure Poisson noise warns no_bragg_signal ---
     ni_ortho_cif = _write_cif(
         tmp_path,
