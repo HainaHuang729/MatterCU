@@ -1174,8 +1174,8 @@ def run_le_bail(
         raise ValueError("background_terms must be nonnegative")
     if max_iter < 1:
         raise ValueError("max_iter must be >= 1")
-    if max_prescale_dilation < 0.0:
-        raise ValueError("max_prescale_dilation must be nonnegative")
+    if not math.isfinite(max_prescale_dilation) or not 0.0 <= max_prescale_dilation < 1.0:
+        raise ValueError("max_prescale_dilation must be finite and in [0, 1)")
 
     inst = (
         instrument
@@ -1331,8 +1331,30 @@ def run_le_bail(
     group_mults = np.empty(0, dtype=float)
     y_bragg = np.zeros_like(y_obs)
     converged_all = True
+    profile_seeded = False
 
     for outer in range(n_outer):
+        include_prof = refine_profile and outer > 0
+        if include_prof and not profile_seeded:
+            profile_seeded = True
+            if cur_inst.x_deg < 0.01 or cur_inst.y_deg < 0.005:
+                # Seed Lorentzian parameters off the zero lower bound BEFORE EM
+                # extraction so extracted intensities and TRF start consistently;
+                # lb stays 0.0 so pure-Gaussian scans can refine back to zero.
+                cur_inst = InstrumentParams(
+                    wavelength=cur_inst.wavelength,
+                    secondary_wavelength=cur_inst.secondary_wavelength,
+                    secondary_ratio=cur_inst.secondary_ratio,
+                    polarization=cur_inst.polarization,
+                    azimuth_deg=cur_inst.azimuth_deg,
+                    zero_deg=cur_inst.zero_deg,
+                    u_deg2=cur_inst.u_deg2,
+                    v_deg2=cur_inst.v_deg2,
+                    w_deg2=cur_inst.w_deg2,
+                    x_deg=max(cur_inst.x_deg, 0.01),
+                    y_deg=max(cur_inst.y_deg, 0.005),
+                    asym=cur_inst.asym,
+                )
         hkls, group_ids, group_mults = _lebail_reflection_groups(cur_crys, x, cur_inst)
         if len(hkls) == 0:
             raise ValueError("No allowed reflections fall inside the scan window")
@@ -1362,7 +1384,6 @@ def run_le_bail(
             n_em_inner if outer > 0 else max(8, n_em_inner),
             update_bg_after=3,
         )
-        include_prof = refine_profile and outer > 0
         old_cell = cur_crys.free_cell_values()
         cur_crys, cur_inst, ok = _fit_params(
             hkls,
@@ -1768,6 +1789,24 @@ def _safe_filename_stem(name: str) -> str:
     return cleaned or "phase"
 
 
+def _allocate_unique_filename(candidate: str, used: set[str]) -> str:
+    """Return `candidate` or insert `_2`, `_3`, ... before its suffix on collision."""
+    key = candidate.casefold()
+    if key not in used:
+        used.add(key)
+        return candidate
+    path = Path(candidate)
+    stem, suffix = path.stem, path.suffix
+    idx = 2
+    while True:
+        alt = f"{stem}_{idx}{suffix}"
+        alt_key = alt.casefold()
+        if alt_key not in used:
+            used.add(alt_key)
+            return alt
+        idx += 1
+
+
 def _normalize_cif_mapping(
     cif: str | Path | Sequence[str | Path] | Mapping[str, str | Path],
 ) -> dict[str, Path]:
@@ -2069,17 +2108,20 @@ def _write_fit_and_cifs(
     out: Path,
     table: np.ndarray,
     crystals: Mapping[str, AsymmetricCrystal],
-) -> None:
+) -> dict[str, str]:
     np.savetxt(
         out / "fit.tsv",
         table,
         delimiter="\t",
         header="two_theta_deg\tobserved\tcalculated\tobserved_minus_calculated\tbackground\tweight",
     )
+    used: set[str] = set()
+    written: dict[str, str] = {}
     for p, crys in crystals.items():
-        (out / f"refined_{_safe_filename_stem(p)}.cif").write_text(
-            crys.to_cif_string(), encoding="utf-8"
-        )
+        fname = _allocate_unique_filename(f"refined_{_safe_filename_stem(p)}.cif", used)
+        (out / fname).write_text(crys.to_cif_string(), encoding="utf-8")
+        written[p] = fname
+    return written
 
 
 def _eval_model_components(
@@ -2396,8 +2438,12 @@ def refine_rietveld_native(
         used_names: set[str] = set()
         for p in phase_names:
             src = cif_map[p]
-            fname = src.name if src.name not in used_names else f"{_safe_filename_stem(p)}_{src.name}"
-            used_names.add(fname)
+            candidate = (
+                src.name
+                if src.name.casefold() not in used_names
+                else f"{_safe_filename_stem(p)}_{src.name}"
+            )
+            fname = _allocate_unique_filename(candidate, used_names)
             dst = cif_dir / fname
             shutil.copyfile(src, dst)
             copied_cifs[p] = dst
@@ -2544,7 +2590,7 @@ def refine_rietveld_native(
                     )
                     table = np.column_stack((x, y_obs, y_calc, y_obs - y_calc, y_bg, weights))
                     stage.update(_diagnostics(table))
-                    _write_fit_and_cifs(out, table, cur_crystals)
+                    report["refined_cifs"] = _write_fit_and_cifs(out, table, cur_crystals)
                     stage["accepted"] = True
                     last_rwp = rwp
                     report.update(
@@ -3054,7 +3100,7 @@ def refine_rietveld_native(
                 cur_cov_scales = trial_cov_scales
                 cur_warnings = stage_warnings
                 last_rwp = rwp
-                _write_fit_and_cifs(out, table, cur_crystals)
+                report["refined_cifs"] = _write_fit_and_cifs(out, table, cur_crystals)
                 stage["accepted"] = True
                 report.update(
                     last_accepted=f"{i:02d}_{name}",

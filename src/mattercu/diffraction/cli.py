@@ -525,12 +525,14 @@ def add_xrd_parser(sub):
 
 
 def _run_lebail(args):
+    if args.out_dir.exists():
+        raise FileExistsError(f"Output directory already exists: {args.out_dir}")
     crystal = AsymmetricCrystal.from_cif(args.cif)
     pattern = read_powder_data(args.pattern, data_category=args.data_category)
     inst = (
         read_instrument_params(args.instrument)
         if args.instrument is not None
-        else InstrumentParams(wavelength=args.wavelength, x_deg=0.01, y_deg=0.005)
+        else InstrumentParams(wavelength=args.wavelength)
     )
     limits = tuple(map(float, args.two_theta)) if args.two_theta is not None else None
     result = run_le_bail(

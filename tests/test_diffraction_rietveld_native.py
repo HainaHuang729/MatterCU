@@ -1754,6 +1754,219 @@ def test_cli_rietveld_native_and_lebail(
     assert abs(float(lb_crys.cell[0]) - 3.615) / 3.615 < 5e-4
 
 
+def test_run_le_bail_default_instrument_voigt_and_pure_gaussian(tmp_path: Path) -> None:
+    true_a = 3.615
+    cu_true = AsymmetricCrystal.from_cif(_cu_cif(tmp_path, a=true_a, name="cu_lb_true.cif"))
+    cu_start = AsymmetricCrystal.from_cif(
+        _cu_cif(tmp_path, a=true_a * 1.005, name="cu_lb_start.cif")
+    )
+    x = np.linspace(35.0, 95.0, 1501)
+    default_inst = InstrumentParams(wavelength=1.54059)
+    assert default_inst.x_deg == 0.0
+    assert default_inst.y_deg == 0.0
+
+    # Voigt pattern (true x=0.02, y=0.01) starting from default x=0, y=0
+    voigt_inst = InstrumentParams(
+        wavelength=1.54059,
+        polarization=0.5,
+        zero_deg=0.03,
+        u_deg2=0.015,
+        v_deg2=-0.005,
+        w_deg2=0.012,
+        x_deg=0.02,
+        y_deg=0.01,
+    )
+    voigt_clean = simulate_rietveld_pattern(
+        cu_true, x, voigt_inst, scale=0.05, background_coeffs=[40.0]
+    )
+    voigt_obs = PowderPattern(
+        x,
+        voigt_clean.intensity,
+        sigma=np.sqrt(np.maximum(voigt_clean.intensity, 1.0)),
+        data_category="synthetic",
+    )
+    voigt_res = run_le_bail(
+        cu_start,
+        voigt_obs,
+        default_inst,
+        two_theta_range=(35.0, 95.0),
+        prescale_cell=True,
+        refine_shift=True,
+    )
+    assert voigt_res.rwp_percent < 1.0
+    assert abs(float(voigt_res.crystal.cell[0]) - true_a) / true_a < 5e-4
+    assert voigt_res.instrument.x_deg > 0.005
+
+    # Pure-Gaussian pattern (true x=0.0, y=0.0) starting from default x=0, y=0
+    gauss_inst = InstrumentParams(
+        wavelength=1.54059,
+        polarization=0.5,
+        zero_deg=0.02,
+        u_deg2=0.015,
+        v_deg2=-0.005,
+        w_deg2=0.012,
+        x_deg=0.0,
+        y_deg=0.0,
+    )
+    gauss_clean = simulate_rietveld_pattern(
+        cu_true, x, gauss_inst, scale=0.05, background_coeffs=[40.0]
+    )
+    gauss_obs = PowderPattern(
+        x,
+        gauss_clean.intensity,
+        sigma=np.sqrt(np.maximum(gauss_clean.intensity, 1.0)),
+        data_category="synthetic",
+    )
+    gauss_res = run_le_bail(
+        cu_start,
+        gauss_obs,
+        default_inst,
+        two_theta_range=(35.0, 95.0),
+        prescale_cell=True,
+        refine_shift=True,
+    )
+    assert gauss_res.rwp_percent < 1.0
+    assert abs(float(gauss_res.crystal.cell[0]) - true_a) / true_a < 5e-4
+    assert gauss_res.instrument.x_deg < 2e-3
+    assert gauss_res.instrument.y_deg < 2e-3
+
+
+def test_run_le_bail_validates_max_prescale_dilation(tmp_path: Path) -> None:
+    cu = AsymmetricCrystal.from_cif(_cu_cif(tmp_path, a=3.615, name="cu_val.cif"))
+    inst = InstrumentParams(wavelength=1.54059, u_deg2=0.01, w_deg2=0.01)
+    x = np.linspace(35.0, 95.0, 601)
+    obs = simulate_rietveld_pattern(cu, x, inst, scale=0.05, background_coeffs=[40.0])
+
+    for bad in (float("nan"), float("inf"), float("-inf"), -0.01, 1.0, 1.5):
+        with pytest.raises(ValueError, match="max_prescale_dilation"):
+            run_le_bail(cu, obs, inst, max_prescale_dilation=bad)
+
+    res = run_le_bail(cu, obs, inst, max_prescale_dilation=0.0, max_iter=5)
+    assert math.isfinite(res.rwp_percent)
+
+
+def test_refine_rietveld_native_deduplicates_colliding_phase_filenames(tmp_path: Path) -> None:
+    dir1 = tmp_path / "d1"
+    dir2 = tmp_path / "d2"
+    dir3 = tmp_path / "d3"
+    dir1.mkdir()
+    dir2.mkdir()
+    dir3.mkdir()
+    c1 = _cu_cif(dir1, a=3.615, name="phase.cif")
+    c2 = _mgo_cif(dir2, a=4.212, name="phase.cif")
+    c3 = _cubic_cif(dir3, a=5.431, name="phase.cif")
+
+    cu_true = AsymmetricCrystal.from_cif(c1)
+    mgo_true = AsymmetricCrystal.from_cif(c2)
+    si_true = AsymmetricCrystal.from_cif(c3)
+    inst = InstrumentParams(
+        wavelength=1.54059,
+        polarization=0.5,
+        u_deg2=0.015,
+        v_deg2=-0.005,
+        w_deg2=0.012,
+        x_deg=0.02,
+        y_deg=0.01,
+    )
+    x = np.linspace(25.0, 95.0, 1751)
+    clean = simulate_rietveld_pattern(
+        {"p1": cu_true, "p2": mgo_true, "p3": si_true},
+        x,
+        inst,
+        scale={"p1": 0.04, "p2": 0.03, "p3": 0.015},
+        background_coeffs=[50.0],
+    )
+    sigma = np.sqrt(np.maximum(clean.intensity, 1.0))
+    obs = PowderPattern(x, clean.intensity, sigma=sigma, data_category="synthetic")
+
+    out_dir = tmp_path / "out_colliding"
+    rep = refine_rietveld_native(
+        {"phase/1": c1, "phase_1": c2, "phase:1": c3},
+        obs,
+        inst,
+        out_dir=out_dir,
+        background_degree=1,
+    )
+    assert rep["status"] == "completed", rep.get("error")
+
+    # Refined CIFs are distinct and match report["refined_cifs"]
+    refined_map = rep["refined_cifs"]
+    assert set(refined_map.keys()) == {"phase/1", "phase_1", "phase:1"}
+    assert len(set(refined_map.values())) == 3
+    for key, src_crys in (("phase/1", cu_true), ("phase_1", mgo_true), ("phase:1", si_true)):
+        ref_path = out_dir / refined_map[key]
+        assert ref_path.is_file()
+        loaded = AsymmetricCrystal.from_cif(ref_path)
+        assert loaded.cell[0] == pytest.approx(src_crys.cell[0], rel=5e-3)
+        assert loaded.space_group_number == src_crys.space_group_number
+
+    # Copied input CIFs are distinct and uncorrupted
+    cif_inputs = rep["inputs"]["cif"]
+    assert set(cif_inputs.keys()) == {"phase/1", "phase_1", "phase:1"}
+    copied_files = [cif_inputs[k]["file"] for k in ("phase/1", "phase_1", "phase:1")]
+    assert len(set(copied_files)) == 3
+    for key, src_path in (("phase/1", c1), ("phase_1", c2), ("phase:1", c3)):
+        dst_path = out_dir / cif_inputs[key]["file"]
+        assert dst_path.is_file()
+        assert dst_path.read_bytes() == src_path.read_bytes()
+
+
+def test_cli_lebail_checks_out_dir_before_running(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from types import SimpleNamespace
+
+    import mattercu.diffraction.cli as dcli
+    from mattercu.cli import main
+
+    cu_cif = _cu_cif(tmp_path, a=3.615, name="cu_exists.cif")
+    inst = InstrumentParams(wavelength=1.54059, u_deg2=0.01, w_deg2=0.01)
+    x = np.linspace(35.0, 95.0, 301)
+    clean = simulate_rietveld_pattern(
+        AsymmetricCrystal.from_cif(cu_cif), x, inst, scale=0.05, background_coeffs=[40.0]
+    )
+    xye_path = _write_xye(
+        tmp_path / "cu_exists.xye", clean, np.sqrt(np.maximum(clean.intensity, 1.0))
+    )
+    out_dir = tmp_path / "already_exists"
+    out_dir.mkdir()
+
+    def _forbid_run_le_bail(*args, **kwargs):
+        raise AssertionError("run_le_bail must not be called when --out-dir already exists")
+
+    monkeypatch.setattr(dcli, "run_le_bail", _forbid_run_le_bail)
+    with pytest.raises(FileExistsError, match="already exists"):
+        dcli._run_lebail(
+            SimpleNamespace(
+                cif=cu_cif,
+                pattern=xye_path,
+                instrument=None,
+                wavelength=1.54059,
+                two_theta=None,
+                prescale_cell=False,
+                refine_shift=False,
+                data_category="synthetic",
+                out_dir=out_dir,
+            )
+        )
+    with pytest.raises(SystemExit, match="2"):
+        main(
+            [
+                "xrd",
+                "lebail",
+                str(cu_cif),
+                str(xye_path),
+                "--wavelength",
+                "1.54059",
+                "--data-category",
+                "synthetic",
+                "--out-dir",
+                str(out_dir),
+            ]
+        )
+    assert "Output directory already exists" in capsys.readouterr().err
+
+
 def test_native_vs_gsasii_pbso4_cross_validation(tmp_path: Path) -> None:
     import importlib.util
     import os
