@@ -25,6 +25,8 @@ from .structure import PowderStructure, _require_gemmi
 _AVOGADRO = 6.02214076e23
 _AMU_PER_A3_TO_G_PER_CM3 = 1.0 / (_AVOGADRO * 1e-24)
 _SITE_DEDUP_TOL = 1e-4
+_SPECIAL_POS_CART_TOL = 1e-3
+_SNAP_RES_TOL = 1e-12
 _STAB_SVD_TOL = 1e-9
 _CELL_KEYS = (
     "length_a",
@@ -42,9 +44,18 @@ def _wrap_fract(xyz: np.ndarray) -> np.ndarray:
     return arr
 
 
+def _wrap_signed(diff: np.ndarray) -> np.ndarray:
+    return diff - np.rint(diff)
+
+
 def _periodic_close(a: np.ndarray, b: np.ndarray, tol: float = _SITE_DEDUP_TOL) -> bool:
-    diff = a - b
-    return bool(np.all(np.abs(diff - np.rint(diff)) < tol))
+    return bool(np.all(np.abs(_wrap_signed(a - b)) < tol))
+
+
+def _cart_pbc_close(
+    pa: Any, pb: Any, cell: Any, cart_tol: float = _SPECIAL_POS_CART_TOL
+) -> bool:
+    return float(cell.find_nearest_pbc_position(pa, pb, 0).dist(pa)) < cart_tol
 
 
 def _normalize_hm_tags(block: Any, gemmi: Any) -> None:
@@ -74,22 +85,70 @@ def _extract_ops(sg: Any) -> tuple[tuple[np.ndarray, np.ndarray], ...]:
     return tuple(ops)
 
 
+def _expand_orbit_ops(
+    xyz: np.ndarray,
+    ops: tuple[tuple[np.ndarray, np.ndarray], ...],
+    *,
+    tol: float = _SITE_DEDUP_TOL,
+    cell: Any = None,
+    gemmi: Any = None,
+    cart_tol: float = _SPECIAL_POS_CART_TOL,
+) -> tuple[list[np.ndarray], list[tuple[np.ndarray, np.ndarray]]]:
+    orbit: list[np.ndarray] = []
+    orbit_cart: list[Any] = []
+    stab_ops: list[tuple[np.ndarray, np.ndarray]] = []
+    p0 = (
+        cell.orthogonalize(gemmi.Fractional(*np.asarray(xyz, dtype=float).tolist()))
+        if cell is not None
+        else None
+    )
+    for rot, tran in ops:
+        mapped = rot @ xyz + tran
+        pos = _wrap_fract(mapped)
+        if cell is not None:
+            pm = cell.orthogonalize(gemmi.Fractional(*mapped.tolist()))
+            if _cart_pbc_close(p0, pm, cell, cart_tol):
+                stab_ops.append((rot, tran))
+            p_pos = cell.orthogonalize(gemmi.Fractional(*pos.tolist()))
+            if not any(_cart_pbc_close(p_pos, prev_c, cell, cart_tol) for prev_c in orbit_cart):
+                orbit.append(pos)
+                orbit_cart.append(p_pos)
+        else:
+            if _periodic_close(mapped, xyz, tol):
+                stab_ops.append((rot, tran))
+            if not any(_periodic_close(pos, prev, tol) for prev in orbit):
+                orbit.append(pos)
+    return orbit, stab_ops
+
+
 def _expand_orbit(
     xyz: np.ndarray,
     ops: tuple[tuple[np.ndarray, np.ndarray], ...],
     tol: float = _SITE_DEDUP_TOL,
 ) -> tuple[list[np.ndarray], list[np.ndarray]]:
-    orbit: list[np.ndarray] = []
-    stab_rots: list[np.ndarray] = []
-    for rot, tran in ops:
-        mapped = rot @ xyz + tran
-        diff = mapped - xyz
-        if np.all(np.abs(diff - np.rint(diff)) < tol):
-            stab_rots.append(rot)
-        pos = _wrap_fract(mapped)
-        if not any(_periodic_close(pos, prev, tol) for prev in orbit):
-            orbit.append(pos)
-    return orbit, stab_rots
+    orbit, stab_ops = _expand_orbit_ops(xyz, ops, tol=tol)
+    return orbit, [rot for rot, _ in stab_ops]
+
+
+def _snap_to_stabilizer(
+    xyz: np.ndarray,
+    stab_ops: list[tuple[np.ndarray, np.ndarray]],
+    label: str,
+) -> np.ndarray:
+    """Project a near-special coordinate onto its exact affine stabilizer manifold."""
+    if len(stab_ops) <= 1:
+        return xyz
+    shifts = [_wrap_signed(rot @ xyz + tran - xyz) for rot, tran in stab_ops]
+    snapped = _wrap_fract(xyz + np.mean(shifts, axis=0))
+    max_res = max(
+        float(np.max(np.abs(_wrap_signed(rot @ snapped + tran - snapped))))
+        for rot, tran in stab_ops
+    )
+    if max_res >= _SNAP_RES_TOL:
+        raise ValueError(
+            f"Ambiguous symmetry expansion at {label}. Supply explicit P1 sites."
+        )
+    return snapped
 
 
 def _stabilizer_basis(stab_rots: list[np.ndarray]) -> np.ndarray:
@@ -405,29 +464,72 @@ class AsymmetricCrystal:
         group_order = len(ops)
         free_names, cell_map = _free_cell_spec(sg, gemmi, ops)
 
+        # Align special-position classification with PowderStructure.from_cif (1e-3 Å
+        # Gemmi stabilizer check against Gemmi's 0.4 Å-merging orbit expansion) and snap
+        # near-special sites onto their exact affine stabilizer fixed-point manifold.
+        gemmi_counts = Counter(site.label for site in crystal.get_all_unit_cell_sites())
+        gemmi_group_order = 1 + len(crystal.cell.images)
+
         sites: list[AsymmetricSite] = []
         expanded: list[tuple[str, str, np.ndarray, float]] = []
         counts: Counter[str] = Counter()
         for raw_site in crystal.sites:
-            xyz = _wrap_fract(np.asarray(raw_site.fract.tolist(), dtype=float))
-            orbit, stab_rots = _expand_orbit(xyz, ops)
-            mult = len(orbit)
-            if mult * len(stab_rots) != group_order:
+            label = str(raw_site.label)
+            gemmi_stab = 1 + crystal.cell.is_special_position(
+                raw_site.fract, _SPECIAL_POS_CART_TOL
+            )
+            if (
+                gemmi_group_order != group_order
+                or gemmi_counts[label] * gemmi_stab != gemmi_group_order
+            ):
                 raise ValueError(
-                    f"Ambiguous symmetry expansion at {raw_site.label}. Supply explicit P1 sites."
+                    f"Ambiguous symmetry expansion at {label}. Supply explicit P1 sites."
                 )
-            basis = _stabilizer_basis(stab_rots)
+            xyz = _wrap_fract(np.asarray(raw_site.fract.tolist(), dtype=float))
+            orbit, stab_ops = _expand_orbit_ops(
+                xyz,
+                ops,
+                cell=crystal.cell,
+                gemmi=gemmi,
+                cart_tol=_SPECIAL_POS_CART_TOL,
+            )
+            if (
+                len(orbit) != gemmi_counts[label]
+                or len(stab_ops) != gemmi_stab
+                or len(orbit) * len(stab_ops) != group_order
+            ):
+                raise ValueError(
+                    f"Ambiguous symmetry expansion at {label}. Supply explicit P1 sites."
+                )
+            xyz = _snap_to_stabilizer(xyz, stab_ops, label)
+            orbit, stab_ops = _expand_orbit_ops(
+                xyz,
+                ops,
+                cell=crystal.cell,
+                gemmi=gemmi,
+                cart_tol=_SPECIAL_POS_CART_TOL,
+            )
+            mult = len(orbit)
+            if (
+                mult != gemmi_counts[label]
+                or len(stab_ops) != gemmi_stab
+                or mult * len(stab_ops) != group_order
+            ):
+                raise ValueError(
+                    f"Ambiguous symmetry expansion at {label}. Supply explicit P1 sites."
+                )
+            basis = _stabilizer_basis([rot for rot, _ in stab_ops])
             elem = raw_site.element.name
             occ = float(raw_site.occ)
             u_iso = float(raw_site.u_iso)
             site = AsymmetricSite(
-                label=str(raw_site.label),
+                label=label,
                 element=elem,
                 fract_xyz=xyz,
                 occupancy=occ,
                 u_iso=u_iso,
                 multiplicity=mult,
-                symmetry_code=_symmetry_code(mult, len(stab_rots), basis.shape[1]),
+                symmetry_code=_symmetry_code(mult, len(stab_ops), basis.shape[1]),
                 coord_basis=basis,
             )
             sites.append(site)
@@ -525,6 +627,10 @@ class AsymmetricCrystal:
     def free_coord_count(self) -> int:
         """Return total number of Wyckoff-allowed free fractional coordinate parameters."""
         return sum(site.coord_basis.shape[1] for site in self.sites)
+
+    def floating_origin_basis(self) -> np.ndarray:
+        """Return orthonormal basis (3, k) for global translations fixed by all rotations."""
+        return _stabilizer_basis([rot for rot, _ in self._ops])
 
     def with_site_updates(
         self,
@@ -680,8 +786,10 @@ class AsymmetricCrystal:
         volume = float(gemmi.UnitCell(*self.cell.tolist()).volume)
         return float(self.cell_mass_amu() / volume * _AMU_PER_A3_TO_G_PER_CM3)
 
-    def to_cif_string(self) -> str:
+    def to_cif_string(self, *, data_category: str | None = None) -> str:
         """Serialize the crystal model to a standard isotropic CIF string."""
+        category = self.data_category if data_category is None else data_category
+        validate_data_category(category)
         gemmi = _require_gemmi()
         doc = gemmi.cif.Document()
         safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", self.name or "structure").strip("_") or "structure"
@@ -721,4 +829,4 @@ class AsymmetricCrystal:
                     str(site.multiplicity),
                 ]
             )
-        return f"# data_category: {self.data_category}\n{doc.as_string()}"
+        return f"# data_category: {category}\n{doc.as_string()}"
