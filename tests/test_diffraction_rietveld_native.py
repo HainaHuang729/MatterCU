@@ -16,9 +16,11 @@ from mattercu.diffraction.rietveld_native import (
     LeBailResult,
     read_instrument_params,
     read_powder_data,
+    refine_rietveld_native,
     run_le_bail,
     simulate_rietveld_pattern,
 )
+from mattercu.diffraction.uncertainty import CellEstimate
 
 _GSAS_VAR_TO_FWHM2 = 8.0 * math.log(2.0) * 1e-4
 _TRAPZ = getattr(np, "trapezoid", np.trapz)
@@ -725,3 +727,644 @@ def test_le_bail_result_rejects_nonfinite_metrics_and_arrays(tmp_path: Path) -> 
         kwargs[kw] = bad
         with pytest.raises(ValueError, match=kw):
             LeBailResult(crys, inst, 1.0, 1.0, 1.0, **kwargs)
+
+
+def _write_xye(path: Path, pattern: PowderPattern, sigma: np.ndarray, *, data_category: str = "synthetic") -> Path:
+    lines = [f"# data_category: {data_category}"]
+    for x_val, y_val, s_val in zip(pattern.two_theta, pattern.intensity, sigma):
+        lines.append(f"{float(x_val):.6f} {float(y_val):.6f} {float(s_val):.6f}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def _cu_cif(tmp_path: Path, a: float = 3.615, u_iso: float = 0.007, name: str = "cu.cif") -> Path:
+    return _write_cif(
+        tmp_path,
+        name,
+        f"""
+# data_category: synthetic
+data_Cu
+_cell_length_a {a:.6f}
+_cell_length_b {a:.6f}
+_cell_length_c {a:.6f}
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'F m -3 m'
+_space_group_IT_number 225
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Cu1 Cu 0.0 0.0 0.0 1.0 {u_iso:.6f}
+""",
+    )
+
+
+def _mgo_cif(tmp_path: Path, a: float = 4.212, u_iso: float = 0.005, name: str = "mgo.cif") -> Path:
+    return _write_cif(
+        tmp_path,
+        name,
+        f"""
+# data_category: synthetic
+data_MgO
+_cell_length_a {a:.6f}
+_cell_length_b {a:.6f}
+_cell_length_c {a:.6f}
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'F m -3 m'
+_space_group_IT_number 225
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Mg1 Mg 0.0 0.0 0.0 1.0 {u_iso:.6f}
+O1 O 0.5 0.5 0.5 1.0 {u_iso:.6f}
+""",
+    )
+
+
+def test_refine_rietveld_native_single_phase_full_recovery(tmp_path: Path) -> None:
+    import json
+
+    true_a, true_b, true_c = 8.480, 5.400, 6.960
+    true_u = 0.020
+    true_ba_x = 0.184
+    true_cif = _write_cif(
+        tmp_path,
+        "ortho_true.cif",
+        f"""
+# data_category: synthetic
+data_OrthoTrue
+_cell_length_a {true_a:.6f}
+_cell_length_b {true_b:.6f}
+_cell_length_c {true_c:.6f}
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'P n m a'
+_space_group_IT_number 62
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Ba1 Ba {true_ba_x:.6f} 0.25 0.158 1.0 {true_u:.6f}
+S1 S 0.438 0.25 0.692 1.0 {true_u:.6f}
+O1 O 0.312 0.25 0.543 1.0 {true_u:.6f}
+""",
+    )
+    start_cif = _write_cif(
+        tmp_path,
+        "ortho_start.cif",
+        f"""
+# data_category: synthetic
+data_OrthoStart
+_cell_length_a {true_a * 1.018:.6f}
+_cell_length_b {true_b * 1.018:.6f}
+_cell_length_c {true_c * 1.018:.6f}
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'P n m a'
+_space_group_IT_number 62
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Ba1 Ba {true_ba_x + 0.025:.6f} 0.25 0.158 1.0 0.005000
+S1 S 0.438 0.25 0.692 1.0 0.005000
+O1 O 0.312 0.25 0.543 1.0 0.005000
+""",
+    )
+    true_crys = AsymmetricCrystal.from_cif(true_cif)
+    true_inst = InstrumentParams(
+        wavelength=1.54059,
+        secondary_wavelength=1.54439,
+        secondary_ratio=0.5,
+        polarization=0.5,
+        zero_deg=0.08,
+        u_deg2=0.015,
+        v_deg2=-0.005,
+        w_deg2=0.010,
+        x_deg=0.02,
+        y_deg=0.01,
+    )
+    x = np.linspace(15.0, 75.0, 2401)
+    clean = simulate_rietveld_pattern(
+        true_crys, x, true_inst, scale=2.0e-3, background_coeffs=[120.0, -15.0, 8.0]
+    )
+    rng = np.random.default_rng(123)
+    sigma = np.sqrt(np.maximum(clean.intensity, 1.0))
+    obs = PowderPattern(
+        x, clean.intensity + rng.normal(0.0, 0.15 * sigma), sigma=sigma, data_category="synthetic"
+    )
+    xye_path = _write_xye(tmp_path / "ortho.xye", obs, sigma)
+
+    guess_inst = InstrumentParams(
+        wavelength=1.54059,
+        secondary_wavelength=1.54439,
+        secondary_ratio=0.5,
+        polarization=0.5,
+        zero_deg=0.0,
+        u_deg2=0.010,
+        v_deg2=0.0,
+        w_deg2=0.012,
+        x_deg=0.01,
+        y_deg=0.0,
+    )
+    out_dir = tmp_path / "out_single"
+    report = refine_rietveld_native(
+        start_cif,
+        xye_path,
+        guess_inst,
+        out_dir=out_dir,
+        prescale_cell=True,
+        refine_shift=True,
+        background_degree=4,
+    )
+    assert report["status"] == "completed"
+    assert report["engine"] == "mattercu_native"
+    assert report["rwp_percent"] < 2.0
+    assert (out_dir / "fit.tsv").is_file()
+    assert (out_dir / "summary.json").is_file()
+    refined_cif = out_dir / "refined_ortho_start.cif"
+    assert refined_cif.is_file()
+    summary_text = (out_dir / "summary.json").read_text(encoding="utf-8")
+    loaded = json.loads(summary_text)
+    assert loaded["status"] == "completed"
+
+    # CellEstimate compatibility
+    est = CellEstimate.from_rietveld(report, "ortho_start", reviewed=True)
+    for got, exp in zip(est.values[:3], (true_a, true_b, true_c)):
+        assert abs(got - exp) / exp < 5e-4  # < 0.05%
+
+    refined = AsymmetricCrystal.from_cif(refined_cif)
+    ba1 = next(s for s in refined.sites if s.label == "Ba1")
+    assert abs(float(ba1.fract_xyz[0]) - true_ba_x) < 0.003
+    for site in refined.sites:
+        assert abs(site.u_iso - true_u) < 0.005
+
+    true_rho = true_crys.density_g_cm3()
+    got_rho = float(report["densities_g_cm3"]["ortho_start"])
+    assert abs(got_rho - true_rho) / true_rho < 2e-3  # < 0.2%
+    assert report["weight_fractions"]["ortho_start"] == pytest.approx(1.0)
+    assert report["weight_fraction_sd"]["ortho_start"] == pytest.approx(0.0)
+
+
+def test_refine_rietveld_native_multiphase_hill_howard_qpa(tmp_path: Path) -> None:
+    import gemmi
+
+    cu_true_cif = _cu_cif(tmp_path, a=3.615, name="cu_true.cif")
+    mgo_true_cif = _mgo_cif(tmp_path, a=4.212, name="mgo_true.cif")
+    cu_start_cif = _cu_cif(tmp_path, a=3.615 * 1.003, name="cu_start.cif")
+    mgo_start_cif = _mgo_cif(tmp_path, a=4.212 * 0.997, name="mgo_start.cif")
+    cu_true = AsymmetricCrystal.from_cif(cu_true_cif)
+    mgo_true = AsymmetricCrystal.from_cif(mgo_true_cif)
+
+    def _mv(crys: AsymmetricCrystal) -> float:
+        vol = float(gemmi.UnitCell(*crys.cell.tolist()).volume)
+        return crys.cell_mass_amu() * vol
+
+    overall = 2.5e3
+    s_cu = overall * 0.70 / _mv(cu_true)
+    s_mgo = overall * 0.30 / _mv(mgo_true)
+    inst = InstrumentParams(
+        wavelength=1.54059,
+        secondary_wavelength=1.54439,
+        secondary_ratio=0.5,
+        polarization=0.5,
+        zero_deg=0.0,
+        u_deg2=0.015,
+        v_deg2=-0.005,
+        w_deg2=0.012,
+        x_deg=0.02,
+        y_deg=0.01,
+    )
+    x = np.linspace(30.0, 95.0, 2601)
+    clean = simulate_rietveld_pattern(
+        {"cu": cu_true, "mgo": mgo_true},
+        x,
+        inst,
+        scale={"cu": s_cu, "mgo": s_mgo},
+        background_coeffs=[100.0, -10.0, 3.0],
+    )
+    rng = np.random.default_rng(99)
+    sigma = np.sqrt(np.maximum(clean.intensity, 1.0))
+    obs = PowderPattern(
+        x, clean.intensity + rng.normal(0.0, 0.2 * sigma), sigma=sigma, data_category="synthetic"
+    )
+    out_dir = tmp_path / "out_qpa"
+    report = refine_rietveld_native(
+        {"cu": cu_start_cif, "mgo": mgo_start_cif},
+        obs,
+        inst,
+        out_dir=out_dir,
+        background_degree=3,
+    )
+    assert report["status"] == "completed"
+    assert report["rwp_percent"] < 2.0
+    wf = report["weight_fractions"]
+    wfsd = report["weight_fraction_sd"]
+    assert wf["cu"] == pytest.approx(0.70, abs=0.01)
+    assert wf["mgo"] == pytest.approx(0.30, abs=0.01)
+    assert wf["cu"] + wf["mgo"] == pytest.approx(1.0, abs=1e-9)
+    assert math.isfinite(wfsd["cu"]) and wfsd["cu"] > 0.0
+    assert math.isfinite(wfsd["mgo"]) and wfsd["mgo"] > 0.0
+    assert (out_dir / "refined_cu.cif").is_file()
+    assert (out_dir / "refined_mgo.cif").is_file()
+    CellEstimate.from_rietveld(report, "cu", reviewed=True)
+    CellEstimate.from_rietveld(report, "mgo", reviewed=True)
+
+
+def test_refine_rietveld_native_march_dollase_preferred_orientation(tmp_path: Path) -> None:
+    cif = _tetragonal_cif(tmp_path, a=4.0, c=6.0, name="tetra_po.cif")
+    crys = AsymmetricCrystal.from_cif(cif)
+    inst = InstrumentParams(
+        wavelength=1.54059,
+        polarization=0.5,
+        u_deg2=0.012,
+        v_deg2=-0.003,
+        w_deg2=0.010,
+        x_deg=0.015,
+        y_deg=0.01,
+    )
+    x = np.linspace(12.0, 75.0, 2521)
+    true_r = 0.72
+    clean = simulate_rietveld_pattern(
+        crys,
+        x,
+        inst,
+        scale=0.1,
+        background_coeffs=[50.0, -5.0],
+        preferred_orientation=(0, 0, 1),
+        march_r=true_r,
+    )
+    sigma = np.sqrt(np.maximum(clean.intensity, 1.0))
+    obs = PowderPattern(x, clean.intensity, sigma=sigma, data_category="synthetic")
+
+    no_po = refine_rietveld_native(
+        cif, obs, inst, out_dir=tmp_path / "out_no_po", background_degree=2
+    )
+    assert no_po["rwp_percent"] > 10.0
+
+    with_po = refine_rietveld_native(
+        cif,
+        obs,
+        inst,
+        out_dir=tmp_path / "out_with_po",
+        preferred_orientation=(0, 0, 1),
+        background_degree=2,
+    )
+    assert with_po["status"] == "completed"
+    assert with_po["rwp_percent"] < 1.0
+    got_r = float(with_po["march_r"]["tetra_po"])
+    assert abs(got_r - true_r) < 0.03
+
+
+def test_refine_rietveld_native_synchrotron_short_wavelength(tmp_path: Path) -> None:
+    true_a = 5.431
+    true_u = 0.008
+    true_cif = _write_cif(
+        tmp_path,
+        "si_sync_true.cif",
+        f"""
+# data_category: synthetic
+data_Si
+_cell_length_a {true_a:.6f}
+_cell_length_b {true_a:.6f}
+_cell_length_c {true_a:.6f}
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'F d -3 m:2'
+_space_group_IT_number 227
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Si1 Si 0.125 0.125 0.125 1.0 {true_u:.6f}
+""",
+    )
+    start_cif = _write_cif(
+        tmp_path,
+        "si_sync_start.cif",
+        f"""
+# data_category: synthetic
+data_Si
+_cell_length_a {true_a * 1.018:.6f}
+_cell_length_b {true_a * 1.018:.6f}
+_cell_length_c {true_a * 1.018:.6f}
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'F d -3 m:2'
+_space_group_IT_number 227
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Si1 Si 0.125 0.125 0.125 1.0 0.003000
+""",
+    )
+    true_crys = AsymmetricCrystal.from_cif(true_cif)
+    true_inst = InstrumentParams(
+        wavelength=0.408,
+        secondary_wavelength=None,
+        polarization=0.95,
+        azimuth_deg=0.0,
+        zero_deg=0.015,
+        u_deg2=0.008,
+        v_deg2=-0.001,
+        w_deg2=0.0012,
+        x_deg=0.006,
+        y_deg=0.004,
+    )
+    x = np.linspace(3.5, 24.5, 4201)
+    clean = simulate_rietveld_pattern(
+        true_crys, x, true_inst, scale=1.5e-2, background_coeffs=[80.0, -10.0, 4.0]
+    )
+    rng = np.random.default_rng(7)
+    sigma = np.sqrt(np.maximum(clean.intensity, 1.0))
+    obs = PowderPattern(
+        x, clean.intensity + rng.normal(0.0, 0.15 * sigma), sigma=sigma, data_category="synthetic"
+    )
+    guess_inst = InstrumentParams(
+        wavelength=0.408,
+        secondary_wavelength=None,
+        polarization=0.95,
+        azimuth_deg=0.0,
+        zero_deg=0.0,
+        u_deg2=0.005,
+        v_deg2=0.0,
+        w_deg2=0.002,
+        x_deg=0.005,
+        y_deg=0.0,
+    )
+    out_dir = tmp_path / "out_sync"
+    report = refine_rietveld_native(
+        start_cif,
+        obs,
+        guess_inst,
+        out_dir=out_dir,
+        prescale_cell=True,
+        refine_shift=True,
+        background_degree=3,
+    )
+    assert report["status"] == "completed"
+    assert report["prescale"]["applied"] is True
+    assert report["rwp_percent"] < 2.0
+    est = CellEstimate.from_rietveld(report, "si_sync_start", reviewed=True)
+    assert abs(float(est.values[0]) - true_a) / true_a < 5e-4  # < 0.05%
+    refined = AsymmetricCrystal.from_cif(out_dir / "refined_si_sync_start.cif")
+    assert 0.0 <= refined.sites[0].u_iso <= 0.25
+    assert abs(refined.sites[0].u_iso - true_u) < 0.004
+
+
+def test_refine_rietveld_native_mixed_site_and_guard_rollback(tmp_path: Path) -> None:
+    # 5a: Fd-3m:2 substitutional mixed site (W 0.5 + Ta 0.5 at 16d = (0.5, 0.5, 0.5))
+    mixed_cif = _write_cif(
+        tmp_path,
+        "wta_mixed.cif",
+        """
+# data_category: synthetic
+data_WTa
+_cell_length_a 7.500000
+_cell_length_b 7.500000
+_cell_length_c 7.500000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'F d -3 m:2'
+_space_group_IT_number 227
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+W1 W 0.5 0.5 0.5 0.5 0.008
+Ta1 Ta 0.5 0.5 0.5 0.5 0.008
+""",
+    )
+    mixed_crys = AsymmetricCrystal.from_cif(mixed_cif)
+    inst = InstrumentParams(wavelength=1.54059, polarization=0.5, u_deg2=0.01, w_deg2=0.01)
+    x = np.linspace(15.0, 80.0, 1626)
+    clean_mix = simulate_rietveld_pattern(
+        mixed_crys, x, inst, scale=1.0e-3, background_coeffs=[50.0]
+    )
+    sigma_mix = np.sqrt(np.maximum(clean_mix.intensity, 1.0))
+    obs_mix = PowderPattern(x, clean_mix.intensity, sigma=sigma_mix, data_category="synthetic")
+    rep_mix = refine_rietveld_native(
+        mixed_cif, obs_mix, inst, out_dir=tmp_path / "out_mixed", background_degree=1
+    )
+    assert rep_mix["status"] == "completed"
+    for stage in rep_mix["stages"]:
+        if stage["accepted"]:
+            assert stage["structure"]["wta_mixed"]["max_site_occupancy"] == pytest.approx(
+                1.0, abs=1e-6
+            )
+
+    # 5b: Forced bond collapse rejection during `positions` stage
+    start_dimer_cif = _write_cif(
+        tmp_path,
+        "dimer_start.cif",
+        """
+# data_category: synthetic
+data_DimerStart
+_cell_length_a 4.000000
+_cell_length_b 5.000000
+_cell_length_c 6.000000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'P 1'
+_space_group_IT_number 1
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Ba1 Ba 0.0 0.0 0.0 1.0 0.008
+O1 O 0.45 0.5 0.5 1.0 0.010
+O2 O 0.75 0.5 0.5 1.0 0.010
+""",
+    )
+    # Build synthetic pattern where O1 and O2 sit 0.88 A apart (< 1.10 A guard) while
+    # staying within 0.08 frac (< 0.10 shift limit) of start positions.
+    bad_dimer_cif = _write_cif(
+        tmp_path,
+        "dimer_bad.cif",
+        """
+# data_category: synthetic
+data_DimerBad
+_cell_length_a 4.000000
+_cell_length_b 5.000000
+_cell_length_c 6.000000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'P 1'
+_space_group_IT_number 1
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Ba1 Ba 0.0 0.0 0.0 1.0 0.008
+O1 O 0.51 0.5 0.5 1.0 0.010
+O2 O 0.73 0.5 0.5 1.0 0.010
+""",
+    )
+    bad_crys = AsymmetricCrystal.from_cif(bad_dimer_cif)
+    x_dim = np.linspace(12.0, 90.0, 1951)
+    clean_dim = simulate_rietveld_pattern(
+        bad_crys, x_dim, inst, scale=1.0e-2, background_coeffs=[30.0]
+    )
+    sigma_dim = np.sqrt(np.maximum(clean_dim.intensity, 1.0))
+    obs_dim = PowderPattern(x_dim, clean_dim.intensity, sigma=sigma_dim, data_category="synthetic")
+
+    out_halt = tmp_path / "out_halt"
+    rep_halt = refine_rietveld_native(
+        start_dimer_cif,
+        obs_dim,
+        inst,
+        out_dir=out_halt,
+        background_degree=1,
+        rollback_on_reject=False,
+    )
+    assert rep_halt["status"] == "incomplete"
+    assert rep_halt["cell_estimates"] == {}
+    rejected_halt = [s for s in rep_halt["stages"] if not s["accepted"]]
+    assert rejected_halt and rejected_halt[-1]["name"] == "positions"
+    assert "distance" in rejected_halt[-1]["reason"].lower()
+    # fit.tsv must be preserved from the last accepted stage (not the rejected positions stage).
+    fit_table = np.loadtxt(out_halt / "fit.tsv", delimiter="\t", skiprows=1)
+    _, obs_col, calc_col, _, _, w_col = fit_table.T
+    rwp_tsv = 100.0 * math.sqrt(
+        float(np.sum(w_col * (obs_col - calc_col) ** 2) / np.sum(w_col * obs_col**2))
+    )
+    assert rwp_tsv == pytest.approx(rep_halt["rwp_percent"], rel=1e-6)
+
+    out_rb = tmp_path / "out_rollback"
+    rep_rb = refine_rietveld_native(
+        start_dimer_cif,
+        obs_dim,
+        inst,
+        out_dir=out_rb,
+        background_degree=1,
+        rollback_on_reject=True,
+    )
+    assert rep_rb["status"] == "completed"
+    assert "dimer_start" in rep_rb["cell_estimates"]
+    rejected_rb = [s for s in rep_rb["stages"] if not s["accepted"]]
+    assert any(s["name"] == "positions" and "distance" in s["reason"].lower() for s in rejected_rb)
+    assert "stage_rolled_back" in rep_rb["warnings"]
+    CellEstimate.from_rietveld(rep_rb, "dimer_start", reviewed=True)
+
+
+def test_refine_rietveld_native_occupancy_and_validation(tmp_path: Path) -> None:
+    true_mgo = _write_cif(
+        tmp_path,
+        "mgo_vac_true.cif",
+        """
+# data_category: synthetic
+data_MgO
+_cell_length_a 4.212000
+_cell_length_b 4.212000
+_cell_length_c 4.212000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'F m -3 m'
+_space_group_IT_number 225
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Mg1 Mg 0.0 0.0 0.0 1.0 0.006
+O1 O 0.5 0.5 0.5 0.78 0.006
+""",
+    )
+    start_mgo = _mgo_cif(tmp_path, a=4.212, u_iso=0.006, name="mgo_vac_start.cif")
+    inst = InstrumentParams(wavelength=1.54059, polarization=0.5, u_deg2=0.01, w_deg2=0.01)
+    x = np.linspace(30.0, 95.0, 2601)
+    clean = simulate_rietveld_pattern(
+        AsymmetricCrystal.from_cif(true_mgo), x, inst, scale=0.02, background_coeffs=[50.0]
+    )
+    sigma = np.sqrt(np.maximum(clean.intensity, 1.0))
+    obs = PowderPattern(x, clean.intensity, sigma=sigma, data_category="synthetic")
+    out_occ = tmp_path / "out_occ"
+    rep_occ = refine_rietveld_native(
+        start_mgo,
+        obs,
+        inst,
+        out_dir=out_occ,
+        occupancy_site="O1",
+        background_degree=1,
+    )
+    assert rep_occ["status"] == "completed"
+    disp_stage = next(s for s in rep_occ["stages"] if s["name"] == "displacements")
+    occ_stage = next(s for s in rep_occ["stages"] if s["name"] == "occupancy")
+    assert occ_stage["accepted"] is True
+    assert any("::O1::Occ" in v for v in occ_stage["variables"])
+    # U_iso remains frozen during occupancy stage
+    u_disp = [s["u_iso"] for s in disp_stage["structure"]["mgo_vac_start"]["sites"]]
+    u_occ = [s["u_iso"] for s in occ_stage["structure"]["mgo_vac_start"]["sites"]]
+    assert u_occ == pytest.approx(u_disp, abs=1e-12)
+    assert occ_stage["rwp_percent"] < disp_stage["rwp_percent"]
+    refined = AsymmetricCrystal.from_cif(out_occ / "refined_mgo_vac_start.cif")
+    o1 = next(s for s in refined.sites if s.label == "O1")
+    assert 0.50 < o1.occupancy < 0.95
+
+    # Validation checks
+    with pytest.raises(ValueError, match="Duplicate phase name"):
+        refine_rietveld_native([start_mgo, start_mgo], obs, inst, out_dir=tmp_path / "out_dup")
+    with pytest.raises(ValueError, match="cycles"):
+        refine_rietveld_native(start_mgo, obs, inst, out_dir=tmp_path / "out_cyc", cycles=0)
+    with pytest.raises(ValueError, match="background_degree"):
+        refine_rietveld_native(
+            start_mgo, obs, inst, out_dir=tmp_path / "out_bg", background_degree=-1
+        )
+    bad_site_rep = refine_rietveld_native(
+        start_mgo, obs, inst, out_dir=tmp_path / "out_badsite", occupancy_site="NoSuchSite"
+    )
+    assert bad_site_rep["status"] == "failed"
+    assert bad_site_rep["cell_estimates"] == {}
