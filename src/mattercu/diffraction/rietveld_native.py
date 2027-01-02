@@ -8,6 +8,7 @@ import re
 import shutil
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
@@ -39,16 +40,28 @@ _TAIL_H_MULT = 12.0
 _PAIR_CHUNK_SIZE = 500_000
 _D_MERGE_TOL_A = 1e-6
 
-# 7-point Gauss-Legendre quadrature on u in (0, 1) with symmetric-slit density 2*(1-u).
-_GL_X, _GL_W = np.polynomial.legendre.leggauss(7)
-_FCJ_U = 0.5 * (_GL_X + 1.0)
-_FCJ_RAW_W = 0.5 * _GL_W * (2.0 * (1.0 - _FCJ_U))
-_FCJ_WEIGHTS = _FCJ_RAW_W / np.sum(_FCJ_RAW_W)
-_FCJ_U.setflags(write=False)
-_FCJ_WEIGHTS.setflags(write=False)
+_FCJ_BUCKETS = (7, 15, 31, 63, 129)
+_FCJ_CONE_EPS = 1e-4
+_MIN_HG2_DEFAULT = 1e-6
+
+
+@lru_cache(maxsize=16)
+def _leggauss(n: int) -> tuple[np.ndarray, np.ndarray]:
+    """Cached Gauss-Legendre nodes and weights mapped to u in (0, 1)."""
+    gx, gw = np.polynomial.legendre.leggauss(n)
+    u = 0.5 * (gx + 1.0)
+    w = 0.5 * gw
+    u.setflags(write=False)
+    w.setflags(write=False)
+    return u, w
+
 
 _BANK_RE = re.compile(r"^\s*BANK\s+(\S+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.*)$", re.IGNORECASE)
-_INS_RE = re.compile(r"^\s*INS\s+(\d+)\s*(ICONS|PRCF\s*11|PRCF\s*12)\b\s*(.*)$", re.IGNORECASE)
+_INS_GLOBAL_RE = re.compile(r"^\s*INS\s+(HTYPE|BANK)\b\s*(.*)$", re.IGNORECASE)
+_INS_RE = re.compile(
+    r"^\s*INS\s+(\d+)\s*(IRAD|ICONS|DETAZM|PRCF\s*11|PRCF\s*12|PRCF\s*1)\b\s*(.*)$",
+    re.IGNORECASE,
+)
 _LENGTH_NAMES = frozenset({"a", "b", "c"})
 
 
@@ -56,9 +69,10 @@ _LENGTH_NAMES = frozenset({"a", "b", "c"})
 class InstrumentParams:
     """Internal X-ray powder instrument and Thompson-Cox-Hastings profile parameters.
 
-    Gaussian Caglioti parameters (u_deg2, v_deg2, w_deg2) are FWHM^2 in deg^2,
-    Lorentzian parameters (x_deg, y_deg) are FWHM in deg, zero_deg and azimuth_deg
-    are in degrees, and polarization is p in [0, 1] for
+    Gaussian Caglioti parameters (u_deg2, v_deg2, w_deg2, p_deg2) are FWHM^2 in deg^2
+    with H_G^2 = U*tan^2(theta) + V*tan(theta) + W + P/cos^2(theta), Lorentzian
+    parameters (x_deg, y_deg) are FWHM in deg, zero_deg and azimuth_deg are in degrees,
+    and polarization is p in [0, 1] for
     P(2theta) = 0.5 * ((1 + cos^2(2theta)) + (2*p - 1) * cos(2*azimuth_deg) * sin^2(2theta)).
     """
 
@@ -74,6 +88,7 @@ class InstrumentParams:
     x_deg: float = 0.0
     y_deg: float = 0.0
     asym: float = 0.0
+    p_deg2: float = 0.0
 
     def __post_init__(self) -> None:
         wav = float(self.wavelength)
@@ -107,6 +122,7 @@ class InstrumentParams:
             "x_deg",
             "y_deg",
             "asym",
+            "p_deg2",
         ):
             val = float(getattr(self, field))
             if not math.isfinite(val):
@@ -114,6 +130,8 @@ class InstrumentParams:
             object.__setattr__(self, field, val)
         if self.asym < 0.0:
             raise ValueError("asym must be nonnegative")
+        if self.p_deg2 < 0.0:
+            raise ValueError("p_deg2 must be nonnegative")
 
 
 @dataclass(frozen=True, eq=False)
@@ -131,9 +149,14 @@ class LeBailResult:
     reflection_intensities: np.ndarray
     warnings: tuple[str, ...] = ()
     data_category: str = "unverified_prediction"
+    reflection_hkls: tuple[tuple[tuple[int, int, int], ...], ...] = ()
+    reflection_two_theta: np.ndarray | None = None
+    intensity_convention: str = "integrated_area_per_d_group"
 
     def __post_init__(self) -> None:
         validate_data_category(self.data_category)
+        if not isinstance(self.intensity_convention, str) or not self.intensity_convention.strip():
+            raise ValueError("intensity_convention must be a non-empty string")
         for name in ("rwp_percent", "rp_percent", "gof"):
             val = float(getattr(self, name))
             if not math.isfinite(val) or val < 0.0:
@@ -145,19 +168,88 @@ class LeBailResult:
                 raise ValueError(f"{name} must contain only finite values")
             arr.setflags(write=False)
             object.__setattr__(self, name, arr)
+        if self.reflection_two_theta is not None:
+            tth = np.array(self.reflection_two_theta, dtype=float, copy=True)
+            if tth.ndim != 1 or not np.all(np.isfinite(tth)):
+                raise ValueError("reflection_two_theta must be a finite 1D array")
+            if len(tth) != len(self.reflection_intensities):
+                raise ValueError(
+                    "reflection_two_theta length must match reflection_intensities"
+                )
+            tth.setflags(write=False)
+            object.__setattr__(self, "reflection_two_theta", tth)
+        if self.reflection_hkls and len(self.reflection_hkls) != len(self.reflection_intensities):
+            raise ValueError("reflection_hkls length must match reflection_intensities")
 
 
 def _fortran_float(token: str) -> float:
     return float(token.replace("D", "E").replace("d", "e"))
 
 
+def _parse_gsas_icons_fields(line: str, tag_end: int, rest: str) -> list[float | None]:
+    """Parse GSAS-I ICONS using fixed 10-char Fortran columns, preserving blank slots."""
+    if tag_end == 12:
+        raw = line.rstrip("\r\n")
+        straddles = False
+        for k in (22, 32, 42, 52, 62, 72):
+            if k < len(raw) and not raw[k - 1].isspace() and not raw[k].isspace():
+                straddles = True
+                break
+        if not straddles:
+            slots: list[float | None] = []
+            fixed_ok = True
+            for i in range(7):
+                chunk = raw[12 + 10 * i : 12 + 10 * (i + 1)]
+                stripped = chunk.strip()
+                if not stripped:
+                    slots.append(None)
+                    continue
+                if len(stripped.split()) != 1:
+                    fixed_ok = False
+                    break
+                try:
+                    val = _fortran_float(stripped)
+                except ValueError:
+                    fixed_ok = False
+                    break
+                if not math.isfinite(val):
+                    fixed_ok = False
+                    break
+                slots.append(val)
+            if fixed_ok and any(v is not None for v in slots):
+                return slots
+
+    vals: list[float | None] = []
+    for tok in rest.split():
+        try:
+            vals.append(_fortran_float(tok))
+        except ValueError:
+            break
+    return vals
+
+
 def _parse_gsas_prm(text: str) -> InstrumentParams:
-    icons: list[float] | None = None
+    icons: list[float | None] | None = None
+    prcf1: list[float] | None = None
     prcf11: list[float] | None = None
     prcf12: list[float] | None = None
+    azimuth_deg = 0.0
     chosen_bank: int | None = None
 
     for line in text.splitlines():
+        gmatch = _INS_GLOBAL_RE.match(line)
+        if gmatch:
+            gtag = gmatch.group(1).upper()
+            if gtag == "HTYPE":
+                htype_toks = gmatch.group(2).split()
+                htype = htype_toks[0].upper() if htype_toks else ""
+                if not htype.startswith("PXC"):
+                    raise ValueError(
+                        "Only constant-wavelength powder X-ray (PXC) instruments are supported, "
+                        f"got HTYPE={htype!r}"
+                    )
+            continue
+
         match = _INS_RE.match(line)
         if not match:
             continue
@@ -167,36 +259,69 @@ def _parse_gsas_prm(text: str) -> InstrumentParams:
         elif bank_num != chosen_bank:
             continue
         tag = re.sub(r"\s+", "", match.group(2)).upper()
-        tokens = match.group(3).split()
+        rest = match.group(3)
+        if tag == "ICONS":
+            parsed_icons = _parse_gsas_icons_fields(line, match.end(2), rest)
+            if any(v is not None for v in parsed_icons):
+                icons = parsed_icons
+            continue
+
         vals: list[float] = []
-        for tok in tokens:
+        for tok in rest.split():
             try:
                 vals.append(_fortran_float(tok))
             except ValueError:
                 break
-        if tag == "ICONS" and vals:
-            icons = vals
+        if tag == "IRAD" and vals:
+            irad = int(round(vals[0]))
+            if abs(vals[0] - irad) > 1e-6 or irad < 0:
+                raise ValueError(f"Invalid GSAS-I IRAD flag: {vals[0]}")
+            if irad == 0:
+                raise ValueError(
+                    "Only constant-wavelength powder X-ray (PXC) instruments are supported; "
+                    "IRAD=0 indicates neutron radiation"
+                )
+        elif tag == "DETAZM" and vals:
+            if not math.isfinite(vals[0]):
+                raise ValueError(f"GSAS-I DETAZM must be finite, got {vals[0]}")
+            azimuth_deg = vals[0]
+        elif tag == "PRCF1" and vals:
+            prcf1 = vals
         elif tag == "PRCF11" and vals:
             prcf11 = vals
         elif tag == "PRCF12" and vals:
             prcf12 = vals
 
-    if icons is None or not icons:
+    if icons is None or icons[0] is None:
         raise ValueError("Missing GSAS-I INS ICONS wavelength record")
-    lam1 = icons[0]
-    lam2 = icons[1] if len(icons) > 1 else 0.0
-    zero_deg = (icons[2] * 0.01) if len(icons) > 2 else 0.0
-    raw_pola = icons[4] if len(icons) > 4 else 1.0
-    ipola = int(round(icons[5])) if len(icons) > 5 else 0
+
+    def _slot(idx: int, default: float) -> float:
+        if idx < len(icons) and icons[idx] is not None:
+            return float(icons[idx])  # type: ignore[arg-type]
+        return default
+
+    lam1 = float(icons[0])
+    lam2 = _slot(1, 0.0)
+    zero_deg = _slot(2, 0.0) * 0.01
+    ipola_raw = _slot(5, 0.0)
+    ipola = int(round(ipola_raw))
+    if abs(ipola_raw - ipola) > 1e-6:
+        raise ValueError(f"Unsupported GSAS-I IPOLA flag: {ipola_raw}")
     if ipola == 0:
+        raw_pola = _slot(4, 0.5)
+        if not math.isfinite(raw_pola) or not 0.0 <= raw_pola <= 1.0:
+            raise ValueError(
+                f"GSAS-I linear polarization POLA must lie in [0, 1], got {raw_pola}"
+            )
+        polariz = raw_pola
+    elif ipola == 1:
+        raw_pola = _slot(4, 1.0)
         if not math.isfinite(raw_pola) or raw_pola < 0.0:
             raise ValueError(f"GSAS-I monochromator POLA must be nonnegative, got {raw_pola}")
         polariz = 1.0 / (1.0 + raw_pola)
-    elif ipola == 1:
-        polariz = raw_pola
     else:
         raise ValueError(f"Unsupported GSAS-I IPOLA flag: {ipola}")
-    ratio = icons[6] if len(icons) > 6 else (0.5 if lam2 > 0.0 else 0.0)
+    ratio = _slot(6, 0.5 if lam2 > 0.0 else 0.0)
     if lam2 <= 0.0 or abs(lam2 - lam1) <= 1e-12 or ratio <= 0.0:
         sec_wav: float | None = None
         sec_ratio = 0.0
@@ -204,21 +329,36 @@ def _parse_gsas_prm(text: str) -> InstrumentParams:
         sec_wav = lam2
         sec_ratio = ratio
 
-    u_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[0]) if prcf11 and len(prcf11) > 0 else 0.005
-    v_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[1]) if prcf11 and len(prcf11) > 1 else -0.002
-    w_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[2]) if prcf11 and len(prcf11) > 2 else 0.005
-    x_deg = (0.01 * prcf11[3]) if prcf11 and len(prcf11) > 3 else 0.0
-    y_deg = (0.01 * prcf12[0]) if prcf12 and len(prcf12) > 0 else 0.0
-    s_l = prcf12[2] if prcf12 and len(prcf12) > 2 else 0.0
-    h_l = prcf12[3] if prcf12 and len(prcf12) > 3 else 0.0
-    asym = max(0.0, s_l + h_l)
+    ptype = int(round(prcf1[0])) if prcf1 else 2
+    if ptype == 3:
+        u_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[0]) if prcf11 and len(prcf11) > 0 else 0.005
+        v_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[1]) if prcf11 and len(prcf11) > 1 else -0.002
+        w_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[2]) if prcf11 and len(prcf11) > 2 else 0.005
+        p_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[3]) if prcf11 and len(prcf11) > 3 else 0.0
+        x_deg = (0.01 * prcf12[0]) if prcf12 and len(prcf12) > 0 else 0.0
+        y_deg = (0.01 * prcf12[1]) if prcf12 and len(prcf12) > 1 else 0.0
+        s_l = prcf12[2] if prcf12 and len(prcf12) > 2 else 0.0
+        h_l = prcf12[3] if prcf12 and len(prcf12) > 3 else 0.0
+        if not math.isfinite(s_l) or not math.isfinite(h_l) or s_l < 0.0 or h_l < 0.0:
+            raise ValueError("FCJ asymmetry coefficients S/L and H/L must be finite and nonnegative")
+        asym = s_l + h_l
+    elif ptype == 2:
+        u_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[0]) if prcf11 and len(prcf11) > 0 else 0.005
+        v_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[1]) if prcf11 and len(prcf11) > 1 else -0.002
+        w_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[2]) if prcf11 and len(prcf11) > 2 else 0.005
+        p_deg2 = 0.0
+        x_deg = (0.01 * prcf11[3]) if prcf11 and len(prcf11) > 3 else 0.0
+        y_deg = (0.01 * prcf12[0]) if prcf12 and len(prcf12) > 0 else 0.0
+        asym = 0.0
+    else:
+        raise ValueError(f"Unsupported GSAS-I CW profile function type: {ptype}")
 
     return InstrumentParams(
         wavelength=lam1,
         secondary_wavelength=sec_wav,
         secondary_ratio=sec_ratio,
         polarization=polariz,
-        azimuth_deg=0.0,
+        azimuth_deg=azimuth_deg,
         zero_deg=zero_deg,
         u_deg2=u_deg2,
         v_deg2=v_deg2,
@@ -226,17 +366,55 @@ def _parse_gsas_prm(text: str) -> InstrumentParams:
         x_deg=x_deg,
         y_deg=y_deg,
         asym=asym,
+        p_deg2=p_deg2,
     )
 
 
 def _parse_gsas_instprm(text: str) -> InstrumentParams:
     kv: dict[str, str] = {}
+    seen_data = False
+    first_bank: str | None = None
     for raw_line in text.splitlines():
         line = raw_line.strip()
-        if not line or line.startswith("#") or ":" not in line:
+        if not line:
             continue
-        key, value = line.split(":", 1)
-        kv[key.strip().lower()] = value.strip()
+        if line.startswith("#"):
+            low = line.lower()
+            if seen_data and (
+                "gsas-ii instrument parameter" in low or re.match(r"^#\s*bank\b", low)
+            ):
+                break
+            continue
+        stop = False
+        for seg in line.split(";"):
+            part = seg.strip()
+            if not part or ":" not in part:
+                continue
+            key, value = part.split(":", 1)
+            k = key.strip().lower()
+            v = value.strip()
+            if k == "bank":
+                if seen_data and first_bank is not None and v != first_bank:
+                    stop = True
+                    break
+                if first_bank is None:
+                    first_bank = v
+                continue
+            if seen_data and k in kv and k in {"type", "lam", "lam1"}:
+                stop = True
+                break
+            kv[k] = v
+            seen_data = True
+        if stop:
+            break
+
+    inst_type_raw = kv.get("type", "")
+    inst_type = inst_type_raw.split()[0].upper() if inst_type_raw.split() else ""
+    if not inst_type.startswith("PXC"):
+        raise ValueError(
+            "Only constant-wavelength powder X-ray (PXC) instruments are supported, "
+            f"got Type={inst_type!r}"
+        )
 
     def _get_float(key: str, default: float) -> float:
         raw = kv.get(key)
@@ -248,6 +426,11 @@ def _parse_gsas_instprm(text: str) -> InstrumentParams:
     has_lam1 = "lam1" in kv
     if not has_lam and not has_lam1:
         raise ValueError("Missing wavelength (Lam or Lam1) in GSAS-II .instprm file")
+
+    if "z" in kv:
+        z_val = _get_float("z", 0.0)
+        if not math.isfinite(z_val) or abs(z_val) > 0.0:
+            raise ValueError(f"Unsupported nonzero GSAS-II profile term Z={z_val}")
 
     lam1 = _get_float("lam1", 0.0) if has_lam1 else _get_float("lam", 0.0)
     lam2 = _get_float("lam2", 0.0) if "lam2" in kv else 0.0
@@ -265,9 +448,12 @@ def _parse_gsas_instprm(text: str) -> InstrumentParams:
     u_deg2 = _GSAS_VAR_TO_FWHM2 * _get_float("u", 0.0) if "u" in kv else 0.005
     v_deg2 = _GSAS_VAR_TO_FWHM2 * _get_float("v", 0.0) if "v" in kv else -0.002
     w_deg2 = _GSAS_VAR_TO_FWHM2 * _get_float("w", 0.0) if "w" in kv else 0.005
+    p_deg2 = _GSAS_VAR_TO_FWHM2 * _get_float("p", 0.0) if "p" in kv else 0.0
     x_deg = 0.01 * _get_float("x", 0.0) if "x" in kv else 0.0
     y_deg = 0.01 * _get_float("y", 0.0) if "y" in kv else 0.0
-    asym = max(0.0, _get_float("sh/l", 0.0)) if "sh/l" in kv else 0.0
+    asym = _get_float("sh/l", 0.0) if "sh/l" in kv else 0.0
+    if not math.isfinite(asym) or asym < 0.0:
+        raise ValueError("SH/L asymmetry coefficient must be finite and nonnegative")
 
     return InstrumentParams(
         wavelength=lam1,
@@ -282,6 +468,7 @@ def _parse_gsas_instprm(text: str) -> InstrumentParams:
         x_deg=x_deg,
         y_deg=y_deg,
         asym=asym,
+        p_deg2=p_deg2,
     )
 
 
@@ -302,7 +489,7 @@ def read_instrument_params(path: str | Path) -> InstrumentParams:
     return _parse_gsas_prm(text)
 
 
-def _extract_fixed8_fields(line: str, *, allow_repeat: bool) -> list[float] | None:
+def _extract_fixed8_fields(line: str) -> list[float] | None:
     stripped = line.rstrip("\r\n")
     if not stripped.strip():
         return []
@@ -313,25 +500,39 @@ def _extract_fixed8_fields(line: str, *, allow_repeat: bool) -> list[float] | No
             continue
         try:
             out.append(_fortran_float(chunk))
-            continue
         except ValueError:
-            pass
-        if (
-            allow_repeat
-            and len(chunk) == 8
-            and chunk[:2].strip().isdigit()
-            and chunk[2] == " "
-            and chunk[2:8].strip()
-            and " " not in chunk[2:8].strip()
-        ):
-            try:
-                repeat = max(1, int(chunk[:2].strip()))
-                val = _fortran_float(chunk[2:8])
-                out.extend([val] * repeat)
-                continue
-            except ValueError:
-                return None
-        return None
+            return None
+    return out
+
+
+def _extract_std_i2_f6(line: str) -> list[tuple[float, float]] | None:
+    """Parse GSAS-I STD fixed-width 8-char (I2, F6.0) detector-counter fields."""
+    stripped = line.rstrip("\r\n")
+    if not stripped.strip():
+        return []
+    out: list[tuple[float, float]] = []
+    for pos in range(0, min(len(stripped), 80), 8):
+        chunk = stripped[pos : pos + 8]
+        if not chunk.strip():
+            continue
+        nc_str = chunk[:2]
+        val_str = chunk[2:8]
+        if not nc_str.strip():
+            n_ctr = 1
+        elif re.fullmatch(r"\s*\d+", nc_str):
+            n_ctr = int(nc_str.strip()) or 1
+        else:
+            return None
+        val_clean = val_str.strip()
+        if not val_clean or len(val_clean.split()) != 1:
+            return None
+        try:
+            val = _fortran_float(val_clean)
+        except ValueError:
+            return None
+        if not math.isfinite(val):
+            return None
+        out.append((val, float(n_ctr)))
     return out
 
 
@@ -344,33 +545,24 @@ def _parse_gsas_std_values(lines: list[str], nchan: int) -> tuple[np.ndarray, np
             continue
         data_lines.append(raw)
 
-    # 1. Prefer strict fixed-8 F8.0 (no repeat prefixes).
-    plain_vals: list[float] = []
-    plain_ok = True
+    # 1. Fixed-width GSAS-I STD (I2, F6.0): N_ctr detectors contributing to channel.
+    fixed_vals: list[float] = []
+    fixed_ctrs: list[float] = []
+    fixed_ok = True
     for raw in data_lines:
-        parsed = _extract_fixed8_fields(raw, allow_repeat=False)
+        parsed = _extract_std_i2_f6(raw)
         if parsed is None:
-            plain_ok = False
+            fixed_ok = False
             break
-        plain_vals.extend(parsed)
-    if plain_ok and len(plain_vals) >= nchan:
-        intensity = np.asarray(plain_vals[:nchan], dtype=float)
-        return intensity, np.sqrt(np.maximum(intensity, 1.0))
+        for val, n_ctr in parsed:
+            fixed_vals.append(val)
+            fixed_ctrs.append(n_ctr)
+    if fixed_ok and len(fixed_vals) >= nchan:
+        intensity = np.asarray(fixed_vals[:nchan], dtype=float)
+        counters = np.asarray(fixed_ctrs[:nchan], dtype=float)
+        return intensity, np.sqrt(np.maximum(intensity, 1.0) / counters)
 
-    # 2. Allow fixed-8 (I2, F6.0) repeat counts only when the entire block matches nchan exactly.
-    repeat_vals: list[float] = []
-    repeat_ok = True
-    for raw in data_lines:
-        parsed = _extract_fixed8_fields(raw, allow_repeat=True)
-        if parsed is None:
-            repeat_ok = False
-            break
-        repeat_vals.extend(parsed)
-    if repeat_ok and len(repeat_vals) == nchan:
-        intensity = np.asarray(repeat_vals, dtype=float)
-        return intensity, np.sqrt(np.maximum(intensity, 1.0))
-
-    # 3. Free-format whitespace-delimited fallback.
+    # 2. Free-format whitespace-delimited fallback (N_ctr = 1 per channel).
     ws_vals: list[float] = []
     for raw in data_lines:
         if len(ws_vals) >= nchan:
@@ -393,7 +585,7 @@ def _parse_gsas_esd_pairs(lines: list[str], nchan: int) -> tuple[np.ndarray, np.
             break
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
-        parsed = _extract_fixed8_fields(raw, allow_repeat=False)
+        parsed = _extract_fixed8_fields(raw)
         if parsed is None:
             parsed = [_fortran_float(tok) for tok in raw.split()]
         numbers.extend(parsed)
@@ -528,12 +720,130 @@ def _fit_metrics(
     w = 1.0 / (sigma * sigma)
     chi2 = float(np.sum(w * resid * resid))
     denom_w = float(np.sum(w * y_obs * y_obs))
-    rwp = 100.0 * math.sqrt(chi2 / denom_w) if denom_w > 0.0 else 0.0
+    if not math.isfinite(denom_w) or denom_w <= 0.0:
+        raise ValueError("Undefined Rwp: zero or nonfinite observed intensity norm")
+    rwp = 100.0 * math.sqrt(chi2 / denom_w)
     denom_p = float(np.sum(np.abs(y_obs)))
-    rp = 100.0 * float(np.sum(np.abs(resid))) / denom_p if denom_p > 0.0 else 0.0
+    if not math.isfinite(denom_p) or denom_p <= 0.0:
+        raise ValueError("Undefined Rp: zero or nonfinite observed intensity norm")
+    rp = 100.0 * float(np.sum(np.abs(resid))) / denom_p
     dof = max(len(y_obs) - n_params, 1)
     gof = math.sqrt(chi2 / dof)
     return rwp, rp, gof
+
+
+def _validate_profile_positivity(
+    u_deg2: float,
+    v_deg2: float,
+    w_deg2: float,
+    x_deg: float,
+    y_deg: float,
+    two_theta_lo: float,
+    two_theta_hi: float,
+    *,
+    p_deg2: float = 0.0,
+    min_hg2: float = _MIN_HG2_DEFAULT,
+) -> None:
+    """Validate H_G^2 >= min_hg2 and H_L >= 0 analytically across [two_theta_lo, two_theta_hi]."""
+    for name, val in (
+        ("u_deg2", u_deg2),
+        ("v_deg2", v_deg2),
+        ("w_deg2", w_deg2),
+        ("x_deg", x_deg),
+        ("y_deg", y_deg),
+        ("p_deg2", p_deg2),
+        ("two_theta_lo", two_theta_lo),
+        ("two_theta_hi", two_theta_hi),
+        ("min_hg2", min_hg2),
+    ):
+        if not math.isfinite(val):
+            raise ValueError(f"{name} must be finite")
+    if not 0.0 < two_theta_lo <= two_theta_hi < 180.0:
+        raise ValueError("two_theta bounds must satisfy 0 < lo <= hi < 180 degrees")
+    if p_deg2 < 0.0:
+        raise ValueError("p_deg2 must be nonnegative")
+    if min_hg2 <= 0.0:
+        raise ValueError("min_hg2 must be positive")
+
+    th0 = math.radians(0.5 * two_theta_lo)
+    th1 = math.radians(0.5 * two_theta_hi)
+    t0 = math.tan(th0)
+    t1 = math.tan(th1)
+    a_coef = u_deg2 + p_deg2
+    b_coef = v_deg2
+    c_coef = w_deg2 + p_deg2
+    hg2_vals = [
+        a_coef * t0 * t0 + b_coef * t0 + c_coef,
+        a_coef * t1 * t1 + b_coef * t1 + c_coef,
+    ]
+    if a_coef > 0.0:
+        t_star = -b_coef / (2.0 * a_coef)
+        if t0 < t_star < t1:
+            hg2_vals.append(a_coef * t_star * t_star + b_coef * t_star + c_coef)
+    hg2_scale = max(min_hg2, abs(a_coef) * t1 * t1 + abs(b_coef) * t1 + abs(c_coef))
+    tol = 1e-12 * hg2_scale
+    if any(not math.isfinite(val) or val < min_hg2 - tol for val in hg2_vals):
+        raise ValueError(
+            "Unphysical negative or degenerate Gaussian width squared on fitted 2theta range"
+        )
+
+    hl0 = x_deg / math.cos(th0) + y_deg * t0
+    hl1 = x_deg / math.cos(th1) + y_deg * t1
+    if not math.isfinite(hl0) or not math.isfinite(hl1) or hl0 < 0.0 or hl1 < 0.0:
+        raise ValueError(
+            "Unphysical negative Lorentzian width on fitted 2theta range"
+        )
+
+
+def _uvw_to_bernstein(
+    u_deg2: float,
+    v_deg2: float,
+    w_deg2: float,
+    t0: float,
+    t1: float,
+    *,
+    p_deg2: float = 0.0,
+    min_hg2: float = _MIN_HG2_DEFAULT,
+) -> tuple[float, float, float]:
+    """Map Caglioti (U, V, W) to positive-quadratic Bernstein coordinates (b0, alpha, b2)."""
+    if not t0 < t1:
+        raise ValueError("Bernstein interval requires t0 < t1")
+    a_coef = u_deg2 + p_deg2
+    b_coef = v_deg2
+    c_coef = w_deg2 + p_deg2
+    b0 = a_coef * t0 * t0 + b_coef * t0 + c_coef
+    b2 = a_coef * t1 * t1 + b_coef * t1 + c_coef
+    b1 = a_coef * t0 * t1 + 0.5 * b_coef * (t0 + t1) + c_coef
+    d0 = max(b0 - min_hg2, 0.0)
+    d2 = max(b2 - min_hg2, 0.0)
+    denom = math.sqrt(d0 * d2)
+    alpha = (b1 - min_hg2) / denom if denom > 0.0 else 0.0
+    return float(b0), float(alpha), float(b2)
+
+
+def _bernstein_to_uvw(
+    b0: float,
+    alpha: float,
+    b2: float,
+    t0: float,
+    t1: float,
+    *,
+    p_deg2: float = 0.0,
+    min_hg2: float = _MIN_HG2_DEFAULT,
+) -> tuple[float, float, float]:
+    """Map Bernstein coordinates (b0, alpha, b2) back to Caglioti (U, V, W)."""
+    if not t0 < t1:
+        raise ValueError("Bernstein interval requires t0 < t1")
+    d0 = b0 - min_hg2
+    d2 = b2 - min_hg2
+    if d0 < 0.0 or d2 < 0.0 or alpha < -1.0:
+        raise ValueError("Bernstein coordinates must satisfy b0, b2 >= min_hg2 and alpha >= -1")
+    b1 = min_hg2 + alpha * math.sqrt(d0 * d2)
+    span = t1 - t0
+    a_coef = (b0 - 2.0 * b1 + b2) / (span * span)
+    b_coef = 2.0 * (b1 - b0) / span - 2.0 * a_coef * t0
+    c_coef = b0 - b_coef * t0 - a_coef * t0 * t0
+    return float(a_coef - p_deg2), float(b_coef), float(c_coef - p_deg2)
 
 
 def _tch_fwhm_eta(
@@ -542,7 +852,11 @@ def _tch_fwhm_eta(
     theta = np.deg2rad(tth_deg * 0.5)
     tan_t = np.tan(theta)
     cos_t = np.maximum(np.cos(theta), 1e-12)
-    hg2 = instrument.u_deg2 * tan_t * tan_t + instrument.v_deg2 * tan_t + instrument.w_deg2
+    hg2 = (
+        (instrument.u_deg2 + instrument.p_deg2) * tan_t * tan_t
+        + instrument.v_deg2 * tan_t
+        + (instrument.w_deg2 + instrument.p_deg2)
+    )
     clipped = hg2 < _H_MIN_DEG**2
     hg = np.sqrt(np.maximum(hg2, _H_MIN_DEG**2))
     hl = np.maximum(instrument.x_deg / cos_t + instrument.y_deg * tan_t, 0.0)
@@ -560,17 +874,67 @@ def _tch_fwhm_eta(
     return h, eta, clipped
 
 
-def _fcj_shifts(tth_deg: np.ndarray, asym: float) -> np.ndarray:
-    """Return axial-divergence shift matrix (n_lines, n_quad) in degrees (<= 0 for 2theta < 90)."""
-    if asym <= 0.0:
-        return np.zeros((len(tth_deg), 1), dtype=float)
-    phi = np.minimum(_FCJ_U * asym, 0.5 * math.pi - 1e-4)
-    cos_phi = np.cos(phi)[None, :]
-    cos_2t = np.cos(np.deg2rad(tth_deg))[:, None]
-    active = cos_2t > 0.0
-    ratio = np.clip(np.where(active, cos_2t / cos_phi, 0.0), -1.0, 1.0)
+def _fcj_geometry(
+    tth_deg: np.ndarray, asym: float
+) -> tuple[float, np.ndarray, np.ndarray, np.ndarray]:
+    psi_slit = min(math.atan(asym), 0.5 * math.pi - _FCJ_CONE_EPS)
+    tth_rad = np.deg2rad(tth_deg)
+    cos_2t = np.cos(tth_rad)
+    low = cos_2t > 1e-12
+    high = cos_2t < -1e-12
+    active = low | high
+    cone_lim = np.where(
+        low,
+        tth_rad - _FCJ_CONE_EPS,
+        np.where(high, math.pi - tth_rad - _FCJ_CONE_EPS, 0.0),
+    )
+    psi_max = np.where(
+        active,
+        np.clip(np.minimum(psi_slit, cone_lim), 0.0, 0.5 * math.pi - _FCJ_CONE_EPS),
+        0.0,
+    )
+    return psi_slit, cos_2t, active, psi_max
+
+
+def _select_fcj_quad_orders(
+    tth_deg: np.ndarray, h_deg: np.ndarray, asym: float
+) -> np.ndarray:
+    """Choose bucketed Gauss-Legendre quadrature order per reflection from shift/FWHM."""
+    if asym <= 0.0 or len(tth_deg) == 0:
+        return np.ones(len(tth_deg), dtype=int)
+    _, cos_2t, active, psi_max = _fcj_geometry(tth_deg, asym)
+    ratio = np.clip(np.where(active, cos_2t / np.cos(psi_max), 0.0), -1.0, 1.0)
+    delta_max = np.where(active, np.abs(np.rad2deg(np.arccos(ratio)) - tth_deg), 0.0)
+    max_ratio = delta_max / np.maximum(h_deg, _H_MIN_DEG)
+    need = np.maximum(7, np.minimum(129, np.ceil(4.5 * max_ratio).astype(int) * 2 + 1))
+    out = np.where(active, 129, 1)
+    for bucket in reversed(_FCJ_BUCKETS):
+        out = np.where(active & (need <= bucket), bucket, out)
+    return out
+
+
+def _fcj_shifts_and_weights(
+    tth_deg: np.ndarray, asym: float, n_quad: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return FCJ axial-divergence shift and normalized weight matrices (n_lines, n_quad).
+
+    Shifts are <= 0 for 2theta < 90 deg, == 0 at 90 deg, and >= 0 for 2theta > 90 deg.
+    """
+    if asym <= 0.0 or n_quad <= 1 or len(tth_deg) == 0:
+        return (
+            np.zeros((len(tth_deg), 1), dtype=float),
+            np.ones((len(tth_deg), 1), dtype=float),
+        )
+    psi_slit, cos_2t, active, psi_max = _fcj_geometry(tth_deg, asym)
+    u, gw = _leggauss(n_quad)
+    psi = psi_max[:, None] * u[None, :]
+    ratio = np.clip(np.where(active[:, None], cos_2t[:, None] / np.cos(psi), 0.0), -1.0, 1.0)
     shifted = np.rad2deg(np.arccos(ratio)) - tth_deg[:, None]
-    return np.where(active, shifted, 0.0)
+    shifts = np.where(active[:, None], shifted, 0.0)
+    raw_w = gw[None, :] * np.maximum(1.0 - psi / max(psi_slit, 1e-15), 0.0)
+    w_sum = np.sum(raw_w, axis=1, keepdims=True)
+    weights = np.where(w_sum > 0.0, raw_w / np.maximum(w_sum, 1e-30), 1.0 / n_quad)
+    return shifts, weights
 
 
 def _eval_pv_component(
@@ -595,47 +959,68 @@ def _accumulate_profile_chunks(
     if len(line_tth_deg) == 0:
         return y
     h_all, eta_all, _ = _tch_fwhm_eta(line_tth_deg, instrument)
-    use_asym = instrument.asym > 0.0 and bool(np.any(line_tth_deg < 90.0))
-    shifts_all = _fcj_shifts(line_tth_deg, instrument.asym) if use_asym else None
-    n_quad = shifts_all.shape[1] if shifts_all is not None else 1
-
-    centers = line_tth_deg + instrument.zero_deg
-    rad = _TAIL_H_MULT * h_all
-    left_pad = rad - (np.min(shifts_all, axis=1) if shifts_all is not None else 0.0)
-    lo_all = x.searchsorted(centers - left_pad)
-    hi_all = x.searchsorted(centers + rad)
-    sizes = hi_all - lo_all
-    keep = np.flatnonzero((sizes > 0) & (line_areas != 0.0))
-    if len(keep) == 0:
-        return y
-
+    quad_orders = _select_fcj_quad_orders(line_tth_deg, h_all, instrument.asym)
+    centers_all = line_tth_deg + instrument.zero_deg
+    rad_all = _TAIL_H_MULT * h_all
     n_x = len(x)
-    pos = 0
-    while pos < len(keep):
-        end = pos
-        total = 0
-        while end < len(keep) and (total == 0 or total + int(sizes[keep[end]]) <= _PAIR_CHUNK_SIZE):
-            total += int(sizes[keep[end]])
-            end += 1
-        idx = keep[pos:end]
-        sz = sizes[idx]
-        lo = lo_all[idx]
-        k = np.repeat(np.arange(len(idx)), sz)
-        starts = np.cumsum(sz) - sz
-        grid = np.arange(total) + (lo - starts)[k]
-        dx = x[grid] - centers[idx[k]]
-        hk = h_all[idx[k]]
-        ek = eta_all[idx[k]]
-        ak = line_areas[idx[k]]
-        if shifts_all is not None and n_quad > 1:
-            sk = shifts_all[idx[k]]
-            prof = np.zeros_like(dx)
-            for m in range(n_quad):
-                prof += _FCJ_WEIGHTS[m] * _eval_pv_component(dx - sk[:, m], hk, ek)
+
+    for n_q in (1, *_FCJ_BUCKETS):
+        sel = np.flatnonzero((quad_orders == n_q) & (line_areas != 0.0))
+        if len(sel) == 0:
+            continue
+        tth_s = line_tth_deg[sel]
+        areas_s = line_areas[sel]
+        h_s = h_all[sel]
+        eta_s = eta_all[sel]
+        centers_s = centers_all[sel]
+        rad_s = rad_all[sel]
+        if n_q > 1:
+            shifts_s, weights_s = _fcj_shifts_and_weights(tth_s, instrument.asym, n_q)
+            left_pad = rad_s - np.minimum(np.min(shifts_s, axis=1), 0.0)
+            right_pad = rad_s + np.maximum(np.max(shifts_s, axis=1), 0.0)
         else:
-            prof = _eval_pv_component(dx, hk, ek)
-        y += np.bincount(grid, weights=ak * prof, minlength=n_x)
-        pos = end
+            shifts_s = None
+            weights_s = None
+            left_pad = rad_s
+            right_pad = rad_s
+
+        lo_all = x.searchsorted(centers_s - left_pad)
+        hi_all = x.searchsorted(centers_s + right_pad)
+        sizes = hi_all - lo_all
+        keep = np.flatnonzero(sizes > 0)
+        if len(keep) == 0:
+            continue
+
+        pos = 0
+        while pos < len(keep):
+            end = pos
+            total = 0
+            while end < len(keep) and (
+                total == 0 or total + int(sizes[keep[end]]) <= _PAIR_CHUNK_SIZE
+            ):
+                total += int(sizes[keep[end]])
+                end += 1
+            idx = keep[pos:end]
+            sz = sizes[idx]
+            lo = lo_all[idx]
+            k = np.repeat(np.arange(len(idx)), sz)
+            starts = np.cumsum(sz) - sz
+            grid = np.arange(total) + (lo - starts)[k]
+            ik = idx[k]
+            dx = x[grid] - centers_s[ik]
+            hk = h_s[ik]
+            ek = eta_s[ik]
+            ak = areas_s[ik]
+            if shifts_s is not None and weights_s is not None:
+                sk = shifts_s[ik]
+                wk = weights_s[ik]
+                prof = np.zeros_like(dx)
+                for m in range(n_q):
+                    prof += wk[:, m] * _eval_pv_component(dx - sk[:, m], hk, ek)
+            else:
+                prof = _eval_pv_component(dx, hk, ek)
+            y += np.bincount(grid, weights=ak * prof, minlength=n_x)
+            pos = end
     return y
 
 
@@ -685,9 +1070,11 @@ def _search_g_limits(
     w_min, w_max = min(wavs), max(wavs)
     h_est, _, _ = _tch_fwhm_eta(np.array([x[0], x[-1]], dtype=float), instrument)
     base_pad = max(2.0, _TAIL_H_MULT * float(np.max(h_est)))
-    # FCJ axial divergence shifts peaks strictly toward lower 2theta for 2theta < 90 deg.
-    hi_pad = base_pad + (float(np.rad2deg(instrument.asym)) if float(x[-1]) < 90.0 else 0.0)
-    lo_deg = max(1e-3, float(x[0] - instrument.zero_deg - base_pad))
+    # FCJ axial divergence shifts peaks toward lower 2theta below 90 deg and higher above 90 deg.
+    asym_pad = float(np.rad2deg(instrument.asym))
+    lo_pad = base_pad + (asym_pad if float(x[0]) > 90.0 else 0.0)
+    hi_pad = base_pad + (asym_pad if float(x[-1]) < 90.0 else 0.0)
+    lo_deg = max(1e-3, float(x[0] - instrument.zero_deg - lo_pad))
     hi_deg = min(179.999, float(x[-1] - instrument.zero_deg + hi_pad))
     g_min = 2.0 * math.sin(math.radians(lo_deg * 0.5)) / w_max
     g_max = 2.0 * math.sin(math.radians(hi_deg * 0.5)) / w_min
@@ -1004,7 +1391,6 @@ def _build_lebail_support(
     recip = np.linalg.inv(lattice).T
     lengths = np.linalg.norm(hkls @ recip, axis=1)
     n_x = len(x)
-    use_asym = instrument.asym > 0.0
     inv_mult = 1.0 / group_mults[group_ids]
 
     grids: list[np.ndarray] = []
@@ -1024,40 +1410,56 @@ def _build_lebail_support(
         )
         gid_v = group_ids[valid]
         h_all, eta_all, _ = _tch_fwhm_eta(tth, instrument)
-        shifts_all = (
-            _fcj_shifts(tth, instrument.asym)
-            if (use_asym and bool(np.any(tth < 90.0)))
-            else None
-        )
-        n_quad = shifts_all.shape[1] if shifts_all is not None else 1
-        centers = tth + instrument.zero_deg
-        rad = _TAIL_H_MULT * h_all
-        left_pad = rad - (np.min(shifts_all, axis=1) if shifts_all is not None else 0.0)
-        lo_all = x.searchsorted(centers - left_pad)
-        hi_all = x.searchsorted(centers + rad)
-        sizes = hi_all - lo_all
-        keep = np.flatnonzero(sizes > 0)
-        if len(keep) == 0:
-            continue
-        sz = sizes[keep]
-        total = int(sz.sum())
-        k = np.repeat(np.arange(len(keep)), sz)
-        starts = np.cumsum(sz) - sz
-        grid = np.arange(total) + (lo_all[keep] - starts)[k]
-        idx_k = keep[k]
-        dx = x[grid] - centers[idx_k]
-        hk = h_all[idx_k]
-        ek = eta_all[idx_k]
-        if shifts_all is not None and n_quad > 1:
-            sk = shifts_all[idx_k]
-            prof = np.zeros_like(dx)
-            for m in range(n_quad):
-                prof += _FCJ_WEIGHTS[m] * _eval_pv_component(dx - sk[:, m], hk, ek)
-        else:
-            prof = _eval_pv_component(dx, hk, ek)
-        grids.append(grid)
-        gids.append(gid_v[idx_k])
-        weights.append(line_w[idx_k] * prof)
+        quad_orders = _select_fcj_quad_orders(tth, h_all, instrument.asym)
+        centers_all = tth + instrument.zero_deg
+        rad_all = _TAIL_H_MULT * h_all
+
+        for n_q in (1, *_FCJ_BUCKETS):
+            sel = np.flatnonzero(quad_orders == n_q)
+            if len(sel) == 0:
+                continue
+            tth_s = tth[sel]
+            lw_s = line_w[sel]
+            gid_s = gid_v[sel]
+            h_s = h_all[sel]
+            eta_s = eta_all[sel]
+            centers_s = centers_all[sel]
+            rad_s = rad_all[sel]
+            if n_q > 1:
+                shifts_s, weights_s = _fcj_shifts_and_weights(tth_s, instrument.asym, n_q)
+                left_pad = rad_s - np.minimum(np.min(shifts_s, axis=1), 0.0)
+                right_pad = rad_s + np.maximum(np.max(shifts_s, axis=1), 0.0)
+            else:
+                shifts_s = None
+                weights_s = None
+                left_pad = rad_s
+                right_pad = rad_s
+            lo_all = x.searchsorted(centers_s - left_pad)
+            hi_all = x.searchsorted(centers_s + right_pad)
+            sizes = hi_all - lo_all
+            keep = np.flatnonzero(sizes > 0)
+            if len(keep) == 0:
+                continue
+            sz = sizes[keep]
+            total = int(sz.sum())
+            k = np.repeat(np.arange(len(keep)), sz)
+            starts = np.cumsum(sz) - sz
+            grid = np.arange(total) + (lo_all[keep] - starts)[k]
+            idx_k = keep[k]
+            dx = x[grid] - centers_s[idx_k]
+            hk = h_s[idx_k]
+            ek = eta_s[idx_k]
+            if shifts_s is not None and weights_s is not None:
+                sk = shifts_s[idx_k]
+                wk = weights_s[idx_k]
+                prof = np.zeros_like(dx)
+                for m in range(n_q):
+                    prof += wk[:, m] * _eval_pv_component(dx - sk[:, m], hk, ek)
+            else:
+                prof = _eval_pv_component(dx, hk, ek)
+            grids.append(grid)
+            gids.append(gid_s[idx_k])
+            weights.append(lw_s[idx_k] * prof)
 
     if not grids:
         return (
@@ -1205,6 +1607,10 @@ def run_le_bail(
             else np.sqrt(np.maximum(y_obs, 1.0))
         )
 
+    denom_w0 = float(np.sum((y_obs / sigma) ** 2))
+    if not np.all(np.isfinite(y_obs)) or np.all(y_obs <= 0.0) or not math.isfinite(denom_w0) or denom_w0 <= 0.0:
+        raise ValueError("Undefined Rwp: zero or nonfinite observed intensity norm")
+
     cur_crys = crystal
     cur_inst = inst
     if prescale_cell and max_prescale_dilation > 0.0:
@@ -1213,7 +1619,11 @@ def run_le_bail(
         )
 
     bg_basis = _chebyshev_basis(x, background_terms)
-    bg = np.full_like(y_obs, max(0.0, float(np.percentile(y_obs, 10))))
+    bg = (
+        np.zeros_like(y_obs)
+        if background_terms == 0
+        else np.full_like(y_obs, max(0.0, float(np.percentile(y_obs, 10))))
+    )
     components = _wavelength_components(cur_inst)
     warnings: list[str] = []
 
@@ -1227,9 +1637,17 @@ def run_le_bail(
         if name in _LENGTH_NAMES:
             cell_lb[i] = max(0.5 * init_cell[i], 0.5)
             cell_ub[i] = 1.5 * init_cell[i]
+        elif is_rhomb:
+            cell_lb[i] = max(1e-3, min(10.0, float(init_cell[i]) - 1.0))
+            cell_ub[i] = min(119.999, max(119.0, float(init_cell[i]) + 0.4))
         else:
-            cell_lb[i] = 10.0 if is_rhomb else 30.0
-            cell_ub[i] = 119.0 if is_rhomb else 150.0
+            cell_lb[i] = 30.0
+            cell_ub[i] = 150.0
+
+    tth_lo = float(x[0])
+    tth_hi = float(x[-1])
+    t0_prof = math.tan(math.radians(0.5 * tth_lo))
+    t1_prof = math.tan(math.radians(0.5 * tth_hi))
 
     def _fit_params(
         hkls: np.ndarray,
@@ -1248,17 +1666,27 @@ def run_le_bail(
             lb_list.append(inst.zero_deg - 2.0)
             ub_list.append(inst.zero_deg + 2.0)
         if include_profile:
+            b0, alpha, b2 = _uvw_to_bernstein(
+                cur_inst.u_deg2,
+                cur_inst.v_deg2,
+                cur_inst.w_deg2,
+                t0_prof,
+                t1_prof,
+                p_deg2=cur_inst.p_deg2,
+                min_hg2=_MIN_HG2_DEFAULT,
+            )
+            b_hi = max(100.0, 2.0 * b0, 2.0 * b2)
             p0_list.extend(
                 [
-                    np.clip(cur_inst.u_deg2, 0.0, 5.0),
-                    np.clip(cur_inst.v_deg2, -2.0, 2.0),
-                    np.clip(cur_inst.w_deg2, 1e-6, 5.0),
-                    np.clip(cur_inst.x_deg, 0.0, 2.0),
-                    np.clip(cur_inst.y_deg, 0.0, 2.0),
+                    float(np.clip(b0, _MIN_HG2_DEFAULT, b_hi)),
+                    float(np.clip(alpha, -0.98, 200.0)),
+                    float(np.clip(b2, _MIN_HG2_DEFAULT, b_hi)),
+                    float(np.clip(cur_inst.x_deg, 0.0, 2.0)),
+                    float(np.clip(cur_inst.y_deg, 0.0, 2.0)),
                 ]
             )
-            lb_list.extend([0.0, -2.0, 1e-6, 0.0, 0.0])
-            ub_list.extend([5.0, 2.0, 5.0, 2.0, 2.0])
+            lb_list.extend([_MIN_HG2_DEFAULT, -0.98, _MIN_HG2_DEFAULT, 0.0, 0.0])
+            ub_list.extend([b_hi, 200.0, b_hi, 2.0, 2.0])
         p0 = np.asarray(p0_list, dtype=float)
         lb = np.asarray(lb_list, dtype=float)
         ub = np.asarray(ub_list, dtype=float)
@@ -1271,7 +1699,16 @@ def run_le_bail(
             if refine_shift:
                 idx += 1
             if include_profile:
-                u_val, v_val, w_val, x_val, y_val = (float(v) for v in p[idx : idx + 5])
+                b0_v, alpha_v, b2_v, x_val, y_val = (float(v) for v in p[idx : idx + 5])
+                u_val, v_val, w_val = _bernstein_to_uvw(
+                    b0_v,
+                    alpha_v,
+                    b2_v,
+                    t0_prof,
+                    t1_prof,
+                    p_deg2=cur_inst.p_deg2,
+                    min_hg2=_MIN_HG2_DEFAULT,
+                )
             else:
                 u_val = cur_inst.u_deg2
                 v_val = cur_inst.v_deg2
@@ -1292,6 +1729,7 @@ def run_le_bail(
                 x_deg=x_val,
                 y_deg=y_val,
                 asym=cur_inst.asym,
+                p_deg2=cur_inst.p_deg2,
             )
             return trial_crys, trial_inst
 
@@ -1321,7 +1759,7 @@ def run_le_bail(
         return new_crys, new_inst, bool(opt.success)
 
     n_em_inner = max(6, min(18, max_iter))
-    n_outer = max(1, min(5, max(2, max_iter // 5)))
+    n_outer = max(1, min(5, max_iter, max(2, max_iter // 5)))
     prev_rwp = float("inf")
     intensities: np.ndarray | None = None
     prev_hkls: np.ndarray | None = None
@@ -1331,6 +1769,7 @@ def run_le_bail(
     group_mults = np.empty(0, dtype=float)
     y_bragg = np.zeros_like(y_obs)
     converged_all = True
+    outer_converged = False
     profile_seeded = False
 
     for outer in range(n_outer):
@@ -1354,6 +1793,7 @@ def run_le_bail(
                     x_deg=max(cur_inst.x_deg, 0.01),
                     y_deg=max(cur_inst.y_deg, 0.005),
                     asym=cur_inst.asym,
+                    p_deg2=cur_inst.p_deg2,
                 )
         hkls, group_ids, group_mults = _lebail_reflection_groups(cur_crys, x, cur_inst)
         if len(hkls) == 0:
@@ -1416,9 +1856,24 @@ def run_le_bail(
         rwp, _, _ = _fit_metrics(y_obs, y_bragg + bg, sigma, n_cell + background_terms)
         rel_cell_shift = float(np.max(np.abs(cur_crys.free_cell_values() - old_cell) / np.maximum(np.abs(old_cell), 1e-12)))
         if outer >= 1 and abs(prev_rwp - rwp) < 1e-3 and rel_cell_shift < 1e-5:
+            outer_converged = True
             break
         prev_rwp = rwp
 
+    _validate_profile_positivity(
+        cur_inst.u_deg2,
+        cur_inst.v_deg2,
+        cur_inst.w_deg2,
+        cur_inst.x_deg,
+        cur_inst.y_deg,
+        tth_lo,
+        tth_hi,
+        p_deg2=cur_inst.p_deg2,
+        min_hg2=_MIN_HG2_DEFAULT,
+    )
+
+    if not outer_converged:
+        warnings.append("max_iter_reached")
     if not converged_all:
         warnings.append("lebail_optimizer_did_not_fully_converge")
     _, _, clipped = _tch_fwhm_eta(x, cur_inst)
@@ -1427,10 +1882,32 @@ def run_le_bail(
 
     y_calc = y_bragg + bg
     resid = y_obs - y_calc
-    n_params = n_cell + int(refine_shift) + (5 if refine_profile else 0) + background_terms
+    n_extracted_groups = int(len(intensities)) if intensities is not None else 0
+    n_params = (
+        n_cell
+        + int(refine_shift)
+        + (5 if refine_profile else 0)
+        + background_terms
+        + n_extracted_groups
+    )
     rwp, rp, gof = _fit_metrics(y_obs, y_calc, sigma, n_params)
     if rwp > 10.0:
         warnings.append("high_rwp")
+
+    final_intensities = intensities if intensities is not None else np.empty(0, dtype=float)
+    n_groups = len(group_mults)
+    grouped_hkls: list[list[tuple[int, int, int]]] = [[] for _ in range(n_groups)]
+    for hkl_row, gid in zip(hkls.tolist(), group_ids.tolist()):
+        grouped_hkls[gid].append((int(hkl_row[0]), int(hkl_row[1]), int(hkl_row[2])))
+    final_hkls = tuple(tuple(g) for g in grouped_hkls)
+    if n_groups > 0:
+        final_lat = cur_crys.expand_to_powder_structure().lattice
+        final_lengths = np.linalg.norm(hkls @ np.linalg.inv(final_lat).T, axis=1)
+        mean_g = np.bincount(group_ids, weights=final_lengths, minlength=n_groups) / group_mults
+        sin_t = np.clip(mean_g * (0.5 * components[0][0]), 0.0, 1.0)
+        final_tth = np.rad2deg(2.0 * np.arcsin(sin_t))
+    else:
+        final_tth = np.empty(0, dtype=float)
 
     return LeBailResult(
         crystal=cur_crys,
@@ -1441,9 +1918,12 @@ def run_le_bail(
         calculated=y_calc,
         background=bg,
         residual=resid,
-        reflection_intensities=intensities if intensities is not None else np.empty(0, dtype=float),
+        reflection_intensities=final_intensities,
         warnings=tuple(warnings),
         data_category="unverified_prediction",
+        reflection_hkls=final_hkls,
+        reflection_two_theta=final_tth,
+        intensity_convention="integrated_area_per_d_group",
     )
 
 
@@ -1892,6 +2372,7 @@ def _resolve_instrument(
         x_deg=base.x_deg,
         y_deg=base.y_deg,
         asym=base.asym,
+        p_deg2=base.p_deg2,
     )
 
 
@@ -2085,6 +2566,7 @@ def _instrument_dict(inst: InstrumentParams) -> dict[str, Any]:
         "x_deg": float(inst.x_deg),
         "y_deg": float(inst.y_deg),
         "asym": float(inst.asym),
+        "p_deg2": float(inst.p_deg2),
     }
 
 
@@ -2906,6 +3388,7 @@ def refine_rietveld_native(
                             x_deg=x_v,
                             y_deg=y_v,
                             asym=stage_inst.asym,
+                            p_deg2=stage_inst.p_deg2,
                         )
                         t_po = {
                             p: float(phys[po_indices[p]]) if p in po_indices else cur_march_r.get(p, 1.0)

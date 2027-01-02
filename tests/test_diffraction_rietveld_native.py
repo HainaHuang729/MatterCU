@@ -128,6 +128,8 @@ O1 O 0.312 0.25 0.543 1.0 0.010
 
 
 def test_read_instrument_params_gsas1_prm_doublet_and_synchrotron(tmp_path: Path) -> None:
+    # GSAS-I Type 3 CW pseudo-Voigt + FCJ (PRCF11: GU,GV,GW,GP; PRCF12: LX,LY,S/L,H/L)
+    # and true IPOLA convention: IPOLA=0 -> linear fraction p, IPOLA=1 -> K=cos^2(2theta_m) -> 1/(1+K)
     prm_cu = tmp_path / "cu_lab.prm"
     prm_cu.write_text(
         "\n".join(
@@ -135,10 +137,11 @@ def test_read_instrument_params_gsas1_prm_doublet_and_synchrotron(tmp_path: Path
                 "            123456789012345678901234567890",
                 "INS   BANK      1",
                 "INS   HTYPE   PXCR",
+                "INS  1 IRAD   1",
                 "INS  1 ICONS  1.540590  1.544390     -1.25      0.00      0.70         0      0.50",
                 "INS  1PRCF 1  3  15  0.001",
-                "INS  1PRCF11  2.000D+01 -1.500D+00  3.000D+01  2.500E+00",
-                "INS  1PRCF12  1.250E+00  0.000E+00  1.500E-02  1.000E-02",
+                "INS  1PRCF11  2.000D+00 -2.000D+00  5.000D+00  1.000E-01",
+                "INS  1PRCF12  0.000E+00  0.000E+00  1.500E-02  1.500E-02",
             ]
         )
         + "\n",
@@ -148,22 +151,79 @@ def test_read_instrument_params_gsas1_prm_doublet_and_synchrotron(tmp_path: Path
     assert inst.wavelength == pytest.approx(1.540590)
     assert inst.secondary_wavelength == pytest.approx(1.544390)
     assert inst.secondary_ratio == pytest.approx(0.50)
-    assert inst.polarization == pytest.approx(1.0 / (1.0 + 0.70))
+    assert inst.polarization == pytest.approx(0.70)
     assert inst.azimuth_deg == pytest.approx(0.0)
     assert inst.zero_deg == pytest.approx(-0.0125)
-    assert inst.u_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 20.0)
-    assert inst.v_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * -1.5)
-    assert inst.w_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 30.0)
-    assert inst.x_deg == pytest.approx(0.025)
-    assert inst.y_deg == pytest.approx(0.0125)
-    assert inst.asym == pytest.approx(0.025)
+    assert inst.u_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 2.0)
+    assert inst.v_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * -2.0)
+    assert inst.w_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 5.0)
+    assert inst.p_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 0.1)
+    assert inst.x_deg == pytest.approx(0.0)
+    assert inst.y_deg == pytest.approx(0.0)
+    assert inst.asym == pytest.approx(0.03)
 
+    # Type 3 with nonzero LX, LY
+    prm_t3 = tmp_path / "type3_lxly.prm"
+    prm_t3.write_text(
+        "\n".join(
+            [
+                "INS   HTYPE   PXCR",
+                "INS  1 ICONS  1.540590  0.000000      0.00      0.00      0.50         0      0.00",
+                "INS  1PRCF 1  3  15  0.001",
+                "INS  1PRCF11  10.0  0.0  10.0  0.0",
+                "INS  1PRCF12  2.5  1.25  0.0  0.0",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    inst_t3 = read_instrument_params(prm_t3)
+    assert inst_t3.polarization == pytest.approx(0.50)
+    assert inst_t3.x_deg == pytest.approx(0.025)
+    assert inst_t3.y_deg == pytest.approx(0.0125)
+    assert inst_t3.p_deg2 == pytest.approx(0.0)
+    assert inst_t3.asym == pytest.approx(0.0)
+
+    # IPOLA=1 monochromator coefficient K=0.7 -> 1 / (1 + 0.7)
+    prm_mono = tmp_path / "mono.prm"
+    prm_mono.write_text(
+        "\n".join(
+            [
+                "INS   BANK      1",
+                "INS   HTYPE   PXCR",
+                "INS  1 ICONS  1.540590  0.000000      0.50      0.00      0.70         1      0.00",
+                "INS  1PRCF 1  2  15  0.001",
+                "INS  1PRCF11  1.500E+00 -2.000E-01  8.000E-01  6.000E-01",
+                "INS  1PRCF12  3.000E-01",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    inst_mono = read_instrument_params(prm_mono)
+    assert inst_mono.wavelength == pytest.approx(1.540590)
+    assert inst_mono.secondary_wavelength is None
+    assert inst_mono.secondary_ratio == pytest.approx(0.0)
+    assert inst_mono.polarization == pytest.approx(1.0 / 1.7)
+    assert inst_mono.azimuth_deg == pytest.approx(0.0)
+    assert inst_mono.zero_deg == pytest.approx(0.005)
+    assert inst_mono.u_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 1.5)
+    assert inst_mono.v_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * -0.2)
+    assert inst_mono.w_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 0.8)
+    assert inst_mono.p_deg2 == pytest.approx(0.0)
+    assert inst_mono.x_deg == pytest.approx(0.006)
+    assert inst_mono.y_deg == pytest.approx(0.003)
+    assert inst_mono.asym == pytest.approx(0.0)
+
+    # Synchrotron IPOLA=0 with POLA=0.99 and DETAZM=90.0
     prm_sync = tmp_path / "sync.prm"
     prm_sync.write_text(
         "\n".join(
             [
                 "INS   BANK      1",
-                "INS  1 ICONS  0.408000  0.000000      0.50      0.00      0.99         1      0.00",
+                "INS   HTYPE   PXCR",
+                "INS  1 ICONS  0.408000  0.000000      0.50      0.00      0.99         0      0.00",
+                "INS  1 DETAZM   90.0",
                 "INS  1PRCF11  1.500E+00 -2.000E-01  8.000E-01  6.000E-01",
                 "INS  1PRCF12  3.000E-01",
             ]
@@ -173,17 +233,10 @@ def test_read_instrument_params_gsas1_prm_doublet_and_synchrotron(tmp_path: Path
     )
     inst_sync = read_instrument_params(prm_sync)
     assert inst_sync.wavelength == pytest.approx(0.408)
-    assert inst_sync.secondary_wavelength is None
-    assert inst_sync.secondary_ratio == pytest.approx(0.0)
     assert inst_sync.polarization == pytest.approx(0.99)
-    assert inst_sync.azimuth_deg == pytest.approx(0.0)
-    assert inst_sync.zero_deg == pytest.approx(0.005)
-    assert inst_sync.u_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 1.5)
-    assert inst_sync.v_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * -0.2)
-    assert inst_sync.w_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 0.8)
+    assert inst_sync.azimuth_deg == pytest.approx(90.0)
     assert inst_sync.x_deg == pytest.approx(0.006)
     assert inst_sync.y_deg == pytest.approx(0.003)
-    assert inst_sync.asym == pytest.approx(0.0)
 
 
 def test_read_instrument_params_gsas2_instprm(tmp_path: Path) -> None:
@@ -270,6 +323,116 @@ def test_read_instrument_params_validation(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="azimuth_deg"):
         InstrumentParams(wavelength=1.5406, azimuth_deg=float("nan"))
 
+    with pytest.raises(ValueError, match="p_deg2"):
+        InstrumentParams(wavelength=1.5406, p_deg2=-0.01)
+
+    bad_mono = tmp_path / "bad_mono.prm"
+    bad_mono.write_text(
+        "INS  1 ICONS  1.540590  0.000000      0.00      0.00     -0.20         1      0.00\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="POLA"):
+        read_instrument_params(bad_mono)
+
+    bad_ptype = tmp_path / "bad_ptype.prm"
+    bad_ptype.write_text(
+        "INS  1 ICONS  1.540590  0.000000      0.00      0.00      0.50         0      0.00\n"
+        "INS  1PRCF 1  4  15  0.001\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="profile"):
+        read_instrument_params(bad_ptype)
+
+    bad_fcj = tmp_path / "bad_fcj.prm"
+    bad_fcj.write_text(
+        "INS  1 ICONS  1.540590  0.000000      0.00      0.00      0.50         0      0.00\n"
+        "INS  1PRCF 1  3  15  0.001\n"
+        "INS  1PRCF11  2.0 -2.0 5.0 0.0\n"
+        "INS  1PRCF12  0.0  0.0 -0.01 0.01\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="nonnegative"):
+        read_instrument_params(bad_fcj)
+
+
+def test_read_instrument_params_hardening_and_radiation_guards(tmp_path: Path) -> None:
+    # Fixed-column ICONS with blank slots 3 and 5 must NOT shift POLA or RATIO;
+    # Bank 2 must be ignored when Bank 1 is present.
+    blank_slots = tmp_path / "blank_slots.prm"
+    blank_slots.write_text(
+        "\n".join(
+            [
+                "INS   BANK      2",
+                "INS   HTYPE   PXCR",
+                "INS  1 ICONS  1.540590  1.544390      0.00                0.75                0.50",
+                "INS  1PRCF 1  3  15  0.001",
+                "INS  1PRCF11  2.0 -2.0 5.0 0.2",
+                "INS  1PRCF12  1.0  0.5  0.01  0.02",
+                "INS  2 ICONS  0.710730  0.000000      5.00      0.00      0.10         0      0.00",
+                "INS  2PRCF11  99.0  0.0  99.0  0.0",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    inst = read_instrument_params(blank_slots)
+    assert inst.wavelength == pytest.approx(1.540590)
+    assert inst.secondary_wavelength == pytest.approx(1.544390)
+    assert inst.polarization == pytest.approx(0.75)
+    assert inst.secondary_ratio == pytest.approx(0.50)
+    assert inst.u_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 2.0)
+    assert inst.p_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 0.2)
+    assert inst.x_deg == pytest.approx(0.01)
+    assert inst.y_deg == pytest.approx(0.005)
+    assert inst.asym == pytest.approx(0.03)
+
+    # Neutron / TOF guards in .prm
+    for label, text in (
+        ("pncr", "INS   HTYPE   PNCR\nINS  1 ICONS  1.540590\n"),
+        ("pxt", "INS   HTYPE   PXT \nINS  1 ICONS  1.540590\n"),
+        ("irad0", "INS   HTYPE   PXCR\nINS  1 IRAD   0\nINS  1 ICONS  1.540590\n"),
+    ):
+        p = tmp_path / f"bad_{label}.prm"
+        p.write_text(text, encoding="utf-8")
+        with pytest.raises(ValueError, match="PXC|neutron"):
+            read_instrument_params(p)
+
+    # Semicolon-delimited .instprm + bank isolation + P term
+    semi = tmp_path / "semi.instprm"
+    semi.write_text(
+        "\n".join(
+            [
+                "#GSAS-II instrument parameter file",
+                "Type:PXC; Lam:0.41285; Zero:0.001; Polariz.:0.95",
+                "U:1.0; V:-0.1; W:0.2; P:0.5; X:0.3; Y:0.4; SH/L:0.002",
+                "#GSAS-II instrument parameter file",
+                "Type:PXC; Lam:1.54059; Zero:0.5; U:99.0",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    inst_semi = read_instrument_params(semi)
+    assert inst_semi.wavelength == pytest.approx(0.41285)
+    assert inst_semi.zero_deg == pytest.approx(0.001)
+    assert inst_semi.polarization == pytest.approx(0.95)
+    assert inst_semi.p_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 0.5)
+    assert inst_semi.u_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 1.0)
+    assert inst_semi.asym == pytest.approx(0.002)
+
+    # Non-PXC .instprm and nonzero Z rejected
+    for label, text, pat in (
+        ("pnc", "Type:PNC\nLam:1.54\n", "PXC"),
+        ("pnt", "Type:PNT\nLam:1.54\n", "PXC"),
+        ("pxt", "Type:PXT\nLam:1.54\n", "PXC"),
+        ("missing_type", "Lam:1.54\n", "PXC"),
+        ("nonzero_z", "Type:PXC\nLam:1.54\nZ:0.25\n", "Z"),
+    ):
+        p = tmp_path / f"bad_{label}.instprm"
+        p.write_text(text, encoding="utf-8")
+        with pytest.raises(ValueError, match=pat):
+            read_instrument_params(p)
+
 
 def test_read_powder_data_formats(tmp_path: Path) -> None:
     # 1. XY / XYE
@@ -297,17 +460,18 @@ def test_read_powder_data_formats(tmp_path: Path) -> None:
     assert pat_xy.data_category == "unverified_prediction"
     assert pat_xy.sigma is None
 
-    # 2. GSAS-I BANK ... CONST ... STD (fixed 8-char fields, 10 per line)
-    std_vals = [100, 0, 225, 16, 49, 64, 81, 144, 169, 196, 256, 256, 289]
+    # 2. GSAS-I BANK ... CONST ... STD (fixed 8-char (I2, F6.0) detector-counter fields)
+    std_vals = [100, 0, 225, 16, 49, 64, 81, 144, 169, 196, 256, 289]
     line1 = "".join(f"{v:8d}" for v in std_vals[:10])
-    # Genuine GSAS (I2, F6.0) repeat-prefixed field (" 2   256") and standard F8.0
+    # Genuine GSAS-I (I2, F6.0): N_ctr=2 for intensity 256, N_ctr=1 (blank) for intensity 289
     line2 = " 2   256     289"
+    expected_ncounters = np.array([1] * 10 + [2, 1], dtype=float)
     gsa_std = tmp_path / "sample.xra"
     gsa_std.write_text(
         "\n".join(
             [
                 "Test GSAS STD powder pattern",
-                "BANK 1 13 2 CONST 1000.0 5.0 0 0 STD",
+                "BANK 1 12 2 CONST 1000.0 5.0 0 0 STD",
                 line1,
                 line2,
             ]
@@ -317,13 +481,26 @@ def test_read_powder_data_formats(tmp_path: Path) -> None:
     )
     pat_std = read_powder_data(gsa_std, data_category="published_experiment")
     assert pat_std.data_category == "published_experiment"
-    expected_x = (1000.0 + np.arange(13) * 5.0) * 0.01
+    expected_x = (1000.0 + np.arange(12) * 5.0) * 0.01
     np.testing.assert_allclose(pat_std.two_theta, expected_x)
     np.testing.assert_allclose(pat_std.intensity, std_vals)
     assert pat_std.sigma is not None
-    np.testing.assert_allclose(pat_std.sigma, np.sqrt(np.maximum(std_vals, 1.0)))
+    np.testing.assert_allclose(
+        pat_std.sigma, np.sqrt(np.maximum(std_vals, 1.0) / expected_ncounters)
+    )
 
-    # 2b. Free-format whitespace-delimited STD line must NOT trigger repeat expansion
+    # 2a. Full-width (I2, F6.0) without separating space: " 2123456" -> N_ctr=2, I=123456
+    full_std = tmp_path / "full_std.gsa"
+    full_std.write_text(
+        "Full-width STD\nBANK 1 2 1 CONST 1000.0 5.0 0 0 STD\n 2123456     289\n",
+        encoding="utf-8",
+    )
+    pat_full = read_powder_data(full_std)
+    np.testing.assert_allclose(pat_full.intensity, [123456.0, 289.0])
+    assert pat_full.sigma is not None
+    np.testing.assert_allclose(pat_full.sigma, [math.sqrt(123456.0 / 2.0), math.sqrt(289.0)])
+
+    # 2b. Free-format whitespace-delimited STD line must NOT trigger (I2, F6.0) misparsing
     ws_std = tmp_path / "ws_std.gsa"
     ws_std.write_text(
         "\n".join(
@@ -537,10 +714,128 @@ def test_simulate_asymmetry_preserves_area_and_skews_low_angle(tmp_path: Path) -
     skew_asy = float(_TRAPZ((x_lo - mean_asy) ** 3 * y_asy, x_lo) / area_asy) / var_asy**1.5
     assert skew_asy < -0.2
 
-    # High-angle > 90 deg remains identical to pure symmetric TCH
+    # High-angle > 90 deg reverses asymmetry toward HIGHER 2theta while conserving area
     y_hi_sym = simulate_rietveld_pattern(crys, x_hi, inst_sym).intensity
     y_hi_asy = simulate_rietveld_pattern(crys, x_hi, inst_asy).intensity
-    np.testing.assert_allclose(y_hi_asy, y_hi_sym, rtol=1e-12, atol=1e-12)
+    area_hi_sym = float(_TRAPZ(y_hi_sym, x_hi))
+    area_hi_asy = float(_TRAPZ(y_hi_asy, x_hi))
+    assert area_hi_asy == pytest.approx(area_hi_sym, rel=1e-3)
+    mean_hi_sym = float(_TRAPZ(x_hi * y_hi_sym, x_hi) / area_hi_sym)
+    mean_hi_asy = float(_TRAPZ(x_hi * y_hi_asy, x_hi) / area_hi_asy)
+    assert mean_hi_asy > mean_hi_sym + 1e-4
+
+
+def test_fcj_adaptive_narrow_peak_and_high_angle_reversal() -> None:
+    from mattercu.diffraction.rietveld_native import (
+        _accumulate_profile_chunks,
+        _eval_pv_component,
+        _fcj_shifts_and_weights,
+        _tch_fwhm_eta,
+    )
+
+    # 1. Narrow low-angle peak (2theta=5 deg, FWHM=0.04 deg, asym=0.03):
+    # single local maximum (no ripples) and < 0.5% relative L2 error vs 256-pt reference.
+    tth0 = 5.0
+    inst = InstrumentParams(wavelength=0.408, u_deg2=0.0, v_deg2=0.0, w_deg2=0.04**2, asym=0.03)
+    x = np.linspace(4.55, 5.15, 2401)
+    y_got = _accumulate_profile_chunks(x, np.array([tth0]), np.array([1.0]), inst)
+    assert float(_TRAPZ(y_got, x)) == pytest.approx(1.0, rel=1e-2)
+    # Count strict local maxima above tiny noise floor
+    thresh = 1e-3 * float(np.max(y_got))
+    dy = np.diff(y_got)
+    peaks = np.flatnonzero((dy[:-1] > 0.0) & (dy[1:] <= 0.0) & (y_got[1:-1] > thresh))
+    assert len(peaks) == 1, f"Expected 1 local maximum, found {len(peaks)} at {x[peaks + 1]}"
+
+    # 256-point Gauss-Legendre exact reference
+    h_arr, eta_arr, _ = _tch_fwhm_eta(np.array([tth0]), inst)
+    s_ref, w_ref = _fcj_shifts_and_weights(np.array([tth0]), inst.asym, 256)
+    y_ref = np.zeros_like(x)
+    for m in range(256):
+        y_ref += w_ref[0, m] * _eval_pv_component(x - tth0 - s_ref[0, m], h_arr[0], eta_arr[0])
+    rel_l2 = float(np.linalg.norm(y_got - y_ref) / np.linalg.norm(y_ref))
+    assert rel_l2 < 5e-3
+
+    # 2. 2theta == 90 deg is identically symmetric; 2theta == 140 deg reverses toward higher 2theta
+    x90 = np.linspace(89.5, 90.5, 1001)
+    inst90_sym = InstrumentParams(wavelength=1.54059, u_deg2=0.0, v_deg2=0.0, w_deg2=0.01, asym=0.0)
+    inst90_asy = InstrumentParams(wavelength=1.54059, u_deg2=0.0, v_deg2=0.0, w_deg2=0.01, asym=0.05)
+    np.testing.assert_allclose(
+        _accumulate_profile_chunks(x90, np.array([90.0]), np.array([1.0]), inst90_asy),
+        _accumulate_profile_chunks(x90, np.array([90.0]), np.array([1.0]), inst90_sym),
+        rtol=1e-12,
+        atol=1e-12,
+    )
+
+    x140 = np.linspace(139.0, 141.5, 2501)
+    y140_sym = _accumulate_profile_chunks(x140, np.array([140.0]), np.array([1.0]), inst90_sym)
+    y140_asy = _accumulate_profile_chunks(x140, np.array([140.0]), np.array([1.0]), inst90_asy)
+    a140_sym = float(_TRAPZ(y140_sym, x140))
+    a140_asy = float(_TRAPZ(y140_asy, x140))
+    m140_sym = float(_TRAPZ(x140 * y140_sym, x140) / a140_sym)
+    m140_asy = float(_TRAPZ(x140 * y140_asy, x140) / a140_asy)
+    assert a140_asy == pytest.approx(a140_sym, rel=1e-3)
+    assert m140_asy > m140_sym + 0.01
+    v140 = float(_TRAPZ((x140 - m140_asy) ** 2 * y140_asy, x140) / a140_asy)
+    skew140 = float(_TRAPZ((x140 - m140_asy) ** 3 * y140_asy, x140) / a140_asy) / v140**1.5
+    assert skew140 > 0.05
+    # Verify exact odd anti-symmetry of FCJ skewness across 90 deg (40 deg vs 140 deg)
+    x40 = np.linspace(38.5, 41.0, 2501)
+    y40_asy = _accumulate_profile_chunks(x40, np.array([40.0]), np.array([1.0]), inst90_asy)
+    a40 = float(_TRAPZ(y40_asy, x40))
+    m40 = float(_TRAPZ(x40 * y40_asy, x40) / a40)
+    v40 = float(_TRAPZ((x40 - m40) ** 2 * y40_asy, x40) / a40)
+    skew40 = float(_TRAPZ((x40 - m40) ** 3 * y40_asy, x40) / a40) / v40**1.5
+    assert skew140 == pytest.approx(-skew40, rel=1e-3)
+
+    # 3. Ultra-low-angle cone cutoff (2theta=0.5 deg, asym=0.03): zero pile-up spike near 0
+    x_low = np.linspace(0.001, 0.9, 1800)
+    inst_cut = InstrumentParams(wavelength=0.408, u_deg2=0.0, v_deg2=0.0, w_deg2=0.04**2, asym=0.03)
+    y_cut = _accumulate_profile_chunks(x_low, np.array([0.5]), np.array([1.0]), inst_cut)
+    assert np.all(np.isfinite(y_cut))
+    assert float(_TRAPZ(y_cut, x_low)) == pytest.approx(1.0, rel=2e-2)
+    assert float(np.max(y_cut)) > float(y_cut[0]) * 5.0
+    dy_cut = np.diff(y_cut)
+    peaks_cut = np.flatnonzero(
+        (dy_cut[:-1] > 0.0) & (dy_cut[1:] <= 0.0) & (y_cut[1:-1] > 1e-3 * float(np.max(y_cut)))
+    )
+    assert len(peaks_cut) == 1
+
+
+def test_profile_positivity_and_bernstein_roundtrip() -> None:
+    from mattercu.diffraction.rietveld_native import (
+        _bernstein_to_uvw,
+        _uvw_to_bernstein,
+        _validate_profile_positivity,
+    )
+
+    # Endpoint-positive (t0=tan(10)=0.176, t1=tan(30)=0.577) but interior-negative at t*=0.4!
+    with pytest.raises(ValueError, match="Gaussian"):
+        _validate_profile_positivity(1.0, -0.8, 0.16, 0.0, 0.0, 20.0, 60.0)
+
+    # Valid with P > 0 rescuing marginal W=0
+    _validate_profile_positivity(0.01, -0.002, 0.0, 0.0, 0.0, 10.0, 80.0, p_deg2=0.005)
+
+    # Negative Lorentzian width on fitted window rejected
+    with pytest.raises(ValueError, match="Lorentzian"):
+        _validate_profile_positivity(0.01, 0.0, 0.01, -0.01, 0.01, 10.0, 60.0)
+
+    # Bernstein <-> UVW exact round-trip (with and without p_deg2)
+    t0 = math.tan(math.radians(5.0))
+    t1 = math.tan(math.radians(45.0))
+    for u, v, w, p in ((0.015, -0.005, 0.010, 0.0), (0.02, -0.008, 0.006, 0.003)):
+        b0, alpha, b2 = _uvw_to_bernstein(u, v, w, t0, t1, p_deg2=p)
+        u2, v2, w2 = _bernstein_to_uvw(b0, alpha, b2, t0, t1, p_deg2=p)
+        assert u2 == pytest.approx(u, rel=1e-10, abs=1e-12)
+        assert v2 == pytest.approx(v, rel=1e-10, abs=1e-12)
+        assert w2 == pytest.approx(w, rel=1e-10, abs=1e-12)
+
+    # All Bernstein domain corners satisfy H_G^2 >= min_hg2 everywhere
+    min_hg2 = 1e-6
+    for b0 in (min_hg2, 0.01, 1.0):
+        for b2 in (min_hg2, 0.01, 1.0):
+            for alpha in (-0.98, 0.0, 1.0, 200.0):
+                u, v, w = _bernstein_to_uvw(b0, alpha, b2, t0, t1, p_deg2=0.001, min_hg2=min_hg2)
+                _validate_profile_positivity(u, v, w, 0.0, 0.0, 10.0, 90.0, p_deg2=0.001, min_hg2=min_hg2)
 
 
 def test_simulate_march_dollase_and_multiphase_additivity(tmp_path: Path) -> None:
@@ -1843,6 +2138,90 @@ def test_run_le_bail_validates_max_prescale_dilation(tmp_path: Path) -> None:
 
     res = run_le_bail(cu, obs, inst, max_prescale_dilation=0.0, max_iter=5)
     assert math.isfinite(res.rwp_percent)
+
+
+def test_run_le_bail_audit_fixes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import mattercu.diffraction.rietveld_native as rn
+
+    cu = AsymmetricCrystal.from_cif(_cu_cif(tmp_path, a=3.615, name="cu_audit.cif"))
+    inst = InstrumentParams(wavelength=1.54059, u_deg2=0.01, v_deg2=-0.002, w_deg2=0.01)
+    x = np.linspace(35.0, 95.0, 601)
+
+    # C5: zero-intensity scan rejected with ValueError in both _fit_metrics and run_le_bail
+    zeros = np.zeros_like(x)
+    ones = np.ones_like(x)
+    with pytest.raises(ValueError, match="Rwp"):
+        rn._fit_metrics(zeros, zeros, ones, 1)
+    zero_pat = PowderPattern(x, zeros, sigma=ones, data_category="synthetic")
+    with pytest.raises(ValueError, match="Rwp|zero"):
+        run_le_bail(cu, zero_pat, inst)
+
+    # SF-3: background_terms=0 keeps background strictly zero
+    clean_nobg = simulate_rietveld_pattern(cu, x, inst, scale=0.05)
+    obs_nobg = PowderPattern(
+        x, clean_nobg.intensity, sigma=np.sqrt(np.maximum(clean_nobg.intensity, 1.0)), data_category="synthetic"
+    )
+    res_nobg = run_le_bail(cu, obs_nobg, inst, background_terms=0, max_iter=10)
+    np.testing.assert_array_equal(res_nobg.background, np.zeros_like(x))
+
+    # SF-5: reflection_hkls, reflection_two_theta, intensity_convention populated
+    assert res_nobg.intensity_convention == "integrated_area_per_d_group"
+    assert res_nobg.reflection_two_theta is not None
+    assert len(res_nobg.reflection_two_theta) == len(res_nobg.reflection_intensities)
+    assert len(res_nobg.reflection_hkls) == len(res_nobg.reflection_intensities)
+    assert len(res_nobg.reflection_hkls) > 0
+    assert not res_nobg.reflection_two_theta.flags.writeable
+    assert np.all(np.isfinite(res_nobg.reflection_two_theta))
+
+    # SF-4: max_iter=1 executes exactly 1 outer iteration and emits max_iter_reached
+    calls = {"count": 0}
+    orig_em = rn._em_update_intensities
+
+    def _count_em(*args, **kwargs):
+        calls["count"] += 1
+        return orig_em(*args, **kwargs)
+
+    monkeypatch.setattr(rn, "_em_update_intensities", _count_em)
+    res_one = run_le_bail(cu, obs_nobg, inst, max_iter=1, background_terms=2, prescale_cell=False)
+    # 1 outer iteration calls _em_update_intensities twice (before and after _fit_params)
+    assert calls["count"] == 2
+    assert "max_iter_reached" in res_one.warnings
+    monkeypatch.setattr(rn, "_em_update_intensities", orig_em)
+
+    # SF-6: rhombohedral alpha=119.5 deg stays strictly inside bounds
+    rhomb_cif = _write_cif(
+        tmp_path,
+        "rhomb_1195.cif",
+        """
+# data_category: synthetic
+data_Rhomb
+_cell_length_a 5.000000
+_cell_length_b 5.000000
+_cell_length_c 5.000000
+_cell_angle_alpha 119.5
+_cell_angle_beta 119.5
+_cell_angle_gamma 119.5
+_space_group_name_H-M_alt 'R -3 m:R'
+_space_group_IT_number 166
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Si1 Si 0.0 0.0 0.0 1.0 0.006
+""",
+    )
+    rhomb = AsymmetricCrystal.from_cif(rhomb_cif)
+    x_r = np.linspace(15.0, 90.0, 1501)
+    clean_r = simulate_rietveld_pattern(rhomb, x_r, inst, scale=0.05, background_coeffs=[20.0])
+    obs_r = PowderPattern(
+        x_r, clean_r.intensity, sigma=np.sqrt(np.maximum(clean_r.intensity, 1.0)), data_category="synthetic"
+    )
+    res_r = run_le_bail(rhomb, obs_r, inst, max_iter=5, prescale_cell=False, refine_profile=False)
+    assert math.isfinite(res_r.rwp_percent)
 
 
 def test_refine_rietveld_native_deduplicates_colliding_phase_filenames(tmp_path: Path) -> None:
