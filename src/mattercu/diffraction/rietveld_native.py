@@ -44,14 +44,16 @@ class InstrumentParams:
     """Internal X-ray powder instrument and Thompson-Cox-Hastings profile parameters.
 
     Gaussian Caglioti parameters (u_deg2, v_deg2, w_deg2) are FWHM^2 in deg^2,
-    Lorentzian parameters (x_deg, y_deg) are FWHM in deg, zero_deg is in degrees,
-    and polarization is p in [0, 1] for LP = ((1 - p) + p cos^2(2theta)) / (sin^2 theta cos theta).
+    Lorentzian parameters (x_deg, y_deg) are FWHM in deg, zero_deg and azimuth_deg
+    are in degrees, and polarization is p in [0, 1] for
+    P(2theta) = 0.5 * ((1 + cos^2(2theta)) + (2*p - 1) * cos(2*azimuth_deg) * sin^2(2theta)).
     """
 
     wavelength: float
     secondary_wavelength: float | None = None
     secondary_ratio: float = 0.5
     polarization: float = 0.5
+    azimuth_deg: float = 0.0
     zero_deg: float = 0.0
     u_deg2: float = 0.005
     v_deg2: float = -0.002
@@ -83,7 +85,16 @@ class InstrumentParams:
             raise ValueError("polarization must be finite and lie in [0, 1]")
         object.__setattr__(self, "polarization", pol)
 
-        for field in ("zero_deg", "u_deg2", "v_deg2", "w_deg2", "x_deg", "y_deg", "asym"):
+        for field in (
+            "azimuth_deg",
+            "zero_deg",
+            "u_deg2",
+            "v_deg2",
+            "w_deg2",
+            "x_deg",
+            "y_deg",
+            "asym",
+        ):
             val = float(getattr(self, field))
             if not math.isfinite(val):
                 raise ValueError(f"{field} must be finite")
@@ -110,8 +121,15 @@ class LeBailResult:
 
     def __post_init__(self) -> None:
         validate_data_category(self.data_category)
+        for name in ("rwp_percent", "rp_percent", "gof"):
+            val = float(getattr(self, name))
+            if not math.isfinite(val) or val < 0.0:
+                raise ValueError(f"{name} must be finite and nonnegative")
+            object.__setattr__(self, name, val)
         for name in ("calculated", "background", "residual", "reflection_intensities"):
             arr = np.array(getattr(self, name), dtype=float, copy=True)
+            if not np.all(np.isfinite(arr)):
+                raise ValueError(f"{name} must contain only finite values")
             arr.setflags(write=False)
             object.__setattr__(self, name, arr)
 
@@ -155,7 +173,16 @@ def _parse_gsas_prm(text: str) -> InstrumentParams:
     lam1 = icons[0]
     lam2 = icons[1] if len(icons) > 1 else 0.0
     zero_deg = (icons[2] * 0.01) if len(icons) > 2 else 0.0
-    polariz = icons[4] if len(icons) > 4 else 0.5
+    raw_pola = icons[4] if len(icons) > 4 else 1.0
+    ipola = int(round(icons[5])) if len(icons) > 5 else 0
+    if ipola == 0:
+        if not math.isfinite(raw_pola) or raw_pola < 0.0:
+            raise ValueError(f"GSAS-I monochromator POLA must be nonnegative, got {raw_pola}")
+        polariz = 1.0 / (1.0 + raw_pola)
+    elif ipola == 1:
+        polariz = raw_pola
+    else:
+        raise ValueError(f"Unsupported GSAS-I IPOLA flag: {ipola}")
     ratio = icons[6] if len(icons) > 6 else (0.5 if lam2 > 0.0 else 0.0)
     if lam2 <= 0.0 or abs(lam2 - lam1) <= 1e-12 or ratio <= 0.0:
         sec_wav: float | None = None
@@ -178,6 +205,7 @@ def _parse_gsas_prm(text: str) -> InstrumentParams:
         secondary_wavelength=sec_wav,
         secondary_ratio=sec_ratio,
         polarization=polariz,
+        azimuth_deg=0.0,
         zero_deg=zero_deg,
         u_deg2=u_deg2,
         v_deg2=v_deg2,
@@ -219,6 +247,7 @@ def _parse_gsas_instprm(text: str) -> InstrumentParams:
         sec_ratio = ratio
 
     polariz = _get_float("polariz.", _get_float("polariz", 0.5))
+    azimuth_deg = _get_float("azimuth", 0.0)
     zero_deg = _get_float("zero", 0.0)
     u_deg2 = _GSAS_VAR_TO_FWHM2 * _get_float("u", 0.0) if "u" in kv else 0.005
     v_deg2 = _GSAS_VAR_TO_FWHM2 * _get_float("v", 0.0) if "v" in kv else -0.002
@@ -232,6 +261,7 @@ def _parse_gsas_instprm(text: str) -> InstrumentParams:
         secondary_wavelength=sec_wav,
         secondary_ratio=sec_ratio,
         polarization=polariz,
+        azimuth_deg=azimuth_deg,
         zero_deg=zero_deg,
         u_deg2=u_deg2,
         v_deg2=v_deg2,
@@ -275,14 +305,15 @@ def _extract_fixed8_fields(line: str, *, allow_repeat: bool) -> list[float] | No
             pass
         if (
             allow_repeat
-            and len(chunk) >= 3
+            and len(chunk) == 8
             and chunk[:2].strip().isdigit()
             and chunk[2] == " "
-            and chunk[3:].strip()
+            and chunk[2:8].strip()
+            and " " not in chunk[2:8].strip()
         ):
             try:
                 repeat = max(1, int(chunk[:2].strip()))
-                val = _fortran_float(chunk[2:])
+                val = _fortran_float(chunk[2:8])
                 out.extend([val] * repeat)
                 continue
             except ValueError:
@@ -292,21 +323,49 @@ def _extract_fixed8_fields(line: str, *, allow_repeat: bool) -> list[float] | No
 
 
 def _parse_gsas_std_values(lines: list[str], nchan: int) -> tuple[np.ndarray, np.ndarray]:
-    values: list[float] = []
+    data_lines: list[str] = []
     for raw in lines:
-        if len(values) >= nchan:
-            break
         if _BANK_RE.match(raw):
             break
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
+        data_lines.append(raw)
+
+    # 1. Prefer strict fixed-8 F8.0 (no repeat prefixes).
+    plain_vals: list[float] = []
+    plain_ok = True
+    for raw in data_lines:
+        parsed = _extract_fixed8_fields(raw, allow_repeat=False)
+        if parsed is None:
+            plain_ok = False
+            break
+        plain_vals.extend(parsed)
+    if plain_ok and len(plain_vals) >= nchan:
+        intensity = np.asarray(plain_vals[:nchan], dtype=float)
+        return intensity, np.sqrt(np.maximum(intensity, 1.0))
+
+    # 2. Allow fixed-8 (I2, F6.0) repeat counts only when the entire block matches nchan exactly.
+    repeat_vals: list[float] = []
+    repeat_ok = True
+    for raw in data_lines:
         parsed = _extract_fixed8_fields(raw, allow_repeat=True)
         if parsed is None:
-            parsed = [_fortran_float(tok) for tok in raw.split()]
-        values.extend(parsed)
-    if len(values) < nchan:
-        raise ValueError(f"Expected {nchan} STD intensity values, found {len(values)}")
-    intensity = np.asarray(values[:nchan], dtype=float)
+            repeat_ok = False
+            break
+        repeat_vals.extend(parsed)
+    if repeat_ok and len(repeat_vals) == nchan:
+        intensity = np.asarray(repeat_vals, dtype=float)
+        return intensity, np.sqrt(np.maximum(intensity, 1.0))
+
+    # 3. Free-format whitespace-delimited fallback.
+    ws_vals: list[float] = []
+    for raw in data_lines:
+        if len(ws_vals) >= nchan:
+            break
+        ws_vals.extend(_fortran_float(tok) for tok in raw.split())
+    if len(ws_vals) < nchan:
+        raise ValueError(f"Expected {nchan} STD intensity values, found {len(ws_vals)}")
+    intensity = np.asarray(ws_vals[:nchan], dtype=float)
     sigma = np.sqrt(np.maximum(intensity, 1.0))
     return intensity, sigma
 
@@ -592,11 +651,17 @@ def _march_dollase_factors(
     return (r * r * cos2 + (1.0 / r) * sin2) ** (-1.5)
 
 
-def _lp_factor(sin_theta: np.ndarray, polarization: float) -> np.ndarray:
+def _lp_factor(
+    sin_theta: np.ndarray, polarization: float, azimuth_deg: float = 0.0
+) -> np.ndarray:
     sin2 = sin_theta * sin_theta
     cos_t = np.sqrt(np.maximum(1.0 - sin2, 1e-24))
     cos_2t = 1.0 - 2.0 * sin2
-    return ((1.0 - polarization) + polarization * cos_2t * cos_2t) / (sin2 * cos_t)
+    cos2_2t = cos_2t * cos_2t
+    sin2_2t = 1.0 - cos2_2t
+    cos_2az = math.cos(2.0 * math.radians(azimuth_deg))
+    pol = 0.5 * ((1.0 + cos2_2t) + (2.0 * polarization - 1.0) * cos_2az * sin2_2t)
+    return pol / (sin2 * cos_t)
 
 
 def _search_g_limits(
@@ -661,7 +726,11 @@ def _phase_reflection_lines(
             continue
         st = sin_t[valid]
         tth = np.rad2deg(2.0 * np.arcsin(st))
-        areas = merged_w[valid] * _lp_factor(st, instrument.polarization) * w_comp
+        areas = (
+            merged_w[valid]
+            * _lp_factor(st, instrument.polarization, instrument.azimuth_deg)
+            * w_comp
+        )
         tth_list.append(tth)
         area_list.append(areas)
     if not tth_list:
@@ -935,7 +1004,11 @@ def _build_lebail_support(
             continue
         st = sin_t[valid]
         tth = np.rad2deg(2.0 * np.arcsin(st))
-        line_w = _lp_factor(st, instrument.polarization) * w_comp * inv_mult[valid]
+        line_w = (
+            _lp_factor(st, instrument.polarization, instrument.azimuth_deg)
+            * w_comp
+            * inv_mult[valid]
+        )
         gid_v = group_ids[valid]
         h_all, eta_all, _ = _tch_fwhm_eta(tth, instrument)
         shifts_all = (
@@ -1058,7 +1131,11 @@ def _eval_lebail_bragg(
             continue
         st = sin_t[valid]
         tth_list.append(np.rad2deg(2.0 * np.arcsin(st)))
-        area_list.append(per_hkl[valid] * _lp_factor(st, instrument.polarization) * w_comp)
+        area_list.append(
+            per_hkl[valid]
+            * _lp_factor(st, instrument.polarization, instrument.azimuth_deg)
+            * w_comp
+        )
     if not tth_list:
         return np.zeros_like(x)
     return _accumulate_profile_chunks(
@@ -1194,6 +1271,7 @@ def run_le_bail(
                 secondary_wavelength=cur_inst.secondary_wavelength,
                 secondary_ratio=cur_inst.secondary_ratio,
                 polarization=cur_inst.polarization,
+                azimuth_deg=cur_inst.azimuth_deg,
                 zero_deg=zero_val,
                 u_deg2=u_val,
                 v_deg2=v_val,

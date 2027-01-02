@@ -133,7 +133,7 @@ def test_read_instrument_params_gsas1_prm_doublet_and_synchrotron(tmp_path: Path
                 "            123456789012345678901234567890",
                 "INS   BANK      1",
                 "INS   HTYPE   PXCR",
-                "INS  1 ICONS  1.540590  1.544390     -1.25      0.00      0.50         0      0.50",
+                "INS  1 ICONS  1.540590  1.544390     -1.25      0.00      0.70         0      0.50",
                 "INS  1PRCF 1  3  15  0.001",
                 "INS  1PRCF11  2.000D+01 -1.500D+00  3.000D+01  2.500E+00",
                 "INS  1PRCF12  1.250E+00  0.000E+00  1.500E-02  1.000E-02",
@@ -146,7 +146,8 @@ def test_read_instrument_params_gsas1_prm_doublet_and_synchrotron(tmp_path: Path
     assert inst.wavelength == pytest.approx(1.540590)
     assert inst.secondary_wavelength == pytest.approx(1.544390)
     assert inst.secondary_ratio == pytest.approx(0.50)
-    assert inst.polarization == pytest.approx(0.50)
+    assert inst.polarization == pytest.approx(1.0 / (1.0 + 0.70))
+    assert inst.azimuth_deg == pytest.approx(0.0)
     assert inst.zero_deg == pytest.approx(-0.0125)
     assert inst.u_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 20.0)
     assert inst.v_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * -1.5)
@@ -160,7 +161,7 @@ def test_read_instrument_params_gsas1_prm_doublet_and_synchrotron(tmp_path: Path
         "\n".join(
             [
                 "INS   BANK      1",
-                "INS  1 ICONS  0.408000  0.000000      0.50      0.00      0.99         0      0.00",
+                "INS  1 ICONS  0.408000  0.000000      0.50      0.00      0.99         1      0.00",
                 "INS  1PRCF11  1.500E+00 -2.000E-01  8.000E-01  6.000E-01",
                 "INS  1PRCF12  3.000E-01",
             ]
@@ -173,6 +174,7 @@ def test_read_instrument_params_gsas1_prm_doublet_and_synchrotron(tmp_path: Path
     assert inst_sync.secondary_wavelength is None
     assert inst_sync.secondary_ratio == pytest.approx(0.0)
     assert inst_sync.polarization == pytest.approx(0.99)
+    assert inst_sync.azimuth_deg == pytest.approx(0.0)
     assert inst_sync.zero_deg == pytest.approx(0.005)
     assert inst_sync.u_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 1.5)
     assert inst_sync.v_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * -0.2)
@@ -192,6 +194,7 @@ def test_read_instrument_params_gsas2_instprm(tmp_path: Path) -> None:
                 "Lam:0.41285",
                 "Zero:0.0021",
                 "Polariz.:0.95",
+                "Azimuth:45.0",
                 "U:1.163",
                 "V:-0.126",
                 "W:0.063",
@@ -208,6 +211,7 @@ def test_read_instrument_params_gsas2_instprm(tmp_path: Path) -> None:
     assert inst.secondary_wavelength is None
     assert inst.secondary_ratio == pytest.approx(0.0)
     assert inst.polarization == pytest.approx(0.95)
+    assert inst.azimuth_deg == pytest.approx(45.0)
     assert inst.zero_deg == pytest.approx(0.0021)
     assert inst.u_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * 1.163)
     assert inst.v_deg2 == pytest.approx(_GSAS_VAR_TO_FWHM2 * -0.126)
@@ -253,6 +257,17 @@ def test_read_instrument_params_validation(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="polarization"):
         InstrumentParams(wavelength=1.5406, polarization=1.5)
 
+    bad_pola = tmp_path / "bad_pola.prm"
+    bad_pola.write_text(
+        "INS  1 ICONS  1.540590  0.000000  0.00  0.00  -0.20  0  0.00\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="POLA"):
+        read_instrument_params(bad_pola)
+
+    with pytest.raises(ValueError, match="azimuth_deg"):
+        InstrumentParams(wavelength=1.5406, azimuth_deg=float("nan"))
+
 
 def test_read_powder_data_formats(tmp_path: Path) -> None:
     # 1. XY / XYE
@@ -281,16 +296,16 @@ def test_read_powder_data_formats(tmp_path: Path) -> None:
     assert pat_xy.sigma is None
 
     # 2. GSAS-I BANK ... CONST ... STD (fixed 8-char fields, 10 per line)
-    std_vals = [100, 0, 225, 16, 49, 64, 81, 144, 169, 196, 256, 289]
+    std_vals = [100, 0, 225, 16, 49, 64, 81, 144, 169, 196, 256, 256, 289]
     line1 = "".join(f"{v:8d}" for v in std_vals[:10])
-    # Mix a GSAS (I2, F6.0) repeat-prefixed field (" 1   256") and standard F8.0
-    line2 = " 1   256     289"
+    # Genuine GSAS (I2, F6.0) repeat-prefixed field (" 2   256") and standard F8.0
+    line2 = " 2   256     289"
     gsa_std = tmp_path / "sample.xra"
     gsa_std.write_text(
         "\n".join(
             [
                 "Test GSAS STD powder pattern",
-                "BANK 1 12 2 CONST 1000.0 5.0 0 0 STD",
+                "BANK 1 13 2 CONST 1000.0 5.0 0 0 STD",
                 line1,
                 line2,
             ]
@@ -300,11 +315,30 @@ def test_read_powder_data_formats(tmp_path: Path) -> None:
     )
     pat_std = read_powder_data(gsa_std, data_category="published_experiment")
     assert pat_std.data_category == "published_experiment"
-    expected_x = (1000.0 + np.arange(12) * 5.0) * 0.01
+    expected_x = (1000.0 + np.arange(13) * 5.0) * 0.01
     np.testing.assert_allclose(pat_std.two_theta, expected_x)
     np.testing.assert_allclose(pat_std.intensity, std_vals)
     assert pat_std.sigma is not None
     np.testing.assert_allclose(pat_std.sigma, np.sqrt(np.maximum(std_vals, 1.0)))
+
+    # 2b. Free-format whitespace-delimited STD line must NOT trigger repeat expansion
+    ws_std = tmp_path / "ws_std.gsa"
+    ws_std.write_text(
+        "\n".join(
+            [
+                "Whitespace STD regression",
+                "BANK 1 3 1 CONST 1000.0 5.0 0 0 STD",
+                "12 34.5 67.8",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    pat_ws = read_powder_data(ws_std)
+    np.testing.assert_allclose(pat_ws.two_theta, [10.0, 10.05, 10.10])
+    np.testing.assert_allclose(pat_ws.intensity, [12.0, 34.5, 67.8])
+    assert pat_ws.sigma is not None
+    np.testing.assert_allclose(pat_ws.sigma, np.sqrt([12.0, 34.5, 67.8]))
 
     # 3. GSAS-I BANK ... CONST ... ESD (5 pairs per 80-char line)
     esd_pairs = [(100.0, 10.0), (144.0, 12.0), (196.0, 14.0), (256.0, 16.0), (324.0, 18.0), (400.0, 20.0)]
@@ -438,16 +472,25 @@ def test_simulate_tch_profile_polarization_and_doublet(tmp_path: Path) -> None:
 
     # Polarization factor comparison on Si (422) around 88.0 deg (cos^2(2theta) ~ 0)
     x_hi = np.linspace(85.0, 91.0, 1201)
-    inst_lab = InstrumentParams(wavelength=1.54059, polarization=0.5, w_deg2=0.01)
-    inst_syn = InstrumentParams(wavelength=1.54059, polarization=0.95, w_deg2=0.01)
+    inst_lab = InstrumentParams(wavelength=1.54059, polarization=0.5, azimuth_deg=0.0, w_deg2=0.01)
+    inst_syn_vert = InstrumentParams(
+        wavelength=1.54059, polarization=0.95, azimuth_deg=0.0, w_deg2=0.01
+    )
+    inst_syn_horiz = InstrumentParams(
+        wavelength=1.54059, polarization=0.95, azimuth_deg=90.0, w_deg2=0.01
+    )
     y_lab = simulate_rietveld_pattern(crys, x_hi, inst_lab).intensity
-    y_syn = simulate_rietveld_pattern(crys, x_hi, inst_syn).intensity
+    y_syn_vert = simulate_rietveld_pattern(crys, x_hi, inst_syn_vert).intensity
+    y_syn_horiz = simulate_rietveld_pattern(crys, x_hi, inst_syn_horiz).intensity
     area_lab = float(_TRAPZ(y_lab, x_hi))
-    area_syn = float(_TRAPZ(y_syn, x_hi))
+    area_syn_vert = float(_TRAPZ(y_syn_vert, x_hi))
+    area_syn_horiz = float(_TRAPZ(y_syn_horiz, x_hi))
     peak_2t = float(x_hi[int(np.argmax(y_lab))])
     c2 = math.cos(math.radians(peak_2t)) ** 2
-    expected_ratio = ((1.0 - 0.95) + 0.95 * c2) / ((1.0 - 0.5) + 0.5 * c2)
-    assert area_syn / area_lab == pytest.approx(expected_ratio, rel=1e-3)
+    expected_vert = (0.95 + (1.0 - 0.95) * c2) / (0.5 * (1.0 + c2))
+    expected_horiz = ((1.0 - 0.95) + 0.95 * c2) / (0.5 * (1.0 + c2))
+    assert area_syn_vert / area_lab == pytest.approx(expected_vert, rel=1e-3)
+    assert area_syn_horiz / area_lab == pytest.approx(expected_horiz, rel=1e-3)
 
     # Cu Ka1/Ka2 doublet splitting on Si (400) near 69.13 deg
     x_dbl = np.linspace(68.5, 69.8, 1301)
@@ -659,3 +702,26 @@ def test_run_le_bail_synchrotron_short_wavelength_from_perturbed_cell(tmp_path: 
     assert sliced.calculated.shape[0] < x.shape[0]
     assert sliced.rwp_percent < 2.0
     assert abs(float(sliced.crystal.free_cell_values()[0]) - true_a) / true_a < 5e-4
+
+
+def test_le_bail_result_rejects_nonfinite_metrics_and_arrays(tmp_path: Path) -> None:
+    crys = AsymmetricCrystal.from_cif(_cubic_cif(tmp_path, a=5.431))
+    inst = InstrumentParams(wavelength=1.54059)
+    zeros = np.zeros(3, dtype=float)
+    with pytest.raises(ValueError, match="rwp_percent"):
+        LeBailResult(crys, inst, float("nan"), 1.0, 1.0, zeros, zeros, zeros, zeros)
+    with pytest.raises(ValueError, match="rp_percent"):
+        LeBailResult(crys, inst, 1.0, float("inf"), 1.0, zeros, zeros, zeros, zeros)
+    with pytest.raises(ValueError, match="gof"):
+        LeBailResult(crys, inst, 1.0, 1.0, -0.1, zeros, zeros, zeros, zeros)
+    bad = np.array([0.0, float("nan"), 1.0], dtype=float)
+    for kw in ("calculated", "background", "residual", "reflection_intensities"):
+        kwargs = {
+            "calculated": zeros,
+            "background": zeros,
+            "residual": zeros,
+            "reflection_intensities": zeros,
+        }
+        kwargs[kw] = bad
+        with pytest.raises(ValueError, match=kw):
+            LeBailResult(crys, inst, 1.0, 1.0, 1.0, **kwargs)
