@@ -493,7 +493,7 @@ def refine_rietveld(
     rollback_on_reject=False,
     wavelength=None,
     secondary_wavelength=None,
-    secondary_ratio=0.5,
+    secondary_ratio=None,
     polarization=None,
     azimuth_deg=None,
     le_bail_prealign=None,
@@ -541,12 +541,13 @@ def refine_rietveld(
     if (
         wavelength is not None
         or secondary_wavelength is not None
+        or secondary_ratio is not None
         or polarization is not None
         or azimuth_deg is not None
         or le_bail_prealign is not None
     ):
         native_only_reasons.append(
-            "explicit wavelength/polarization/azimuth_deg/le_bail_prealign options require backend='native'"
+            "explicit wavelength/secondary_ratio/polarization/azimuth_deg/le_bail_prealign options require backend='native'"
         )
 
     if backend == "auto":

@@ -495,8 +495,8 @@ def add_xrd_parser(sub):
     lebail.add_argument(
         "--wavelength",
         type=float,
-        default=1.5406,
-        help="Primary X-ray wavelength in angstroms (used when --instrument is omitted).",
+        default=None,
+        help="Primary X-ray wavelength in angstroms (defaults to 1.5406 when --instrument is omitted; overrides instrument wavelength if both are given).",
     )
     lebail.add_argument("--two-theta", nargs=2, type=float, metavar=("MIN", "MAX"))
     lebail.add_argument(
@@ -529,11 +529,30 @@ def _run_lebail(args):
         raise FileExistsError(f"Output directory already exists: {args.out_dir}")
     crystal = AsymmetricCrystal.from_cif(args.cif)
     pattern = read_powder_data(args.pattern, data_category=args.data_category)
-    inst = (
-        read_instrument_params(args.instrument)
-        if args.instrument is not None
-        else InstrumentParams(wavelength=args.wavelength)
-    )
+    if args.instrument is not None:
+        base = read_instrument_params(args.instrument)
+        if args.wavelength is not None:
+            inst = InstrumentParams(
+                wavelength=float(args.wavelength),
+                secondary_wavelength=base.secondary_wavelength,
+                secondary_ratio=base.secondary_ratio,
+                polarization=base.polarization,
+                azimuth_deg=base.azimuth_deg,
+                zero_deg=base.zero_deg,
+                u_deg2=base.u_deg2,
+                v_deg2=base.v_deg2,
+                w_deg2=base.w_deg2,
+                x_deg=base.x_deg,
+                y_deg=base.y_deg,
+                asym=base.asym,
+                p_deg2=base.p_deg2,
+            )
+        else:
+            inst = base
+    else:
+        inst = InstrumentParams(
+            wavelength=1.5406 if args.wavelength is None else float(args.wavelength)
+        )
     limits = tuple(map(float, args.two_theta)) if args.two_theta is not None else None
     result = run_le_bail(
         crystal,
@@ -573,7 +592,10 @@ def _run_lebail(args):
         header="two_theta_deg\tobserved\tcalculated\tobserved_minus_calculated\tbackground\tweight",
     )
     refined_cif = out / f"refined_{args.cif.stem}.cif"
-    refined_cif.write_text(result.crystal.to_cif_string(), encoding="utf-8")
+    refined_cif.write_text(
+        result.crystal.to_cif_string(data_category="unverified_prediction"),
+        encoding="utf-8",
+    )
     ri = result.instrument
     summary = {
         "engine": "mattercu_native",

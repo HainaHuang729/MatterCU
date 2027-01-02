@@ -1480,8 +1480,26 @@ Ta1 Ta 0.5 0.5 0.5 0.5 0.008
     rep_mix = refine_rietveld_native(
         mixed_cif, obs_mix, inst, out_dir=tmp_path / "out_mixed", background_degree=1
     )
-    assert rep_mix["status"] == "completed"
+    # Independent U_iso for co-located W/Ta on 16d is collinear (r ~ -1) and must be rejected.
+    assert rep_mix["status"] == "incomplete"
+    assert "singular" in rep_mix.get("error", "").lower()
     for stage in rep_mix["stages"]:
+        if stage["accepted"]:
+            assert stage["structure"]["wta_mixed"]["max_site_occupancy"] == pytest.approx(
+                1.0, abs=1e-6
+            )
+
+    rep_mix_rb = refine_rietveld_native(
+        mixed_cif,
+        obs_mix,
+        inst,
+        out_dir=tmp_path / "out_mixed_rb",
+        background_degree=1,
+        rollback_on_reject=True,
+    )
+    assert rep_mix_rb["status"] == "completed", rep_mix_rb.get("error")
+    assert "stage_rolled_back" in rep_mix_rb["warnings"]
+    for stage in rep_mix_rb["stages"]:
         if stage["accepted"]:
             assert stage["structure"]["wta_mixed"]["max_site_occupancy"] == pytest.approx(
                 1.0, abs=1e-6
@@ -2357,14 +2375,80 @@ def test_native_vs_gsasii_pbso4_cross_validation(tmp_path: Path) -> None:
         pytest.skip("needs GSASII installed")
 
     import gemmi
+    from hashlib import sha256
 
     from mattercu.diffraction import refine_rietveld
     from mattercu.diffraction._guards import _check_structure
+    from mattercu.diffraction.rietveld_native import _validate_profile_positivity
 
     root = Path(os.environ["MATTERCU_GSASII_TESTDATA"])
     cif = root / "PbSO4-Wyckoff.cif"
     xra = root / "PBSO4.XRA"
     prm = root / "INST_XRY.PRM"
+    expected_sha256 = {
+        "PbSO4-Wyckoff.cif": "9bc19d0995561afd78a5f0563599c032751621da994e36c7570b4f515d9f0e2f",
+        "PBSO4.XRA": "ca2da02fc7e17d2fc912de22a979f8101ba6140f2e8104f9d3aa64f030ca58bb",
+        "INST_XRY.PRM": "e59413059bc3b12a51f1c6eebc5d581470320d05a31f11a41dbb32e16d1d16b9",
+    }
+    for path in (cif, xra, prm):
+        assert sha256(path.read_bytes()).hexdigest() == expected_sha256[path.name]
+
+    parsed_inst = read_instrument_params(prm)
+    assert parsed_inst.wavelength == pytest.approx(1.5405, abs=1e-6)
+    assert parsed_inst.secondary_wavelength == pytest.approx(1.5443, abs=1e-6)
+    assert parsed_inst.secondary_ratio == pytest.approx(0.5, abs=1e-6)
+    assert parsed_inst.polarization == pytest.approx(0.7, abs=1e-6)
+    assert parsed_inst.x_deg == pytest.approx(0.0, abs=1e-12)
+    assert parsed_inst.y_deg == pytest.approx(0.0, abs=1e-12)
+    assert parsed_inst.p_deg2 > 0.0
+    assert parsed_inst.asym == pytest.approx(0.03, abs=1e-6)
+
+    def _min_hg2(inst_dict: dict[str, float], lo: float, hi: float) -> float:
+        tth = np.linspace(lo, hi, 2001)
+        th = np.deg2rad(0.5 * tth)
+        tan_t = np.tan(th)
+        a_c = inst_dict["u_deg2"] + inst_dict["p_deg2"]
+        b_c = inst_dict["v_deg2"]
+        c_c = inst_dict["w_deg2"] + inst_dict["p_deg2"]
+        return float(np.min(a_c * tan_t * tan_t + b_c * tan_t + c_c))
+
+    def _assert_pos_and_coords(
+        nat_rep: dict, gsas_snap: dict, phase_key: str, out_dir: Path
+    ) -> tuple[float, float, float, float]:
+        ri = nat_rep["instrument"]
+        _validate_profile_positivity(
+            ri["u_deg2"],
+            ri["v_deg2"],
+            ri["w_deg2"],
+            ri["x_deg"],
+            ri["y_deg"],
+            16.0,
+            110.0,
+            p_deg2=ri["p_deg2"],
+        )
+        min_hg2 = _min_hg2(ri, 16.0, 110.0)
+        assert min_hg2 >= 1e-6
+        nat_sites = {
+            s["label"]: s for s in nat_rep["stages"][-1]["structure"][phase_key]["sites"]
+        }
+        gsas_sites = {s["label"]: s for s in gsas_snap["sites"]}
+        assert set(nat_sites.keys()) == set(gsas_sites.keys())
+        max_coord_diff = 0.0
+        for lbl, gs in gsas_sites.items():
+            ns = nat_sites[lbl]
+            diff = np.asarray(ns["xyz"], dtype=float) - np.asarray(gs["xyz"], dtype=float)
+            diff = np.abs(diff - np.rint(diff))
+            max_coord_diff = max(max_coord_diff, float(np.max(diff)))
+        assert max_coord_diff <= 0.015, f"Max fractional coord diff {max_coord_diff:.5f} > 0.015"
+        pb_u_nat = float(nat_sites["Pb"]["u_iso"])
+        pb_u_gsas = float(gsas_sites["Pb"]["u_iso"])
+        assert abs(pb_u_nat - pb_u_gsas) <= 0.015, (
+            f"Pb U_iso native={pb_u_nat:.5f} vs GSAS-II={pb_u_gsas:.5f}"
+        )
+        ref_cif = out_dir / nat_rep["refined_cifs"][phase_key]
+        assert "# data_category: unverified_prediction" in ref_cif.read_text(encoding="utf-8")
+        return min_hg2, max_coord_diff, pb_u_nat, pb_u_gsas
+
     common = {
         "data_category": "published_experiment",
         "two_theta_range": (16, 110),
@@ -2377,11 +2461,14 @@ def test_native_vs_gsasii_pbso4_cross_validation(tmp_path: Path) -> None:
     )
     t_gsas = time.perf_counter() - t0
     assert gsas_rep["status"] == "completed", gsas_rep.get("error")
+    assert gsas_rep.get("gsas_version")
     gsas_cell = CellEstimate.from_rietveld(gsas_rep, "PbSO4-Wyckoff", reviewed=True)
+    gsas_final_snap = gsas_rep["stages"][-1]["structure"]
 
     t1 = time.perf_counter()
+    nat_out = tmp_path / "native_pbso4"
     nat_rep = refine_rietveld(
-        cif, xra, prm, out_dir=tmp_path / "native_pbso4", backend="native", **common
+        cif, xra, prm, out_dir=nat_out, backend="native", **common
     )
     t_nat = time.perf_counter() - t1
     assert nat_rep["status"] == "completed", nat_rep.get("error")
@@ -2391,6 +2478,9 @@ def test_native_vs_gsasii_pbso4_cross_validation(tmp_path: Path) -> None:
     init_nat_snap = nat_rep["stages"][0]["structure"]["PbSO4-Wyckoff"]
     final_nat_snap = nat_rep["stages"][-1]["structure"]["PbSO4-Wyckoff"]
     _check_structure(final_nat_snap, init_nat_snap)
+    nat_min_hg2, nat_max_dxyz, nat_pb_u, gsas_pb_u = _assert_pos_and_coords(
+        nat_rep, gsas_final_snap, "PbSO4-Wyckoff", nat_out
+    )
 
     for idx, axis in enumerate(("a", "b", "c")):
         rel = abs(float(nat_cell.values[idx]) - float(gsas_cell.values[idx])) / float(
@@ -2412,11 +2502,12 @@ def test_native_vs_gsasii_pbso4_cross_validation(tmp_path: Path) -> None:
     perturbed_cif.write_text(doc.as_string(), encoding="utf-8")
 
     t2 = time.perf_counter()
+    pert_out = tmp_path / "native_pbso4_perturbed"
     pert_rep = refine_rietveld(
         perturbed_cif,
         xra,
         prm,
-        out_dir=tmp_path / "native_pbso4_perturbed",
+        out_dir=pert_out,
         backend="native",
         prescale_cell=True,
         **common,
@@ -2429,6 +2520,9 @@ def test_native_vs_gsasii_pbso4_cross_validation(tmp_path: Path) -> None:
     init_pert_snap = pert_rep["stages"][0]["structure"]["PbSO4_perturbed"]
     final_pert_snap = pert_rep["stages"][-1]["structure"]["PbSO4_perturbed"]
     _check_structure(final_pert_snap, init_pert_snap)
+    pert_min_hg2, pert_max_dxyz, pert_pb_u, _ = _assert_pos_and_coords(
+        pert_rep, gsas_final_snap, "PbSO4_perturbed", pert_out
+    )
 
     for idx, axis in enumerate(("a", "b", "c")):
         rel = abs(float(pert_cell.values[idx]) - float(gsas_cell.values[idx])) / float(
@@ -2437,10 +2531,507 @@ def test_native_vs_gsasii_pbso4_cross_validation(tmp_path: Path) -> None:
         assert rel <= 5e-4, f"Perturbed Native {axis}={pert_cell.values[idx]:.6f} vs GSAS-II {gsas_cell.values[idx]:.6f} ({rel:.4%})"
 
     print(
-        f"PBSO4_XVAL | gsas2=({gsas_cell.values[0]:.5f}, {gsas_cell.values[1]:.5f}, {gsas_cell.values[2]:.5f}) "
-        f"rwp={gsas_rep['rwp_percent']:.3f}% gof={gsas_rep['stages'][-1].get('gof')} t={t_gsas:.2f}s | "
+        f"PBSO4_XVAL | gsas2_ver={gsas_rep['gsas_version']} "
+        f"gsas2=({gsas_cell.values[0]:.5f}, {gsas_cell.values[1]:.5f}, {gsas_cell.values[2]:.5f}) "
+        f"rwp={gsas_rep['rwp_percent']:.3f}% gof={gsas_rep['stages'][-1].get('gof')} "
+        f"Pb_U={gsas_pb_u:.5f} t={t_gsas:.2f}s | "
         f"native=({nat_cell.values[0]:.5f}, {nat_cell.values[1]:.5f}, {nat_cell.values[2]:.5f}) "
-        f"rwp={nat_rep['rwp_percent']:.3f}% gof={nat_rep.get('gof')} t={t_nat:.2f}s | "
+        f"rwp={nat_rep['rwp_percent']:.3f}% gof={nat_rep.get('gof')} min_hg2={nat_min_hg2:.6f} "
+        f"max_dxyz={nat_max_dxyz:.5f} Pb_U={nat_pb_u:.5f} t={t_nat:.2f}s | "
         f"native_pert=({pert_cell.values[0]:.5f}, {pert_cell.values[1]:.5f}, {pert_cell.values[2]:.5f}) "
-        f"rwp={pert_rep['rwp_percent']:.3f}% gof={pert_rep.get('gof')} t={t_pert:.2f}s"
+        f"rwp={pert_rep['rwp_percent']:.3f}% gof={pert_rep.get('gof')} min_hg2={pert_min_hg2:.6f} "
+        f"max_dxyz={pert_max_dxyz:.5f} Pb_U={pert_pb_u:.5f} t={t_pert:.2f}s"
     )
+
+
+def test_batch_c_c4_c5_h2_h3_regressions(tmp_path: Path) -> None:
+    from mattercu.diffraction.rietveld_native import (
+        _build_phase_cache,
+        _compute_cov_from_jac,
+        _effective_coord_bases,
+        _eval_phase_unit_profile,
+        _validate_profile_positivity,
+        _wavelength_components,
+    )
+
+    # --- C4: profile positivity enforced in refine_rietveld_native (no negative H_G^2) ---
+    cu_cif = _cu_cif(tmp_path, a=3.615, name="cu_c4.cif")
+    cu_crys = AsymmetricCrystal.from_cif(cu_cif)
+    inst_c4 = InstrumentParams(
+        wavelength=1.54059,
+        polarization=0.5,
+        u_deg2=0.02,
+        v_deg2=-0.015,
+        w_deg2=0.006,
+        x_deg=0.01,
+        y_deg=0.005,
+    )
+    x_c4 = np.linspace(30.0, 100.0, 1401)
+    clean_c4 = simulate_rietveld_pattern(cu_crys, x_c4, inst_c4, scale=0.05, background_coeffs=[30.0])
+    obs_c4 = PowderPattern(
+        x_c4, clean_c4.intensity, sigma=np.sqrt(np.maximum(clean_c4.intensity, 1.0)), data_category="synthetic"
+    )
+    rep_c4 = refine_rietveld_native(
+        cu_cif, obs_c4, inst_c4, out_dir=tmp_path / "out_c4", background_degree=1
+    )
+    assert rep_c4["status"] == "completed", rep_c4.get("error")
+    ri = rep_c4["instrument"]
+    _validate_profile_positivity(
+        ri["u_deg2"], ri["v_deg2"], ri["w_deg2"], ri["x_deg"], ri["y_deg"], 30.0, 100.0, p_deg2=ri["p_deg2"]
+    )
+    prof_stage = next(s for s in rep_c4["stages"] if s["name"] == "profile")
+    assert "Inst::b0_hg2" in prof_stage["variables"]
+    assert "Inst::alpha_hg2" in prof_stage["variables"]
+    assert "Inst::b2_hg2" in prof_stage["variables"]
+
+    # Invalid negative-H_G^2 starting instrument must fail instead of silently clamping
+    inst_neg = InstrumentParams(
+        wavelength=1.54059, u_deg2=1.0, v_deg2=-0.8, w_deg2=0.16, x_deg=0.0, y_deg=0.0
+    )
+    rep_neg = refine_rietveld_native(
+        cu_cif, obs_c4, inst_neg, out_dir=tmp_path / "out_c4_neg", background_degree=1
+    )
+    assert rep_neg["status"] in {"failed", "incomplete"}
+    assert rep_neg["cell_estimates"] == {}
+    assert "Gaussian" in rep_neg.get("error", "")
+
+    # --- C5: empty / all-zero / constant / zero-Bragg scans fail cleanly ---
+    zero_pat = PowderPattern(x_c4, np.zeros_like(x_c4), sigma=np.ones_like(x_c4), data_category="synthetic")
+    rep_zero = refine_rietveld_native(cu_cif, zero_pat, inst_c4, out_dir=tmp_path / "out_c5_zero")
+    assert rep_zero["status"] == "failed"
+    assert rep_zero["cell_estimates"] == {}
+    assert rep_zero.get("error")
+
+    const_pat = PowderPattern(x_c4, np.full_like(x_c4, 100.0), sigma=np.full_like(x_c4, 10.0), data_category="synthetic")
+    rep_const = refine_rietveld_native(cu_cif, const_pat, inst_c4, out_dir=tmp_path / "out_c5_const")
+    assert rep_const["status"] == "failed"
+    assert rep_const["cell_estimates"] == {}
+
+    # Pure sloped background with NO Bragg reflections inside a narrow window (16-25 deg for Cu)
+    x_nobrag = np.linspace(16.0, 25.0, 301)
+    y_nobrag = 100.0 + 0.5 * (x_nobrag - 16.0)
+    nobrag_pat = PowderPattern(x_nobrag, y_nobrag, sigma=np.sqrt(y_nobrag), data_category="synthetic")
+    rep_nobrag = refine_rietveld_native(cu_cif, nobrag_pat, inst_c4, out_dir=tmp_path / "out_c5_nobrag", background_degree=1)
+    assert rep_nobrag["status"] in {"failed", "incomplete"}
+    assert rep_nobrag["cell_estimates"] == {}
+    assert "bragg" in rep_nobrag.get("error", "").lower() or "singular" in rep_nobrag.get("error", "").lower()
+
+    # --- H2: orthorhombic P m m m Ni (5,6,7) -> (5.7,5.3,7) at 70-90 deg catches (500) at 85.02 deg ---
+    ni_start_cif = _write_cif(
+        tmp_path,
+        "ni_start.cif",
+        """
+# data_category: synthetic
+data_NiStart
+_cell_length_a 5.000000
+_cell_length_b 6.000000
+_cell_length_c 7.000000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'P m m m'
+_space_group_IT_number 47
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Ni1 Ni 0.0 0.0 0.0 1.0 0.005
+""",
+    )
+    ni_true_cif = _write_cif(
+        tmp_path,
+        "ni_true.cif",
+        """
+# data_category: synthetic
+data_NiTrue
+_cell_length_a 5.700000
+_cell_length_b 5.300000
+_cell_length_c 7.000000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'P m m m'
+_space_group_IT_number 47
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Ni1 Ni 0.0 0.0 0.0 1.0 0.005
+""",
+    )
+    ni_start = AsymmetricCrystal.from_cif(ni_start_cif)
+    ni_true = AsymmetricCrystal.from_cif(ni_true_cif)
+    inst_ni = InstrumentParams(wavelength=1.54059, polarization=0.5, u_deg2=0.0, v_deg2=0.0, w_deg2=0.02)
+    x_ni = np.linspace(70.0, 90.0, 1001)
+    comps_ni = _wavelength_components(inst_ni)
+    cache_ni = _build_phase_cache(
+        "ni",
+        ni_start,
+        ni_start,
+        x_ni,
+        inst_ni,
+        comps_ni,
+        po_axis=None,
+        march_r=1.0,
+        vary_cell=True,
+        vary_positions=False,
+        vary_u=False,
+        vary_occ=False,
+        vary_po=False,
+    )
+    assert any(np.array_equal(h, [5, 0, 0]) for h in cache_ni.hkls)
+    y_cached = _eval_phase_unit_profile(
+        cache_ni,
+        x_ni,
+        ni_true.cell,
+        inst_ni,
+        comps_ni,
+        march_r=1.0,
+        dx_free=None,
+        u_isos=None,
+        occupancies=None,
+        recompute_po=False,
+    )
+    y_fresh = simulate_rietveld_pattern(ni_true, x_ni, inst_ni, scale=1.0).intensity
+    np.testing.assert_allclose(y_cached, y_fresh, rtol=1e-10, atol=1e-10)
+    # Confirm (500) peak at ~85.02 deg is present with strong intensity
+    tth_500 = math.degrees(2.0 * math.asin(5.0 * 1.54059 / (2.0 * 5.7)))
+    assert abs(tth_500 - 85.02) < 0.05
+    idx_500 = int(np.argmin(np.abs(x_ni - tth_500)))
+    assert y_cached[idx_500] > 0.1 * float(np.max(y_cached))
+
+    # --- H3: P 1 2-site origin anchoring gives singular == 0; single-site Cu occupancy rejected ---
+    p1_true_cif = _write_cif(
+        tmp_path,
+        "p1_dimer_true.cif",
+        """
+# data_category: synthetic
+data_P1Dimer
+_cell_length_a 4.500000
+_cell_length_b 5.200000
+_cell_length_c 6.100000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'P 1'
+_space_group_IT_number 1
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Ba1 Ba 0.0 0.0 0.0 1.0 0.006
+O1 O 0.42 0.48 0.51 1.0 0.008
+""",
+    )
+    p1_start_cif = _write_cif(
+        tmp_path,
+        "p1_dimer_start.cif",
+        """
+# data_category: synthetic
+data_P1DimerStart
+_cell_length_a 4.500000
+_cell_length_b 5.200000
+_cell_length_c 6.100000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'P 1'
+_space_group_IT_number 1
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Ba1 Ba 0.0 0.0 0.0 1.0 0.006
+O1 O 0.44 0.46 0.49 1.0 0.008
+""",
+    )
+    p1_start = AsymmetricCrystal.from_cif(p1_start_cif)
+    eff = _effective_coord_bases(p1_start)
+    assert [b.shape[1] for b in eff] == [0, 3]
+    x_p1 = np.linspace(12.0, 90.0, 1951)
+    clean_p1 = simulate_rietveld_pattern(
+        AsymmetricCrystal.from_cif(p1_true_cif), x_p1, inst_c4, scale=0.02, background_coeffs=[30.0]
+    )
+    obs_p1 = PowderPattern(
+        x_p1, clean_p1.intensity, sigma=np.sqrt(np.maximum(clean_p1.intensity, 1.0)), data_category="synthetic"
+    )
+    rep_p1 = refine_rietveld_native(
+        p1_start_cif, obs_p1, inst_c4, out_dir=tmp_path / "out_h3_p1", background_degree=1
+    )
+    assert rep_p1["status"] == "completed", rep_p1.get("error")
+    pos_stage = next(s for s in rep_p1["stages"] if s["name"] == "positions")
+    assert pos_stage["singular"] == 0
+    assert len([v for v in pos_stage["variables"] if "::xyz_" in v]) == 3
+
+    # Exact/near-exact collinearity caught in _compute_cov_from_jac
+    j_col = np.array([[1.0, -1.0], [2.0, -2.0 + 1e-9], [3.0, -3.0]], dtype=float)
+    _, sing_col, _, _ = _compute_cov_from_jac(j_col, np.array([0.1, -0.1, 0.05]), 3, 2, ["a", "b"])
+    assert sing_col >= 1
+
+    # Single-site Cu occupancy refinement rejected as collinear with scale
+    rep_cu_occ = refine_rietveld_native(
+        cu_cif, obs_c4, inst_c4, out_dir=tmp_path / "out_h3_cu_occ", occupancy_site="Cu1"
+    )
+    assert rep_cu_occ["status"] == "failed"
+    assert rep_cu_occ["cell_estimates"] == {}
+    assert "single-site" in rep_cu_occ.get("error", "").lower()
+
+
+def test_batch_c_should_fix_sf6_sf8_sf9_sf10_sf11_sf12(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import json
+
+    import gemmi
+
+    from mattercu.cli import main
+    from mattercu.diffraction import refine_rietveld
+    from mattercu.diffraction.rietveld_native import _hill_howard_qpa
+
+    # --- SF-6: rhombohedral a=8.0, alpha=119.5 deg feasible in refine_rietveld_native ---
+    rhomb_cif = _write_cif(
+        tmp_path,
+        "rhomb_sf6.cif",
+        """
+# data_category: synthetic
+data_RhombSF6
+_cell_length_a 8.000000
+_cell_length_b 8.000000
+_cell_length_c 8.000000
+_cell_angle_alpha 119.5
+_cell_angle_beta 119.5
+_cell_angle_gamma 119.5
+_space_group_name_H-M_alt 'R -3 m:R'
+_space_group_IT_number 166
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Si1 Si 0.0 0.0 0.0 1.0 0.006
+""",
+    )
+    inst = InstrumentParams(
+        wavelength=1.54059,
+        secondary_wavelength=1.54439,
+        secondary_ratio=0.5,
+        polarization=0.5,
+        u_deg2=0.015,
+        v_deg2=-0.005,
+        w_deg2=0.012,
+        x_deg=0.02,
+        y_deg=0.01,
+    )
+    x_r = np.linspace(15.0, 80.0, 1301)
+    clean_r = simulate_rietveld_pattern(
+        AsymmetricCrystal.from_cif(rhomb_cif), x_r, inst, scale=0.02, background_coeffs=[30.0]
+    )
+    obs_r = PowderPattern(
+        x_r, clean_r.intensity, sigma=np.sqrt(np.maximum(clean_r.intensity, 1.0)), data_category="synthetic"
+    )
+    rep_r = refine_rietveld_native(
+        rhomb_cif, obs_r, inst, out_dir=tmp_path / "out_sf6", background_degree=1
+    )
+    assert rep_r["status"] == "completed", rep_r.get("error")
+    assert rep_r["cell_estimates"]["rhomb_sf6"]["values"][3] == pytest.approx(119.5, abs=0.2)
+
+    # --- SF-8: full covariance QPA SD matches finite differences (scales + cell + occupancy) ---
+    cu_cif = _cu_cif(tmp_path, a=3.615, name="cu_sf8.cif")
+    mgo_cif = _mgo_cif(tmp_path, a=4.212, name="mgo_sf8.cif")
+    cu_crys = AsymmetricCrystal.from_cif(cu_cif)
+    mgo_crys = AsymmetricCrystal.from_cif(mgo_cif).with_site_updates(occupancies=[1.0, 0.85])
+    crystals = {"cu": cu_crys, "mgo": mgo_crys}
+    scales = np.array([2.0, 1.3], dtype=float)
+    # Parameter vector: [S_cu, S_mgo, a_cu, a_mgo, occ_O1]
+    theta0 = np.array([2.0, 1.3, 3.615, 4.212, 0.85], dtype=float)
+    cov_full = np.array(
+        [
+            [0.04, -0.005, 0.002, 0.001, -0.003],
+            [-0.005, 0.03, -0.001, 0.002, 0.004],
+            [0.002, -0.001, 0.0004, 0.00005, -0.0002],
+            [0.001, 0.002, 0.00005, 0.0005, 0.0003],
+            [-0.003, 0.004, -0.0002, 0.0003, 0.0025],
+        ],
+        dtype=float,
+    )
+    wf_full, sd_full = _hill_howard_qpa(
+        ["cu", "mgo"],
+        crystals,
+        scales,
+        cov_full,
+        scale_indices={"cu": 0, "mgo": 1},
+        cell_var_indices={"cu": [2], "mgo": [3]},
+        occ_var_indices={"mgo": (4, 1)},
+    )
+
+    def _w_cu(th: np.ndarray) -> float:
+        c_u = cu_crys.with_cell_params([float(th[2])])
+        m_g = mgo_crys.with_cell_params([float(th[3])]).with_site_updates(
+            occupancies=[1.0, float(th[4])]
+        )
+        q_cu = float(th[0]) * c_u.cell_mass_amu() * float(gemmi.UnitCell(*c_u.cell.tolist()).volume)
+        q_mgo = float(th[1]) * m_g.cell_mass_amu() * float(gemmi.UnitCell(*m_g.cell.tolist()).volume)
+        return q_cu / (q_cu + q_mgo)
+
+    g_fd = np.empty(5, dtype=float)
+    for k in range(5):
+        h = 1e-6 * max(abs(float(theta0[k])), 1.0)
+        tp = theta0.copy()
+        tm = theta0.copy()
+        tp[k] += h
+        tm[k] -= h
+        g_fd[k] = (_w_cu(tp) - _w_cu(tm)) / (2.0 * h)
+    expected_sd = math.sqrt(float(g_fd @ cov_full @ g_fd))
+    assert sd_full["cu"] == pytest.approx(expected_sd, rel=1e-7)
+    assert sd_full["mgo"] == pytest.approx(expected_sd, rel=1e-7)
+    # Confirm full-cov SD actually differs from scale-only SD
+    _, sd_scale_only = _hill_howard_qpa(["cu", "mgo"], crystals, scales, cov_full[:2, :2])
+    assert abs(sd_full["cu"] - sd_scale_only["cu"]) > 1e-5
+
+    # --- SF-9: duplicate phase keys after stripping whitespace rejected ---
+    with pytest.raises(ValueError, match="Duplicate phase name"):
+        refine_rietveld_native(
+            {"a": cu_cif, " a ": mgo_cif},
+            obs_r,
+            inst,
+            out_dir=tmp_path / "out_sf9",
+        )
+
+    # --- SF-10: secondary_ratio override on doublet InstrumentParams + rejected under gsas2 ---
+    x_cu = np.linspace(35.0, 95.0, 1201)
+    inst_override = InstrumentParams(
+        wavelength=1.54059,
+        secondary_wavelength=1.54439,
+        secondary_ratio=0.30,
+        polarization=0.5,
+        u_deg2=0.015,
+        v_deg2=-0.005,
+        w_deg2=0.012,
+        x_deg=0.02,
+        y_deg=0.01,
+    )
+    clean_cu = simulate_rietveld_pattern(cu_crys, x_cu, inst_override, scale=0.05, background_coeffs=[40.0])
+    obs_cu = PowderPattern(
+        x_cu, clean_cu.intensity, sigma=np.sqrt(np.maximum(clean_cu.intensity, 1.0)), data_category="synthetic"
+    )
+    rep_sr = refine_rietveld_native(
+        cu_cif,
+        obs_cu,
+        inst,  # base secondary_ratio=0.5
+        out_dir=tmp_path / "out_sf10",
+        secondary_ratio=0.30,
+        background_degree=1,
+    )
+    assert rep_sr["status"] == "completed", rep_sr.get("error")
+    assert rep_sr["instrument"]["secondary_ratio"] == pytest.approx(0.30)
+    assert rep_sr["radiation"]["I(L2)/I(L1)"] == pytest.approx(0.30)
+    with pytest.raises(ValueError, match="secondary_ratio|native"):
+        refine_rietveld(
+            cu_cif,
+            tmp_path / "dummy.xye",
+            tmp_path / "dummy.prm",
+            out_dir=tmp_path / "out_sf10_gsas",
+            backend="gsas2",
+            secondary_ratio=0.30,
+        )
+
+    # --- SF-11: numpy int64 preferred_orientation serializes in both success and failure JSON ---
+    po_np = (np.int64(0), np.int64(0), np.int64(1))
+    rep_po_ok = refine_rietveld_native(
+        cu_cif,
+        obs_cu,
+        inst_override,
+        out_dir=tmp_path / "out_sf11_ok",
+        preferred_orientation=po_np,
+        background_degree=1,
+    )
+    json.loads((tmp_path / "out_sf11_ok" / "summary.json").read_text(encoding="utf-8"))
+    assert rep_po_ok["options"]["preferred_orientation"] == [0, 0, 1]
+    assert rep_po_ok["weight_fraction_sd_method"] == "full_covariance_propagation"
+
+    zero_cu = PowderPattern(x_cu, np.zeros_like(x_cu), sigma=np.ones_like(x_cu), data_category="synthetic")
+    rep_po_fail = refine_rietveld_native(
+        cu_cif,
+        zero_cu,
+        inst_override,
+        out_dir=tmp_path / "out_sf11_fail",
+        preferred_orientation=po_np,
+    )
+    assert rep_po_fail["status"] == "failed"
+    loaded_fail = json.loads((tmp_path / "out_sf11_fail" / "summary.json").read_text(encoding="utf-8"))
+    assert loaded_fail["options"]["preferred_orientation"] == [0, 0, 1]
+
+    # --- SF-12: derived refined CIFs always carry unverified_prediction + lebail --wavelength override ---
+    pub_cu_cif = _write_cif(
+        tmp_path,
+        "cu_pub.cif",
+        cu_cif.read_text(encoding="utf-8").replace(
+            "# data_category: synthetic", "# data_category: published_experiment"
+        ),
+    )
+    rep_pub = refine_rietveld_native(
+        pub_cu_cif, obs_cu, inst_override, out_dir=tmp_path / "out_sf12_rv", background_degree=1
+    )
+    assert rep_pub["status"] == "completed"
+    ref_pub_text = (tmp_path / "out_sf12_rv" / "refined_cu_pub.cif").read_text(encoding="utf-8")
+    assert "# data_category: unverified_prediction" in ref_pub_text
+
+    # CLI lebail with --instrument (wrong wavelength) overridden by --wavelength 1.54059
+    wrong_prm = tmp_path / "wrong_wav.prm"
+    wrong_prm.write_text(
+        "\n".join(
+            [
+                "INS   HTYPE   PXCR",
+                "INS  1 ICONS  0.710730  0.000000      0.00      0.00      0.50         0      0.00",
+                "INS  1PRCF 1  3  15  0.001",
+                "INS  1PRCF11  2.0  0.0  5.0  0.0",
+                "INS  1PRCF12  0.0  0.0  0.0  0.0",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    xye_pub = _write_xye(
+        tmp_path / "cu_pub.xye", obs_cu, obs_cu.sigma, data_category="published_experiment"
+    )
+    out_lb_pub = tmp_path / "out_sf12_lb"
+    rc = main(
+        [
+            "xrd",
+            "lebail",
+            str(pub_cu_cif),
+            str(xye_pub),
+            "--instrument",
+            str(wrong_prm),
+            "--wavelength",
+            "1.54059",
+            "--out-dir",
+            str(out_lb_pub),
+        ]
+    )
+    assert rc == 0
+    lb_sum = json.loads(capsys.readouterr().out)
+    assert lb_sum["instrument"]["wavelength"] == pytest.approx(1.54059)
+    assert "# data_category: unverified_prediction" in (
+        out_lb_pub / "refined_cu_pub.cif"
+    ).read_text(encoding="utf-8")
+

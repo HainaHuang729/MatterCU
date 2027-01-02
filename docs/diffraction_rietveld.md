@@ -77,7 +77,7 @@ mattercu xrd rietveld "$data/PbSO4-Wyckoff.cif" "$data/PBSO4.XRA" \
     --instrument "$data/INST_XRY.PRM" --two-theta 16 110 --refine-shift \
     --data-category published_experiment --out-dir pb-fit
 python benchmarks/diffraction/pbso4.py "$data" --out-dir pb-replay
-MATTERCU_GSASII_TESTDATA="$data" python -m pytest -q tests/test_diffraction_rietveld.py
+MATTERCU_GSASII_TESTDATA="$data" python -m pytest -q tests/test_diffraction_rietveld.py tests/test_diffraction_rietveld_native.py
 ```
 
 The [replay](../benchmarks/diffraction/pbso4.py) verifies the three input hashes and fits the primary model plus five site-occupancy variants. Read [measured results and reference values](../benchmarks/diffraction/README.md). Use `--occupancy-site O1` and a new directory to reproduce one rejected attempt from the CLI.

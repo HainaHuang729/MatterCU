@@ -1963,6 +1963,75 @@ class _PhaseCache:
     fixed_f2: np.ndarray | None
     fixed_po: np.ndarray | None
     fixed_tth_by_comp: tuple[tuple[np.ndarray, np.ndarray, np.ndarray], ...] | None
+    ref_lattice: np.ndarray | None = None
+    g_lo_cached: float = 0.0
+    g_hi_cached: float = 0.0
+    vary_cell_flag: bool = False
+
+
+def _effective_coord_bases(crystal: AsymmetricCrystal) -> tuple[np.ndarray, ...]:
+    """Project out global floating-origin gauge directions shared by all Wyckoff sites."""
+    gauge = crystal.floating_origin_basis().copy()
+    for site in crystal.sites:
+        if gauge.shape[1] == 0:
+            break
+        if site.coord_basis.shape[1] == 0:
+            gauge = np.empty((3, 0), dtype=float)
+            break
+        resid = gauge - site.coord_basis @ (site.coord_basis.T @ gauge)
+        _, sv, vt = np.linalg.svd(resid, full_matrices=True)
+        keep = np.ones(gauge.shape[1], dtype=bool)
+        keep[: len(sv)] = sv <= 1e-9
+        if np.any(keep):
+            gauge = gauge @ vt[keep].T
+            gauge, _ = np.linalg.qr(gauge)
+        else:
+            gauge = np.empty((3, 0), dtype=float)
+    if gauge.shape[1] == 0:
+        return tuple(site.coord_basis for site in crystal.sites)
+    # Because `gauge` lies in span(site.coord_basis) for every site, anchoring
+    # site 0 removes all shared global-translation gauge freedom cleanly.
+    bases: list[np.ndarray] = []
+    for idx, site in enumerate(crystal.sites):
+        b_s = site.coord_basis
+        if idx > 0 or b_s.shape[1] == 0:
+            bases.append(b_s)
+            continue
+        b_perp = b_s - gauge @ (gauge.T @ b_s)
+        u_perp, s_perp, _ = np.linalg.svd(b_perp, full_matrices=False)
+        eff = u_perp[:, s_perp > 1e-9].copy()
+        for col in range(eff.shape[1]):
+            vec = eff[:, col]
+            if vec[int(np.argmax(np.abs(vec)))] < 0.0:
+                eff[:, col] = -vec
+        eff.setflags(write=False)
+        bases.append(eff)
+    return tuple(bases)
+
+
+def _pack_eff_to_raw_dx(
+    crystal: AsymmetricCrystal,
+    eff_bases: Sequence[np.ndarray],
+    dx_eff: np.ndarray,
+) -> np.ndarray:
+    """Embed gauge-fixed site coordinate deltas back into raw Wyckoff coordinates."""
+    raw_parts: list[np.ndarray] = []
+    eff_off = 0
+    for site, eff_b in zip(crystal.sites, eff_bases):
+        raw_dof = site.coord_basis.shape[1]
+        eff_dof = eff_b.shape[1]
+        if raw_dof == 0:
+            eff_off += eff_dof
+            continue
+        if eff_dof == 0:
+            raw_parts.append(np.zeros(raw_dof, dtype=float))
+        else:
+            du_eff = dx_eff[eff_off : eff_off + eff_dof]
+            raw_parts.append(site.coord_basis.T @ (eff_b @ du_eff))
+        eff_off += eff_dof
+    if not raw_parts:
+        return np.empty(0, dtype=float)
+    return np.concatenate(raw_parts)
 
 
 def _cell_row_lattice(cell: np.ndarray) -> np.ndarray:
@@ -2001,13 +2070,36 @@ def _build_phase_cache(
     vary_u: bool,
     vary_occ: bool,
     vary_po: bool,
+    coord_bases_override: Sequence[np.ndarray] | None = None,
+    g_bounds: tuple[float, float] | None = None,
 ) -> _PhaseCache:
-    g_min, g_max, _ = _search_g_limits(x, instrument)
-    if vary_cell:
-        g_min = max(1e-4, g_min * 0.94)
-        g_max = min(3.99, g_max * 1.06)
     lattice = _cell_row_lattice(crystal.cell)
-    hkls, lengths = _friedel_pairs(lattice, g_min, g_max)
+    if g_bounds is not None:
+        g_lo, g_hi = float(g_bounds[0]), float(g_bounds[1])
+        hkls, lengths = _friedel_pairs(lattice, g_lo, g_hi)
+    else:
+        g_min_data, g_max_data, _ = _search_g_limits(x, instrument)
+        if vary_cell:
+            envelopes = ((0.82, 1.22), (0.90, 1.12), (0.94, 1.06), (1.0, 1.0))
+        else:
+            envelopes = ((1.0, 1.0),)
+        hkls = np.empty((0, 3), dtype=int)
+        lengths = np.empty(0, dtype=float)
+        g_lo, g_hi = g_min_data, g_max_data
+        for idx_env, (lo_mult, hi_mult) in enumerate(envelopes):
+            cand_lo = max(1e-4, g_min_data * lo_mult)
+            cand_hi = min(3.99, g_max_data * hi_mult)
+            try:
+                hkls, lengths = _friedel_pairs(lattice, cand_lo, cand_hi)
+                g_lo, g_hi = cand_lo, cand_hi
+                break
+            except ValueError as exc:
+                msg = str(exc)
+                if idx_env == len(envelopes) - 1 or (
+                    "Reciprocal search too large" not in msg
+                    and "Too many reflections" not in msg
+                ):
+                    raise
     if len(hkls) > 0:
         absent = np.asarray(crystal._spacegroup.operations().systematic_absences(hkls), dtype=bool)
         hkls = hkls[~absent]
@@ -2032,8 +2124,13 @@ def _build_phase_cache(
             atom_op_idx.append(op_i)
             fixed_frac_list.append(pos)
         initial_xyz.append(init_site.fract_xyz)
-        coord_bases.append(init_site.coord_basis)
-        dof = init_site.coord_basis.shape[1]
+        basis = (
+            init_site.coord_basis
+            if coord_bases_override is None
+            else coord_bases_override[s_idx]
+        )
+        coord_bases.append(basis)
+        dof = basis.shape[1]
         site_dof_slices.append((offset, offset + dof))
         offset += dof
 
@@ -2100,6 +2197,8 @@ def _build_phase_cache(
                                 comp_lines.append((tth, st, mg_w[valid] * w_comp))
                     fixed_tth_by_comp = tuple(comp_lines)
 
+    ref_lat = lattice.copy()
+    ref_lat.setflags(write=False)
     return _PhaseCache(
         name=name,
         hkls=hkls,
@@ -2123,7 +2222,70 @@ def _build_phase_cache(
         fixed_f2=fixed_f2,
         fixed_po=fixed_po,
         fixed_tth_by_comp=fixed_tth_by_comp,
+        ref_lattice=ref_lat,
+        g_lo_cached=float(g_lo),
+        g_hi_cached=float(g_hi),
+        vary_cell_flag=bool(vary_cell),
     )
+
+
+def _ensure_phase_cache(
+    caches: dict[str, _PhaseCache],
+    phase: str,
+    crystal: AsymmetricCrystal,
+    initial_crystal: AsymmetricCrystal,
+    x: np.ndarray,
+    trial_cell: np.ndarray,
+    trial_inst: InstrumentParams,
+    components: tuple[tuple[float, float], ...],
+    *,
+    po_axis: tuple[int, int, int] | None,
+    march_r: float,
+    vary_cell: bool,
+    vary_positions: bool,
+    vary_u: bool,
+    vary_occ: bool,
+    vary_po: bool,
+    coord_bases_override: Sequence[np.ndarray] | None = None,
+) -> tuple[_PhaseCache, tuple[float, float]]:
+    """Dynamically expand cached reflection envelope when a trial cell/zero exceeds it."""
+    cache = caches[phase]
+    g_req_min, g_req_max, _ = _search_g_limits(x, trial_inst)
+    if cache.vary_cell_flag and cache.ref_lattice is not None:
+        trial_lat = _cell_row_lattice(trial_cell)
+        t_mat = cache.ref_lattice.T @ np.linalg.inv(trial_lat).T
+        sv = np.linalg.svd(t_mat, compute_uv=False)
+        need_lo = g_req_min / max(float(sv[0]), 1e-12)
+        need_hi = g_req_max / max(float(sv[-1]), 1e-12)
+    else:
+        need_lo = g_req_min
+        need_hi = g_req_max
+    need_rebuild = (need_lo < cache.g_lo_cached and cache.g_lo_cached > 1e-4) or (
+        need_hi > cache.g_hi_cached and cache.g_hi_cached < 3.99
+    )
+    if not need_rebuild:
+        return cache, (g_req_min, g_req_max)
+    new_lo = max(1e-4, min(cache.g_lo_cached, need_lo * 0.96))
+    new_hi = min(3.99, max(cache.g_hi_cached, need_hi * 1.04))
+    rebuilt = _build_phase_cache(
+        phase,
+        crystal,
+        initial_crystal,
+        x,
+        trial_inst,
+        components,
+        po_axis=po_axis,
+        march_r=march_r,
+        vary_cell=vary_cell,
+        vary_positions=vary_positions,
+        vary_u=vary_u,
+        vary_occ=vary_occ,
+        vary_po=vary_po,
+        coord_bases_override=coord_bases_override,
+        g_bounds=(new_lo, new_hi),
+    )
+    caches[phase] = rebuilt
+    return rebuilt, (g_req_min, g_req_max)
 
 
 def _eval_phase_unit_profile(
@@ -2138,6 +2300,7 @@ def _eval_phase_unit_profile(
     u_isos: np.ndarray | None,
     occupancies: np.ndarray | None,
     recompute_po: bool,
+    g_window: tuple[float, float] | None = None,
 ) -> np.ndarray:
     """Evaluate unit-scale Bragg profile for one phase using cached arrays."""
     if len(cache.hkls) == 0:
@@ -2157,10 +2320,19 @@ def _eval_phase_unit_profile(
 
     if cache.fixed_lengths is not None:
         lengths = cache.fixed_lengths
+        hkls_use = cache.hkls
         lattice = None
     else:
         lattice = _cell_row_lattice(cell)
         lengths = np.linalg.norm(cache.hkls @ np.linalg.inv(lattice).T, axis=1)
+        if g_window is not None:
+            in_win = (lengths >= g_window[0]) & (lengths <= g_window[1])
+            if not np.any(in_win):
+                return np.zeros_like(x)
+            hkls_use = cache.hkls[in_win]
+            lengths = lengths[in_win]
+        else:
+            hkls_use = cache.hkls
 
     if cache.fixed_f2 is not None and dx_free is None and u_isos is None and occupancies is None:
         f2 = cache.fixed_f2
@@ -2197,7 +2369,7 @@ def _eval_phase_unit_profile(
                 rots = cache.ops_rot[cache.atom_site_op_idx]
                 trans = cache.ops_tran[cache.atom_site_op_idx]
                 frac = np.einsum("nij,nj->ni", rots, site_xyz[cache.atom_site_idx]) + trans
-            wave = np.exp(2j * math.pi * (cache.hkls @ frac.T))
+            wave = np.exp(2j * math.pi * (hkls_use @ frac.T))
         amp = np.abs(np.sum(weights * wave, axis=1))
         amp[amp <= 1e-12 * np.sum(np.abs(weights), axis=1)] = 0.0
         f2 = amp * amp
@@ -2206,7 +2378,7 @@ def _eval_phase_unit_profile(
         po = cache.fixed_po
     else:
         lat_po = lattice if lattice is not None else _cell_row_lattice(cell)
-        po = _march_dollase_factors(cache.hkls, lengths, lat_po, cache.po_axis, march_r)
+        po = _march_dollase_factors(hkls_use, lengths, lat_po, cache.po_axis, march_r)
 
     base_w = 2.0 * f2 * po
     keep = base_w > 0.0
@@ -2301,6 +2473,10 @@ def _normalize_cif_mapping(
             name = str(k).strip()
             if not name:
                 raise ValueError("Phase names must be non-empty strings")
+            if name in out:
+                raise ValueError(
+                    f"Duplicate phase name {name!r} after stripping whitespace"
+                )
             out[name] = Path(v)
         return out
     items = [Path(p) for p in cif]
@@ -2321,16 +2497,22 @@ def _resolve_instrument(
     *,
     wavelength: float | None,
     secondary_wavelength: float | None,
-    secondary_ratio: float,
+    secondary_ratio: float | None,
     polarization: float | None,
     azimuth_deg: float | None,
     out: Path,
     report: dict[str, Any],
 ) -> InstrumentParams:
+    sr: float | None = None
+    if secondary_ratio is not None:
+        sr = float(secondary_ratio)
+        if not math.isfinite(sr) or not 0.0 <= sr <= 1.0:
+            raise ValueError("secondary_ratio must be finite and lie in [0, 1]")
+
     if instrument is None:
         lam = 1.5406 if wavelength is None else float(wavelength)
         sec_wav = secondary_wavelength
-        sec_rat = float(secondary_ratio) if sec_wav is not None else 0.0
+        sec_rat = (0.5 if sr is None else sr) if sec_wav is not None else 0.0
         pol = 0.5 if polarization is None else float(polarization)
         az = 0.0 if azimuth_deg is None else float(azimuth_deg)
         return InstrumentParams(
@@ -2354,11 +2536,18 @@ def _resolve_instrument(
         base = read_instrument_params(target)
 
     sec_wav = base.secondary_wavelength if secondary_wavelength is None else secondary_wavelength
-    sec_rat = (
-        base.secondary_ratio
-        if secondary_wavelength is None
-        else float(secondary_ratio)
-    )
+    if sec_wav is None:
+        sec_rat = 0.0
+    elif sr is not None:
+        sec_rat = sr
+    elif secondary_wavelength is not None:
+        sec_rat = (
+            base.secondary_ratio
+            if base.secondary_wavelength is not None and base.secondary_ratio > 0.0
+            else 0.5
+        )
+    else:
+        sec_rat = base.secondary_ratio
     return InstrumentParams(
         wavelength=base.wavelength if wavelength is None else float(wavelength),
         secondary_wavelength=sec_wav,
@@ -2376,6 +2565,22 @@ def _resolve_instrument(
     )
 
 
+def _coerce_hkl_tuple(raw: Any, label: str) -> tuple[int, int, int]:
+    is_array = isinstance(raw, np.ndarray) and raw.shape == (3,)
+    if not is_array and (
+        isinstance(raw, (str, bytes)) or not isinstance(raw, Sequence) or len(raw) != 3
+    ):
+        raise ValueError(f"{label} must be a non-zero 3-vector of integers")
+    out: list[int] = []
+    for c in raw:
+        if isinstance(c, (bool, np.bool_)) or not isinstance(c, (int, np.integer)):
+            raise ValueError(f"{label} entries must be integers (got {c!r})")
+        out.append(int(c))
+    if all(c == 0 for c in out):
+        raise ValueError(f"{label} must be a non-zero 3-vector")
+    return (out[0], out[1], out[2])
+
+
 def _normalize_preferred_orientation(
     po: Mapping[str, tuple[int, int, int]] | tuple[int, int, int] | None,
     phase_names: list[str],
@@ -2387,19 +2592,13 @@ def _normalize_preferred_orientation(
         for k, v in po.items():
             if k not in phase_names:
                 raise ValueError(f"Unknown phase {k!r} in preferred_orientation")
-            vec = tuple(int(c) for c in v)
-            if len(vec) != 3 or all(c == 0 for c in vec):
-                raise ValueError(f"preferred_orientation axis for {k!r} must be a non-zero 3-vector")
-            out[k] = vec  # type: ignore[assignment]
+            out[k] = _coerce_hkl_tuple(v, f"preferred_orientation axis for {k!r}")
         return out
     if len(phase_names) != 1:
         raise ValueError(
             "Pass preferred_orientation as {phase_name: (h, k, l)} for multi-phase refinements"
         )
-    vec = tuple(int(c) for c in po)
-    if len(vec) != 3 or all(c == 0 for c in vec):
-        raise ValueError("preferred_orientation axis must be a non-zero 3-vector")
-    return {phase_names[0]: vec}  # type: ignore[assignment]
+    return {phase_names[0]: _coerce_hkl_tuple(po, "preferred_orientation axis")}
 
 
 def _normalize_occupancy_sites(
@@ -2429,6 +2628,11 @@ def _normalize_occupancy_sites(
             raise ValueError(f"Unknown phase {p!r} in occupancy_site")
         if lbl not in {s.label for s in crystals[p].sites}:
             raise ValueError(f"Unknown occupancy site {lbl!r} in phase {p!r}")
+        if sum(1 for s in crystals[p].sites if s.occupancy > 0.0) <= 1:
+            raise ValueError(
+                f"Cannot refine site occupancy on a single-site phase {p!r} "
+                "simultaneously with phase scale factor (collinear S * occ^2)"
+            )
     return out
 
 
@@ -2450,7 +2654,7 @@ def _compute_cov_from_jac(
     jac_norm = jac_phys / safe_norm[None, :]
     _, sv, vt = np.linalg.svd(jac_norm, full_matrices=False)
     sv_max = float(sv[0]) if len(sv) > 0 else 0.0
-    tol = 1e-10 * sv_max
+    tol = 1e-8 * sv_max
     active = sv > tol
     singular_count = int(np.count_nonzero(~active))
     inv_sv2 = np.where(active, 1.0 / np.where(active, sv * sv, 1.0), 0.0)
@@ -2473,6 +2677,8 @@ def _compute_cov_from_jac(
         else:
             strong = []
         warnings.append("singular_or_bound_parameter")
+    if any(abs(float(row[2])) >= 1.0 - 1e-6 for row in strong):
+        singular_count = max(singular_count, 1)
     return cov_phys, singular_count, strong, warnings
 
 
@@ -2510,30 +2716,80 @@ def _hill_howard_qpa(
     phase_names: list[str],
     crystals: Mapping[str, AsymmetricCrystal],
     scales: np.ndarray,
-    cov_scales: np.ndarray | None,
+    cov_matrix: np.ndarray | None,
+    *,
+    scale_indices: Mapping[str, int] | None = None,
+    cell_var_indices: Mapping[str, Sequence[int]] | None = None,
+    occ_var_indices: Mapping[str, tuple[int, int]] | None = None,
 ) -> tuple[dict[str, float], dict[str, float]]:
+    """Compute Hill-Howard (ZMV) weight fractions and full-covariance SDs."""
     gemmi = _require_gemmi()
-    mvs = np.empty(len(phase_names), dtype=float)
+    n_phases = len(phase_names)
+    masses = np.empty(n_phases, dtype=float)
+    vols = np.empty(n_phases, dtype=float)
     for i, p in enumerate(phase_names):
         crys = crystals[p]
-        vol = float(gemmi.UnitCell(*crys.cell.tolist()).volume)
-        mvs[i] = crys.cell_mass_amu() * vol
+        vols[i] = float(gemmi.UnitCell(*crys.cell.tolist()).volume)
+        masses[i] = crys.cell_mass_amu()
+    mvs = masses * vols
     qs = scales * mvs
     total_q = float(np.sum(qs))
     if not math.isfinite(total_q) or total_q <= 0.0:
         raise ValueError("Invalid Hill-Howard ZMV scale product")
     w_vec = qs / total_q
     weight_fractions = {p: float(w_vec[i]) for i, p in enumerate(phase_names)}
-    if len(phase_names) == 1 or cov_scales is None:
+    if n_phases == 1 or cov_matrix is None:
         return weight_fractions, {p: 0.0 for p in phase_names}
-    cov_arr = np.asarray(cov_scales, dtype=float)
-    if cov_arr.shape != (len(phase_names), len(phase_names)) or not np.all(
+
+    cov_arr = np.asarray(cov_matrix, dtype=float)
+    if cov_arr.ndim != 2 or cov_arr.shape[0] != cov_arr.shape[1] or not np.all(
         np.isfinite(cov_arr)
     ):
-        raise ValueError("Nonfinite or malformed scale covariance matrix")
-    sds: dict[str, float] = {}
+        raise ValueError("Nonfinite or malformed covariance matrix")
+
+    if scale_indices is None:
+        if cov_arr.shape != (n_phases, n_phases):
+            raise ValueError("Nonfinite or malformed scale covariance matrix")
+        sds: dict[str, float] = {}
+        for i, p in enumerate(phase_names):
+            grad = (mvs / total_q) * (
+                (np.arange(n_phases) == i).astype(float) - w_vec[i]
+            )
+            var = float(grad @ cov_arr @ grad)
+            if not math.isfinite(var) or var < -1e-18:
+                raise ValueError(f"Invalid weight-fraction variance for phase {p!r}: {var}")
+            sds[p] = math.sqrt(max(var, 0.0))
+        return weight_fractions, sds
+
+    n_vars = cov_arr.shape[0]
+    dq = np.zeros((n_phases, n_vars), dtype=float)
     for i, p in enumerate(phase_names):
-        grad = (mvs / total_q) * ((np.arange(len(phase_names)) == i).astype(float) - w_vec[i])
+        dq[i, int(scale_indices[p])] += mvs[i]
+        crys = crystals[p]
+        if cell_var_indices and p in cell_var_indices:
+            c_vals = crys.free_cell_values()
+            for k, v_idx in enumerate(cell_var_indices[p]):
+                h = max(1e-6 * abs(float(c_vals[k])), 1e-6)
+                c_plus = c_vals.copy()
+                c_minus = c_vals.copy()
+                c_plus[k] += h
+                c_minus[k] -= h
+                v_plus = float(gemmi.UnitCell(*crys._full_cell_from_free(c_plus).tolist()).volume)
+                v_minus = float(
+                    gemmi.UnitCell(*crys._full_cell_from_free(c_minus).tolist()).volume
+                )
+                dvol = (v_plus - v_minus) / (2.0 * h)
+                dq[i, int(v_idx)] += float(scales[i]) * masses[i] * dvol
+        if occ_var_indices and p in occ_var_indices:
+            v_idx, s_idx = occ_var_indices[p]
+            site = crys.sites[s_idx]
+            elem_weight = float(gemmi.Element(site.element).weight)
+            dq[i, int(v_idx)] += float(scales[i]) * vols[i] * site.multiplicity * elem_weight
+
+    dq_total = np.sum(dq, axis=0)
+    sds = {}
+    for i, p in enumerate(phase_names):
+        grad = (dq[i] - w_vec[i] * dq_total) / total_q
         var = float(grad @ cov_arr @ grad)
         if not math.isfinite(var) or var < -1e-18:
             raise ValueError(f"Invalid weight-fraction variance for phase {p!r}: {var}")
@@ -2601,9 +2857,36 @@ def _write_fit_and_cifs(
     written: dict[str, str] = {}
     for p, crys in crystals.items():
         fname = _allocate_unique_filename(f"refined_{_safe_filename_stem(p)}.cif", used)
-        (out / fname).write_text(crys.to_cif_string(), encoding="utf-8")
+        (out / fname).write_text(
+            crys.to_cif_string(data_category="unverified_prediction"),
+            encoding="utf-8",
+        )
         written[p] = fname
     return written
+
+
+def _eval_fresh_uncached(
+    phase_names: list[str],
+    crystals: Mapping[str, AsymmetricCrystal],
+    scales: np.ndarray,
+    bg_coeffs: np.ndarray,
+    bg_basis: np.ndarray,
+    x: np.ndarray,
+    instrument: InstrumentParams,
+    po_axes: Mapping[str, tuple[int, int, int]],
+    march_r: Mapping[str, float],
+) -> tuple[np.ndarray, np.ndarray]:
+    """Independent cache-free forward evaluation using simulate_rietveld_pattern."""
+    y_bg = bg_basis @ bg_coeffs if bg_basis.shape[1] > 0 else np.zeros_like(x)
+    sim = simulate_rietveld_pattern(
+        {p: crystals[p] for p in phase_names},
+        x,
+        instrument,
+        scale={p: float(scales[i]) for i, p in enumerate(phase_names)},
+        preferred_orientation={p: po_axes[p] for p in phase_names if p in po_axes},
+        march_r={p: float(march_r.get(p, 1.0)) for p in phase_names},
+    )
+    return sim.intensity + y_bg, y_bg
 
 
 def _eval_model_components(
@@ -2847,7 +3130,7 @@ def refine_rietveld_native(
     background_degree: int = 6,
     wavelength: float | None = None,
     secondary_wavelength: float | None = None,
-    secondary_ratio: float = 0.5,
+    secondary_ratio: float | None = None,
     polarization: float | None = None,
     azimuth_deg: float | None = None,
     rollback_on_reject: bool = False,
@@ -2874,6 +3157,7 @@ def refine_rietveld_native(
     do_le_bail = bool(prescale_cell) if le_bail_prealign is None else bool(le_bail_prealign)
     cif_map = _normalize_cif_mapping(cif)
     phase_names = list(cif_map.keys())
+    po_axes = _normalize_preferred_orientation(preferred_orientation, phase_names)
 
     out = Path(out_dir).resolve()
     out.mkdir(parents=True, exist_ok=False)
@@ -2881,11 +3165,11 @@ def refine_rietveld_native(
         "two_theta_range": limits,
         "refine_shift": bool(refine_shift),
         "preferred_orientation": None
-        if preferred_orientation is None
+        if not po_axes
         else (
-            {k: list(v) for k, v in preferred_orientation.items()}
+            {k: [int(c) for c in v] for k, v in po_axes.items()}
             if isinstance(preferred_orientation, Mapping)
-            else list(preferred_orientation)
+            else [int(c) for c in po_axes[phase_names[0]]]
         ),
         "occupancy_site": (
             dict(occupancy_site)
@@ -2992,14 +3276,33 @@ def refine_rietveld_native(
             sigma = obs.sigma if obs.sigma is not None else np.sqrt(np.maximum(y_obs, 1.0))
         if not np.all(np.isfinite(sigma)) or np.any(sigma <= 0.0):
             raise ValueError("Pattern uncertainties must be finite and positive")
+        if len(x) < 2 or not np.all(np.isfinite(y_obs)):
+            raise ValueError(
+                "Observed pattern has zero, nonpositive, or constant signal; cannot run Rietveld refinement"
+            )
         inv_sig = 1.0 / sigma
         weights = inv_sig * inv_sig
-        report["limits_deg"] = [float(x[0]), float(x[-1])]
+        denom_w0 = float(np.sum(weights * y_obs * y_obs))
+        if (
+            not math.isfinite(denom_w0)
+            or denom_w0 <= 0.0
+            or np.all(y_obs <= 0.0)
+            or float(np.ptp(y_obs)) <= 0.0
+        ):
+            raise ValueError(
+                "Observed pattern has zero, nonpositive, or constant signal; cannot run Rietveld refinement"
+            )
+        tth_lo = float(x[0])
+        tth_hi = float(x[-1])
+        t0_prof = math.tan(math.radians(0.5 * tth_lo))
+        t1_prof = math.tan(math.radians(0.5 * tth_hi))
+        report["limits_deg"] = [tth_lo, tth_hi]
         report["points"] = int(len(x))
 
         # Load asymmetric crystal models
         initial_crystals: dict[str, AsymmetricCrystal] = {}
         initial_snaps: dict[str, dict[str, Any]] = {}
+        eff_bases: dict[str, tuple[np.ndarray, ...]] = {}
         for p in phase_names:
             crys = AsymmetricCrystal.from_cif(copied_cifs[p])
             cif_inputs_meta[p]["data_category"] = crys.data_category
@@ -3007,8 +3310,8 @@ def refine_rietveld_native(
             _check_structure(snap, snap)
             initial_crystals[p] = crys
             initial_snaps[p] = snap
+            eff_bases[p] = _effective_coord_bases(crys)
 
-        po_axes = _normalize_preferred_orientation(preferred_orientation, phase_names)
         occ_targets = _normalize_occupancy_sites(occupancy_site, phase_names, initial_crystals)
         n_bg = background_degree + 1
         bg_basis = _chebyshev_basis(x, n_bg)
@@ -3027,29 +3330,33 @@ def refine_rietveld_native(
         cur_scales = np.ones(len(phase_names), dtype=float)
         cur_bg = np.zeros(n_bg, dtype=float)
         cur_march_r: dict[str, float] = {p: 1.0 for p in po_axes}
+        eff_dof_counts = {p: sum(b.shape[1] for b in eff_bases[p]) for p in phase_names}
         cur_dx_free: dict[str, np.ndarray] = {
-            p: np.zeros(initial_crystals[p].free_coord_count(), dtype=float) for p in phase_names
+            p: np.zeros(eff_dof_counts[p], dtype=float) for p in phase_names
         }
         cur_cell_estimates: dict[str, dict[str, Any]] = {}
-        cur_cov_scales: np.ndarray | None = None
+        cur_cov_phys: np.ndarray | None = None
+        cur_scale_indices: dict[str, int] = {}
+        cur_cell_var_indices: dict[str, list[int]] = {}
+        cur_occ_var_indices: dict[str, tuple[int, int]] = {}
         cur_warnings: list[str] = []
+        accepted_stages: set[str] = set()
         last_rwp: float | None = None
         any_rolled_back = False
         positions_rejected = False
         po_rejected = False
 
         max_nfev = max(80, 35 * cycles)
-        total_free_coords = sum(initial_crystals[p].free_coord_count() for p in phase_names)
+        total_free_coords = sum(eff_dof_counts[p] for p in phase_names)
 
         for i, name in enumerate(sequence):
             stage: dict[str, Any] = {"name": name, "accepted": False}
             report["stages"].append(stage)
             try:
                 if name == "initial":
-                    y_calc, y_bg = _eval_model_components(
+                    y_calc, y_bg = _eval_fresh_uncached(
                         phase_names,
                         cur_crystals,
-                        initial_crystals,
                         cur_scales,
                         cur_bg,
                         bg_basis,
@@ -3074,6 +3381,7 @@ def refine_rietveld_native(
                     stage.update(_diagnostics(table))
                     report["refined_cifs"] = _write_fit_and_cifs(out, table, cur_crystals)
                     stage["accepted"] = True
+                    accepted_stages.add(name)
                     last_rwp = rwp
                     report.update(
                         last_accepted=f"{i:02d}_{name}",
@@ -3140,6 +3448,7 @@ def refine_rietveld_native(
                         vary_u=vary_u,
                         vary_occ=vary_occ,
                         vary_po=vary_po,
+                        coord_bases_override=eff_bases[p],
                     )
                     for p in phase_names
                 }
@@ -3162,6 +3471,8 @@ def refine_rietveld_native(
                 ]
                 lin_scales, lin_bg, lin_calc = _solve_scales_and_bg(init_units, bg_basis, y_obs, sigma)
 
+                scale_var_indices = {p: j for j, p in enumerate(phase_names)}
+                occ_indices: dict[str, tuple[int, int]] = {}
                 if name == "scale_background":
                     var_names = [f"{p}::Scale" for p in phase_names] + [
                         f"Bg::{k}" for k in range(n_bg)
@@ -3187,7 +3498,27 @@ def refine_rietveld_native(
                     trial_dx = {p: arr.copy() for p, arr in cur_dx_free.items()}
                     cell_var_indices: dict[str, list[int]] = {}
                     converged = True
-                    trial_cov_scales = cov_phys[: len(phase_names), : len(phase_names)]
+                    y_calc_fresh, y_bg_fresh = _eval_fresh_uncached(
+                        phase_names,
+                        trial_crystals,
+                        trial_scales,
+                        trial_bg,
+                        bg_basis,
+                        x,
+                        trial_inst,
+                        po_axes,
+                        trial_march_r,
+                    )
+                    denom_cmp = max(
+                        float(np.linalg.norm(y_calc_fresh)), float(np.linalg.norm(y_obs)), 1.0
+                    )
+                    rel_diff = float(np.linalg.norm(y_calc - y_calc_fresh)) / denom_cmp
+                    if rel_diff > 1e-4:
+                        raise ValueError(
+                            f"Cached and fresh forward evaluations disagree (rel_diff={rel_diff:.2e}) in stage {name!r}"
+                        )
+                    y_calc = y_calc_fresh
+                    y_bg = y_bg_fresh
                 else:
                     # Pack dimensionless parameter vector u = p / param_scales
                     var_names = []
@@ -3234,16 +3565,22 @@ def refine_rietveld_native(
                             if fname in _LENGTH_NAMES:
                                 lo_b = max(0.5, 0.85 * float(val0))
                                 hi_b = 1.15 * float(val0)
+                            elif is_rhomb:
+                                lo_b = max(1e-4, min(10.0, 0.5 * min(float(val0), float(val))))
+                                hi_b = min(
+                                    119.9999,
+                                    max(119.0, 0.5 * (max(float(val0), float(val)) + 120.0)),
+                                )
                             else:
-                                lo_b = 10.0 if is_rhomb else 30.0
-                                hi_b = 119.0 if is_rhomb else 150.0
+                                lo_b = 30.0
+                                hi_b = 150.0
                             p0_list.append(float(np.clip(val, lo_b + 1e-6, hi_b - 1e-6)))
                             lb_list.append(lo_b)
                             ub_list.append(hi_b)
                             scale_factors.append(1.0)
                         cell_var_indices[p] = idxs
 
-                    # 4. Shift & TCH profile
+                    # 4. Shift & strictly-positive Bernstein TCH profile
                     shift_idx: int | None = None
                     prof_idx: int | None = None
                     if vary_shift:
@@ -3256,10 +3593,21 @@ def refine_rietveld_native(
                         scale_factors.append(1.0)
                     if vary_profile:
                         prof_idx = len(p0_list)
+                        b0, alpha, b2 = _uvw_to_bernstein(
+                            stage_inst.u_deg2,
+                            stage_inst.v_deg2,
+                            stage_inst.w_deg2,
+                            t0_prof,
+                            t1_prof,
+                            p_deg2=stage_inst.p_deg2,
+                            min_hg2=_MIN_HG2_DEFAULT,
+                        )
+                        b_hi = max(100.0, 2.0 * b0, 2.0 * b2)
+                        alpha_hi = max(200.0, 2.0 * alpha)
                         for pname, val, lo_b, hi_b in (
-                            ("Inst::U", stage_inst.u_deg2, 0.0, 5.0),
-                            ("Inst::V", stage_inst.v_deg2, -2.0, 2.0),
-                            ("Inst::W", stage_inst.w_deg2, 1e-6, 5.0),
+                            ("Inst::b0_hg2", b0, _MIN_HG2_DEFAULT, b_hi),
+                            ("Inst::alpha_hg2", alpha, -0.98, alpha_hi),
+                            ("Inst::b2_hg2", b2, _MIN_HG2_DEFAULT, b_hi),
                             ("Inst::X", stage_inst.x_deg, 0.0, 2.0),
                             ("Inst::Y", stage_inst.y_deg, 0.0, 2.0),
                         ):
@@ -3281,11 +3629,11 @@ def refine_rietveld_native(
                                 ub_list.append(3.0)
                                 scale_factors.append(1.0)
 
-                    # 6. Wyckoff-projected positions (measured relative to initial x0)
+                    # 6. Gauge-fixed Wyckoff-projected positions (relative to initial x0)
                     pos_slices: dict[str, tuple[int, int]] = {}
                     if vary_positions:
                         for p in phase_names:
-                            dof = initial_crystals[p].free_coord_count()
+                            dof = eff_dof_counts[p]
                             if dof == 0:
                                 continue
                             s_lo = len(p0_list)
@@ -3312,7 +3660,6 @@ def refine_rietveld_native(
                             u_slices[p] = (s_lo, len(p0_list))
 
                     # 8. Target occupancy (per requested site, holding U_iso fixed)
-                    occ_indices: dict[str, tuple[int, int]] = {}
                     if vary_occ:
                         for p, target_lbl in occ_targets.items():
                             s_idx = next(
@@ -3366,8 +3713,17 @@ def refine_rietveld_native(
                             )
                         z_val = float(phys[shift_idx]) if shift_idx is not None else stage_inst.zero_deg
                         if prof_idx is not None:
-                            u_v, v_v, w_v, x_v, y_v = (
+                            b0_v, alpha_v, b2_v, x_v, y_v = (
                                 float(val) for val in phys[prof_idx : prof_idx + 5]
+                            )
+                            u_v, v_v, w_v = _bernstein_to_uvw(
+                                b0_v,
+                                alpha_v,
+                                b2_v,
+                                t0_prof,
+                                t1_prof,
+                                p_deg2=stage_inst.p_deg2,
+                                min_hg2=_MIN_HG2_DEFAULT,
                             )
                         else:
                             u_v = stage_inst.u_deg2
@@ -3421,8 +3777,26 @@ def refine_rietveld_native(
                         y_bg_val = bg_basis @ bg_c if n_bg > 0 else np.zeros_like(x)
                         y_br = np.zeros_like(x)
                         for j, p in enumerate(phase_names):
+                            p_cache, g_win = _ensure_phase_cache(
+                                caches,
+                                p,
+                                stage_crystals[p],
+                                initial_crystals[p],
+                                x,
+                                cell_vecs[p],
+                                t_inst,
+                                components,
+                                po_axis=po_axes.get(p),
+                                march_r=t_po.get(p, 1.0),
+                                vary_cell=vary_cell,
+                                vary_positions=vary_positions,
+                                vary_u=vary_u,
+                                vary_occ=vary_occ,
+                                vary_po=vary_po,
+                                coord_bases_override=eff_bases[p],
+                            )
                             y_br += float(sc[j]) * _eval_phase_unit_profile(
-                                caches[p],
+                                p_cache,
                                 x,
                                 cell_vecs[p],
                                 t_inst,
@@ -3432,6 +3806,7 @@ def refine_rietveld_native(
                                 u_isos=None if t_u is None else t_u[p],
                                 occupancies=None if t_occ is None else t_occ[p],
                                 recompute_po=vary_po,
+                                g_window=g_win,
                             )
                         return y_br + y_bg_val, y_bg_val
 
@@ -3444,75 +3819,146 @@ def refine_rietveld_native(
                             return np.full_like(y_obs, 1e6)
                         return (yc - y_obs) * inv_sig
 
-                    opt = least_squares(
-                        _residual,
-                        p0,
-                        bounds=(lb, ub),
-                        method="trf",
-                        x_scale="jac",
-                        ftol=1e-8,
-                        xtol=1e-8,
-                        gtol=1e-8,
-                        max_nfev=max_nfev,
-                    )
-                    converged = bool(opt.success)
-                    (
-                        trial_scales,
-                        trial_bg,
-                        cell_vecs,
-                        trial_inst,
-                        trial_march_r,
-                        trial_dx,
-                        trial_u,
-                        trial_occ,
-                    ) = _unpack_state(opt.x)
-                    y_calc, y_bg = _eval_y(opt.x)
+                    def _build_trial_crystals(opt_x: np.ndarray, t_dx, t_u, t_occ):
+                        built: dict[str, AsymmetricCrystal] = {}
+                        for p in phase_names:
+                            c_free = (opt_x * pf)[cell_var_indices[p]]
+                            c_updated = stage_crystals[p].with_cell_params(c_free)
+                            dx_arg = t_dx[p] if vary_positions else None
+                            u_arg = None if t_u is None else t_u[p]
+                            occ_arg = None if t_occ is None else t_occ[p]
+                            if dx_arg is not None or u_arg is not None or occ_arg is not None:
+                                base_c = AsymmetricCrystal(
+                                    cell=c_updated.cell,
+                                    sites=initial_crystals[p].sites,
+                                    space_group_hm=c_updated.space_group_hm,
+                                    space_group_number=c_updated.space_group_number,
+                                    crystal_system=c_updated.crystal_system,
+                                    name=c_updated.name,
+                                    data_category=c_updated.data_category,
+                                    _spacegroup=c_updated._spacegroup,
+                                    _ops=c_updated._ops,
+                                    _free_names=c_updated._free_names,
+                                    _cell_map=c_updated._cell_map,
+                                )
+                                dx_raw = _pack_eff_to_raw_dx(
+                                    initial_crystals[p], eff_bases[p], t_dx[p]
+                                )
+                                c_updated = base_c.with_site_updates(
+                                    dx_free=dx_raw,
+                                    u_isos=(
+                                        [s.u_iso for s in stage_crystals[p].sites]
+                                        if u_arg is None
+                                        else u_arg
+                                    ),
+                                    occupancies=(
+                                        [s.occupancy for s in stage_crystals[p].sites]
+                                        if occ_arg is None
+                                        else occ_arg
+                                    ),
+                                )
+                            built[p] = c_updated
+                        return built
+
+                    opt = None
+                    y_calc = np.zeros_like(y_obs)
+                    y_bg = np.zeros_like(y_obs)
+                    y_calc_fresh = np.zeros_like(y_obs)
+                    y_bg_fresh = np.zeros_like(y_obs)
+                    trial_crystals = {}
+                    trial_inst = stage_inst
+                    trial_scales = lin_scales
+                    trial_bg = lin_bg
+                    trial_march_r = dict(cur_march_r)
+                    trial_dx = {p: arr.copy() for p, arr in cur_dx_free.items()}
+                    converged = False
+                    rel_diff = float("inf")
+                    p_start = p0
+                    for attempt in range(2):
+                        opt = least_squares(
+                            _residual,
+                            p_start,
+                            bounds=(lb, ub),
+                            method="trf",
+                            x_scale="jac",
+                            ftol=1e-8,
+                            xtol=1e-8,
+                            gtol=1e-8,
+                            max_nfev=max_nfev,
+                        )
+                        converged = bool(opt.success)
+                        (
+                            trial_scales,
+                            trial_bg,
+                            _,
+                            trial_inst,
+                            trial_march_r,
+                            trial_dx,
+                            trial_u,
+                            trial_occ,
+                        ) = _unpack_state(opt.x)
+                        y_calc, y_bg = _eval_y(opt.x)
+                        trial_crystals = _build_trial_crystals(
+                            opt.x, trial_dx, trial_u, trial_occ
+                        )
+                        y_calc_fresh, y_bg_fresh = _eval_fresh_uncached(
+                            phase_names,
+                            trial_crystals,
+                            trial_scales,
+                            trial_bg,
+                            bg_basis,
+                            x,
+                            trial_inst,
+                            po_axes,
+                            trial_march_r,
+                        )
+                        denom_cmp = max(
+                            float(np.linalg.norm(y_calc_fresh)),
+                            float(np.linalg.norm(y_obs)),
+                            1.0,
+                        )
+                        rel_diff = float(np.linalg.norm(y_calc - y_calc_fresh)) / denom_cmp
+                        if rel_diff <= 1e-4:
+                            break
+                        if attempt == 0:
+                            # Rebuild caches around the trial state with expanded bounds and re-run once.
+                            g_t_min, g_t_max, _ = _search_g_limits(x, trial_inst)
+                            for p in phase_names:
+                                cur_c = caches[p]
+                                exp_lo = max(1e-4, min(cur_c.g_lo_cached, g_t_min * 0.80))
+                                exp_hi = min(3.99, max(cur_c.g_hi_cached, g_t_max * 1.25))
+                                caches[p] = _build_phase_cache(
+                                    p,
+                                    trial_crystals[p],
+                                    initial_crystals[p],
+                                    x,
+                                    trial_inst,
+                                    components,
+                                    po_axis=po_axes.get(p),
+                                    march_r=trial_march_r.get(p, 1.0),
+                                    vary_cell=vary_cell,
+                                    vary_positions=vary_positions,
+                                    vary_u=vary_u,
+                                    vary_occ=vary_occ,
+                                    vary_po=vary_po,
+                                    coord_bases_override=eff_bases[p],
+                                    g_bounds=(exp_lo, exp_hi),
+                                )
+                            p_start = opt.x
+                        else:
+                            raise ValueError(
+                                f"Cached and fresh forward evaluations disagree (rel_diff={rel_diff:.2e}) in stage {name!r}"
+                            )
+                    assert opt is not None
+                    y_calc = y_calc_fresh
+                    y_bg = y_bg_fresh
                     r_w = (y_calc - y_obs) * inv_sig
                     jac_phys = opt.jac / pf[None, :]
                     cov_phys, singular_count, strong, cov_warns = _compute_cov_from_jac(
                         jac_phys, r_w, len(x), n_vars, var_names
                     )
-                    trial_cov_scales = cov_phys[:n_phases, :n_phases]
 
-                    # Materialize validated AsymmetricCrystal objects
-                    trial_crystals = {}
-                    for p in phase_names:
-                        c_free = (opt.x * pf)[cell_var_indices[p]]
-                        c_updated = stage_crystals[p].with_cell_params(c_free)
-                        dx_arg = trial_dx[p] if vary_positions else None
-                        u_arg = None if trial_u is None else trial_u[p]
-                        occ_arg = None if trial_occ is None else trial_occ[p]
-                        if dx_arg is not None or u_arg is not None or occ_arg is not None:
-                            # Apply coordinates relative to initial x0 to preserve exact bound semantics.
-                            base_c = AsymmetricCrystal(
-                                cell=c_updated.cell,
-                                sites=initial_crystals[p].sites,
-                                space_group_hm=c_updated.space_group_hm,
-                                space_group_number=c_updated.space_group_number,
-                                crystal_system=c_updated.crystal_system,
-                                name=c_updated.name,
-                                data_category=c_updated.data_category,
-                                _spacegroup=c_updated._spacegroup,
-                                _ops=c_updated._ops,
-                                _free_names=c_updated._free_names,
-                                _cell_map=c_updated._cell_map,
-                            )
-                            c_updated = base_c.with_site_updates(
-                                dx_free=trial_dx[p],
-                                u_isos=(
-                                    [s.u_iso for s in stage_crystals[p].sites]
-                                    if u_arg is None
-                                    else u_arg
-                                ),
-                                occupancies=(
-                                    [s.occupancy for s in stage_crystals[p].sites]
-                                    if occ_arg is None
-                                    else occ_arg
-                                ),
-                            )
-                        trial_crystals[p] = c_updated
-
-                # Evaluate metrics and structural invariants FIRST so physical violations win
+                # Evaluate metrics, positivity, Bragg signal, and structural invariants FIRST
                 rwp, rp, gof = _fit_metrics(y_obs, y_calc, sigma, n_vars)
                 snaps = {p: trial_crystals[p].snapshot_dict() for p in phase_names}
                 stage.update(
@@ -3529,6 +3975,20 @@ def refine_rietveld_native(
                 )
                 for p in phase_names:
                     _check_structure(snaps[p], initial_snaps[p])
+                _validate_profile_positivity(
+                    trial_inst.u_deg2,
+                    trial_inst.v_deg2,
+                    trial_inst.w_deg2,
+                    trial_inst.x_deg,
+                    trial_inst.y_deg,
+                    tth_lo,
+                    tth_hi,
+                    p_deg2=trial_inst.p_deg2,
+                    min_hg2=_MIN_HG2_DEFAULT,
+                )
+                max_bragg = float(np.max(y_calc - y_bg))
+                if max_bragg <= 1e-9 * max(float(np.max(np.abs(y_obs))), 1.0):
+                    raise ValueError("No meaningful Bragg signal fitted above background")
 
                 if not math.isfinite(rwp) or rwp < 0.0 or not math.isfinite(gof):
                     raise ValueError("Invalid residual or goodness of fit")
@@ -3536,12 +3996,7 @@ def refine_rietveld_native(
                     raise ValueError("Nonpositive or nonfinite phase scale")
                 if not converged:
                     raise ValueError(f"Refinement stage {name!r} did not converge")
-                if singular_count > 0 and name in {
-                    "scale_background",
-                    "cell",
-                    "profile",
-                    "preferred_orientation",
-                }:
+                if singular_count > 0:
                     raise ValueError(f"Normal matrix is singular in stage {name!r}")
                 if last_rwp is not None and rwp > last_rwp + 0.5:
                     raise ValueError(
@@ -3553,8 +4008,6 @@ def refine_rietveld_native(
                 stage_warnings = list(dict.fromkeys([*diag["warnings"], *cov_warns]))
                 if strong:
                     stage_warnings.append("strong_parameter_correlation")
-                if singular_count > 0:
-                    stage_warnings.append("singular_normal_matrix")
                 _, _, clipped = _tch_fwhm_eta(x, trial_inst)
                 if bool(np.any(clipped)):
                     stage_warnings.append("gaussian_fwhm_clipped_at_floor")
@@ -3580,11 +4033,15 @@ def refine_rietveld_native(
                 cur_bg = trial_bg
                 cur_march_r = trial_march_r
                 cur_dx_free = trial_dx
-                cur_cov_scales = trial_cov_scales
+                cur_cov_phys = cov_phys
+                cur_scale_indices = scale_var_indices
+                cur_cell_var_indices = cell_var_indices
+                cur_occ_var_indices = occ_indices
                 cur_warnings = stage_warnings
                 last_rwp = rwp
                 report["refined_cifs"] = _write_fit_and_cifs(out, table, cur_crystals)
                 stage["accepted"] = True
+                accepted_stages.add(name)
                 report.update(
                     last_accepted=f"{i:02d}_{name}",
                     rwp_percent=rwp,
@@ -3599,7 +4056,7 @@ def refine_rietveld_native(
                 reason = f"{type(exc).__name__}: {exc}"
                 stage["accepted"] = False
                 stage["reason"] = reason
-                if not rollback_on_reject:
+                if not rollback_on_reject or name in {"scale_background", "cell"}:
                     report.update(
                         status="incomplete" if report.get("last_accepted") else "failed",
                         error=reason,
@@ -3616,8 +4073,16 @@ def refine_rietveld_native(
                 _write_summary(out, report)
 
         # Finalize report from last accepted state
-        if cur_cell_estimates:
-            wf, wfsd = _hill_howard_qpa(phase_names, cur_crystals, cur_scales, cur_cov_scales)
+        if cur_cell_estimates and {"scale_background", "cell"}.issubset(accepted_stages):
+            wf, wfsd = _hill_howard_qpa(
+                phase_names,
+                cur_crystals,
+                cur_scales,
+                cur_cov_phys,
+                scale_indices=cur_scale_indices,
+                cell_var_indices=cur_cell_var_indices,
+                occ_var_indices=cur_occ_var_indices,
+            )
             final_warnings = list(cur_warnings)
             if any_rolled_back and "stage_rolled_back" not in final_warnings:
                 final_warnings.append("stage_rolled_back")
@@ -3626,6 +4091,7 @@ def refine_rietveld_native(
                 cell_estimates=cur_cell_estimates,
                 weight_fractions=wf,
                 weight_fraction_sd=wfsd,
+                weight_fraction_sd_method="full_covariance_propagation",
                 densities_g_cm3={p: float(cur_crystals[p].density_g_cm3()) for p in phase_names},
                 scales={p: float(cur_scales[j]) for j, p in enumerate(phase_names)},
                 warnings=final_warnings,
