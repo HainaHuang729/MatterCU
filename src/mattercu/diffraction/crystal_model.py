@@ -132,8 +132,7 @@ def _detect_monoclinic_unique_axis(
     for idx, name in enumerate(("a", "b", "c")):
         unit = eye[:, idx]
         if non_trivial and all(
-            np.allclose(rot @ unit, unit, atol=1e-9)
-            or np.allclose(rot @ unit, -unit, atol=1e-9)
+            np.allclose(np.linalg.det(rot) * (rot @ unit), unit, atol=1e-9)
             for rot in non_trivial
         ):
             candidates.append(name)

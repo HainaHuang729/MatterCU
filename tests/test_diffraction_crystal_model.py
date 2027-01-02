@@ -637,3 +637,40 @@ def test_validation_rejects_aniso_and_invalid_inputs(tmp_path: Path) -> None:
         rhomb.with_site_updates(u_isos=[-0.001])
     with pytest.raises(ValueError):
         rhomb.with_site_updates(occupancies=[1.2])
+
+
+def test_monoclinic_unique_axis_fallback_2fold_and_mirror() -> None:
+    import gemmi
+
+    from mattercu.diffraction.crystal_model import (
+        _detect_monoclinic_unique_axis,
+        _extract_ops,
+    )
+
+    class _BlankAxisSpaceGroup:
+        def __init__(self, sg: gemmi.SpaceGroup) -> None:
+            self._sg = sg
+
+        def monoclinic_unique_axis(self) -> str:
+            return ""
+
+        def xhm(self) -> str:
+            return self._sg.xhm()
+
+    cases = [
+        ("P 21 1 1", "a"),
+        ("P 1 21 1", "b"),
+        ("P 1 1 21", "c"),
+        ("P m 1 1", "a"),
+        ("P 1 m 1", "b"),
+        ("P 1 1 m", "c"),
+        ("P 2/m 1 1", "a"),
+        ("P 1 2/m 1", "b"),
+        ("P 1 1 2/m", "c"),
+    ]
+    for name, expected_axis in cases:
+        sg = gemmi.find_spacegroup_by_name(name)
+        assert sg is not None, name
+        ops = _extract_ops(sg)
+        assert _detect_monoclinic_unique_axis(_BlankAxisSpaceGroup(sg), ops) == expected_axis, name
+
