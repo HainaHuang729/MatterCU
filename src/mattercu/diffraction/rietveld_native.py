@@ -40,12 +40,11 @@ _TAIL_H_MULT = 12.0
 _PAIR_CHUNK_SIZE = 500_000
 _D_MERGE_TOL_A = 1e-6
 
-_FCJ_BUCKETS = (7, 15, 31, 63, 129)
-_FCJ_CONE_EPS = 1e-4
+_FCJ_BUCKETS = (7, 15, 31, 63, 129, 257, 513, 1025, 2049, 4097)
 _MIN_HG2_DEFAULT = 1e-6
 
 
-@lru_cache(maxsize=16)
+@lru_cache(maxsize=32)
 def _leggauss(n: int) -> tuple[np.ndarray, np.ndarray]:
     """Cached Gauss-Legendre nodes and weights mapped to u in (0, 1)."""
     gx, gw = np.polynomial.legendre.leggauss(n)
@@ -58,10 +57,28 @@ def _leggauss(n: int) -> tuple[np.ndarray, np.ndarray]:
 
 _BANK_RE = re.compile(r"^\s*BANK\s+(\S+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.*)$", re.IGNORECASE)
 _INS_GLOBAL_RE = re.compile(r"^\s*INS\s+(HTYPE|BANK)\b\s*(.*)$", re.IGNORECASE)
+_INS_BANK_PREFIX_RE = re.compile(r"^INS\s+(\d+)$", re.IGNORECASE)
 _INS_RE = re.compile(
-    r"^\s*INS\s+(\d+)\s*(IRAD|ICONS|DETAZM|PRCF\s*11|PRCF\s*12|PRCF\s*1)\b\s*(.*)$",
+    r"^\s*INS\s+(\d+)\s*(IRAD|ICONS|DETAZM|PRCF11|PRCF12|PRCF1|PRCF\s+1|PRCF\s+2|PRCF)\b\s*(.*)$",
     re.IGNORECASE,
 )
+_ICONS_SLICES = (
+    (12, 22),  # Lam1 (F10)
+    (22, 32),  # Lam2 (F10)
+    (32, 42),  # Zero (F10, centidegrees)
+    (42, 52),  # reserved (I10)
+    (52, 62),  # POLA (F10)
+    (62, 67),  # IPOLA (I5)
+    (67, 77),  # Ratio (F10)
+)
+_PRCF_KEY_MAP = {
+    "PRCF1 ": ("numbered", "hdr"),
+    "PRCF11": ("numbered", "c1"),
+    "PRCF12": ("numbered", "c2"),
+    "PRCF  ": ("alternate", "hdr"),
+    "PRCF 1": ("alternate", "c1"),
+    "PRCF 2": ("alternate", "c2"),
+}
 _LENGTH_NAMES = frozenset({"a", "b", "c"})
 
 
@@ -151,7 +168,7 @@ class LeBailResult:
     data_category: str = "unverified_prediction"
     reflection_hkls: tuple[tuple[tuple[int, int, int], ...], ...] = ()
     reflection_two_theta: np.ndarray | None = None
-    intensity_convention: str = "integrated_area_per_d_group"
+    intensity_convention: str = "unnormalized_lp_removed_group_intensity_primary_plus_secondary"
 
     def __post_init__(self) -> None:
         validate_data_category(self.data_category)
@@ -187,19 +204,19 @@ def _fortran_float(token: str) -> float:
 
 
 def _parse_gsas_icons_fields(line: str, tag_end: int, rest: str) -> list[float | None]:
-    """Parse GSAS-I ICONS using fixed 10-char Fortran columns, preserving blank slots."""
+    """Parse GSAS-I ICONS using exact Fortran columns (3F10, I10, F10, I5, F10)."""
     if tag_end == 12:
         raw = line.rstrip("\r\n")
         straddles = False
-        for k in (22, 32, 42, 52, 62, 72):
+        for k in (22, 32, 42, 52, 62, 67, 77):
             if k < len(raw) and not raw[k - 1].isspace() and not raw[k].isspace():
                 straddles = True
                 break
-        if not straddles:
+        if not straddles and not raw[77:].strip():
             slots: list[float | None] = []
             fixed_ok = True
-            for i in range(7):
-                chunk = raw[12 + 10 * i : 12 + 10 * (i + 1)]
+            for lo, hi in _ICONS_SLICES:
+                chunk = raw[lo:hi]
                 stripped = chunk.strip()
                 if not stripped:
                     slots.append(None)
@@ -230,11 +247,24 @@ def _parse_gsas_icons_fields(line: str, tag_end: int, rest: str) -> list[float |
 
 def _parse_gsas_prm(text: str) -> InstrumentParams:
     icons: list[float | None] | None = None
-    prcf1: list[float] | None = None
-    prcf11: list[float] | None = None
-    prcf12: list[float] | None = None
+    prcf_family: str | None = None
+    prcf_hdr: list[float] | None = None
+    prcf_c1: list[float] | None = None
+    prcf_c2: list[float] | None = None
+    saw_prcf_hdr = False
     azimuth_deg = 0.0
     chosen_bank: int | None = None
+    htype: str | None = None
+    has_irad0 = False
+
+    def _parse_floats(s: str) -> list[float]:
+        out: list[float] = []
+        for tok in s.split():
+            try:
+                out.append(_fortran_float(tok))
+            except ValueError:
+                break
+        return out
 
     for line in text.splitlines():
         gmatch = _INS_GLOBAL_RE.match(line)
@@ -250,6 +280,35 @@ def _parse_gsas_prm(text: str) -> InstrumentParams:
                     )
             continue
 
+        # Exact 12-char GSAS-I PRCF record keys distinguish numbered (PRCF1 /PRCF11/PRCF12)
+        # from alternate (PRCF  /PRCF 1/PRCF 2) layouts unambiguously.
+        if len(line) >= 12:
+            prefix_match = _INS_BANK_PREFIX_RE.match(line[:6])
+            key6 = line[6:12].upper()
+            if prefix_match and key6 in _PRCF_KEY_MAP:
+                bank_num = int(prefix_match.group(1))
+                if chosen_bank is None:
+                    chosen_bank = bank_num
+                elif bank_num != chosen_bank:
+                    continue
+                fam, role = _PRCF_KEY_MAP[key6]
+                if prcf_family is None:
+                    prcf_family = fam
+                elif prcf_family != fam:
+                    raise ValueError(
+                        "Ambiguous GSAS-I PRCF profile records: cannot mix numbered "
+                        "PRCF1/PRCF11/PRCF12 with alternate PRCF/PRCF 1/PRCF 2"
+                    )
+                vals = _parse_floats(line[12:])
+                if role == "hdr":
+                    saw_prcf_hdr = True
+                    prcf_hdr = vals
+                elif role == "c1":
+                    prcf_c1 = vals
+                else:
+                    prcf_c2 = vals
+                continue
+
         match = _INS_RE.match(line)
         if not match:
             continue
@@ -258,7 +317,8 @@ def _parse_gsas_prm(text: str) -> InstrumentParams:
             chosen_bank = bank_num
         elif bank_num != chosen_bank:
             continue
-        tag = re.sub(r"\s+", "", match.group(2)).upper()
+        raw_tag = match.group(2).upper()
+        tag = re.sub(r"\s+", "", raw_tag)
         rest = match.group(3)
         if tag == "ICONS":
             parsed_icons = _parse_gsas_icons_fields(line, match.end(2), rest)
@@ -266,31 +326,52 @@ def _parse_gsas_prm(text: str) -> InstrumentParams:
                 icons = parsed_icons
             continue
 
-        vals: list[float] = []
-        for tok in rest.split():
-            try:
-                vals.append(_fortran_float(tok))
-            except ValueError:
-                break
+        vals = _parse_floats(rest)
         if tag == "IRAD" and vals:
             irad = int(round(vals[0]))
             if abs(vals[0] - irad) > 1e-6 or irad < 0:
                 raise ValueError(f"Invalid GSAS-I IRAD flag: {vals[0]}")
             if irad == 0:
-                raise ValueError(
-                    "Only constant-wavelength powder X-ray (PXC) instruments are supported; "
-                    "IRAD=0 indicates neutron radiation"
-                )
+                has_irad0 = True
         elif tag == "DETAZM" and vals:
             if not math.isfinite(vals[0]):
                 raise ValueError(f"GSAS-I DETAZM must be finite, got {vals[0]}")
             azimuth_deg = vals[0]
-        elif tag == "PRCF1" and vals:
-            prcf1 = vals
-        elif tag == "PRCF11" and vals:
-            prcf11 = vals
-        elif tag == "PRCF12" and vals:
-            prcf12 = vals
+        elif tag.startswith("PRCF"):
+            if tag == "PRCF11":
+                fam, role = "numbered", "c1"
+            elif tag == "PRCF12":
+                fam, role = "numbered", "c2"
+            elif tag == "PRCF1" and raw_tag == "PRCF1":
+                fam, role = "numbered", "hdr"
+            elif re.fullmatch(r"PRCF\s+1", raw_tag):
+                fam, role = "alternate", "c1"
+            elif re.fullmatch(r"PRCF\s+2", raw_tag):
+                fam, role = "alternate", "c2"
+            elif tag == "PRCF":
+                fam, role = "alternate", "hdr"
+            else:
+                raise ValueError(f"Ambiguous GSAS-I PRCF record tag: {raw_tag!r}")
+            if prcf_family is None:
+                prcf_family = fam
+            elif prcf_family != fam:
+                raise ValueError(
+                    "Ambiguous GSAS-I PRCF profile records: cannot mix numbered "
+                    "PRCF1/PRCF11/PRCF12 with alternate PRCF/PRCF 1/PRCF 2"
+                )
+            if role == "hdr":
+                saw_prcf_hdr = True
+                prcf_hdr = vals
+            elif role == "c1":
+                prcf_c1 = vals
+            else:
+                prcf_c2 = vals
+
+    if has_irad0 and (htype is None or not htype.startswith("PXC")):
+        raise ValueError(
+            "Only constant-wavelength powder X-ray (PXC) instruments are supported; "
+            "IRAD=0 indicates neutron or unspecified radiation"
+        )
 
     if icons is None or icons[0] is None:
         raise ValueError("Missing GSAS-I INS ICONS wavelength record")
@@ -329,29 +410,59 @@ def _parse_gsas_prm(text: str) -> InstrumentParams:
         sec_wav = lam2
         sec_ratio = ratio
 
-    ptype = int(round(prcf1[0])) if prcf1 else 2
-    if ptype == 3:
-        u_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[0]) if prcf11 and len(prcf11) > 0 else 0.005
-        v_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[1]) if prcf11 and len(prcf11) > 1 else -0.002
-        w_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[2]) if prcf11 and len(prcf11) > 2 else 0.005
-        p_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[3]) if prcf11 and len(prcf11) > 3 else 0.0
-        x_deg = (0.01 * prcf12[0]) if prcf12 and len(prcf12) > 0 else 0.0
-        y_deg = (0.01 * prcf12[1]) if prcf12 and len(prcf12) > 1 else 0.0
-        s_l = prcf12[2] if prcf12 and len(prcf12) > 2 else 0.0
-        h_l = prcf12[3] if prcf12 and len(prcf12) > 3 else 0.0
+    if saw_prcf_hdr:
+        if not prcf_hdr:
+            raise ValueError("Incomplete GSAS-I PRCF profile header")
+        ptype = int(round(prcf_hdr[0]))
+    else:
+        ptype = 2
+
+    if ptype not in {2, 3}:
+        raise ValueError(f"Unsupported GSAS-I CW profile function type: {ptype}")
+
+    has_any_prcf = saw_prcf_hdr or prcf_c1 is not None or prcf_c2 is not None
+    if has_any_prcf:
+        if prcf_c1 is None or prcf_c2 is None:
+            raise ValueError(
+                "Incomplete GSAS-I PRCF profile definition: both coefficient records are required"
+            )
+        if ptype == 3:
+            if len(prcf_c1) < 3 or len(prcf_c2) < 4:
+                raise ValueError(
+                    "Incomplete GSAS-I PRCF type-3 profile coefficients "
+                    "(need >= 3 Gaussian and >= 4 Lorentzian/asymmetry values)"
+                )
+        elif len(prcf_c1) < 4 or len(prcf_c2) < 1:
+            raise ValueError(
+                "Incomplete GSAS-I PRCF type-2 profile coefficients "
+                "(need >= 4 values on first record and >= 1 value on second)"
+            )
+
+    if not has_any_prcf:
+        u_deg2, v_deg2, w_deg2, p_deg2 = 0.005, -0.002, 0.005, 0.0
+        x_deg, y_deg, asym = 0.0, 0.0, 0.0
+    elif ptype == 3:
+        assert prcf_c1 is not None and prcf_c2 is not None
+        u_deg2 = _GSAS_VAR_TO_FWHM2 * prcf_c1[0]
+        v_deg2 = _GSAS_VAR_TO_FWHM2 * prcf_c1[1]
+        w_deg2 = _GSAS_VAR_TO_FWHM2 * prcf_c1[2]
+        p_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf_c1[3]) if len(prcf_c1) > 3 else 0.0
+        x_deg = 0.01 * prcf_c2[0]
+        y_deg = 0.01 * prcf_c2[1]
+        s_l = prcf_c2[2]
+        h_l = prcf_c2[3]
         if not math.isfinite(s_l) or not math.isfinite(h_l) or s_l < 0.0 or h_l < 0.0:
             raise ValueError("FCJ asymmetry coefficients S/L and H/L must be finite and nonnegative")
         asym = s_l + h_l
-    elif ptype == 2:
-        u_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[0]) if prcf11 and len(prcf11) > 0 else 0.005
-        v_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[1]) if prcf11 and len(prcf11) > 1 else -0.002
-        w_deg2 = (_GSAS_VAR_TO_FWHM2 * prcf11[2]) if prcf11 and len(prcf11) > 2 else 0.005
-        p_deg2 = 0.0
-        x_deg = (0.01 * prcf11[3]) if prcf11 and len(prcf11) > 3 else 0.0
-        y_deg = (0.01 * prcf12[0]) if prcf12 and len(prcf12) > 0 else 0.0
-        asym = 0.0
     else:
-        raise ValueError(f"Unsupported GSAS-I CW profile function type: {ptype}")
+        assert prcf_c1 is not None and prcf_c2 is not None
+        u_deg2 = _GSAS_VAR_TO_FWHM2 * prcf_c1[0]
+        v_deg2 = _GSAS_VAR_TO_FWHM2 * prcf_c1[1]
+        w_deg2 = _GSAS_VAR_TO_FWHM2 * prcf_c1[2]
+        p_deg2 = 0.0
+        x_deg = 0.01 * prcf_c1[3]
+        y_deg = 0.01 * prcf_c2[0]
+        asym = 0.0
 
     return InstrumentParams(
         wavelength=lam1,
@@ -560,7 +671,7 @@ def _parse_gsas_std_values(lines: list[str], nchan: int) -> tuple[np.ndarray, np
     if fixed_ok and len(fixed_vals) >= nchan:
         intensity = np.asarray(fixed_vals[:nchan], dtype=float)
         counters = np.asarray(fixed_ctrs[:nchan], dtype=float)
-        return intensity, np.sqrt(np.maximum(intensity, 1.0) / counters)
+        return intensity, np.sqrt(np.where(intensity > 0.0, intensity, 1.0) / counters)
 
     # 2. Free-format whitespace-delimited fallback (N_ctr = 1 per channel).
     ws_vals: list[float] = []
@@ -571,7 +682,7 @@ def _parse_gsas_std_values(lines: list[str], nchan: int) -> tuple[np.ndarray, np
     if len(ws_vals) < nchan:
         raise ValueError(f"Expected {nchan} STD intensity values, found {len(ws_vals)}")
     intensity = np.asarray(ws_vals[:nchan], dtype=float)
-    sigma = np.sqrt(np.maximum(intensity, 1.0))
+    sigma = np.sqrt(np.where(intensity > 0.0, intensity, 1.0))
     return intensity, sigma
 
 
@@ -805,7 +916,7 @@ def _uvw_to_bernstein(
     p_deg2: float = 0.0,
     min_hg2: float = _MIN_HG2_DEFAULT,
 ) -> tuple[float, float, float]:
-    """Map Caglioti (U, V, W) to positive-quadratic Bernstein coordinates (b0, alpha, b2)."""
+    """Map Caglioti (U, V, W) to exact-excess Bernstein coordinates (b0, delta1, b2)."""
     if not t0 < t1:
         raise ValueError("Bernstein interval requires t0 < t1")
     a_coef = u_deg2 + p_deg2
@@ -814,16 +925,14 @@ def _uvw_to_bernstein(
     b0 = a_coef * t0 * t0 + b_coef * t0 + c_coef
     b2 = a_coef * t1 * t1 + b_coef * t1 + c_coef
     b1 = a_coef * t0 * t1 + 0.5 * b_coef * (t0 + t1) + c_coef
-    d0 = max(b0 - min_hg2, 0.0)
-    d2 = max(b2 - min_hg2, 0.0)
-    denom = math.sqrt(d0 * d2)
-    alpha = (b1 - min_hg2) / denom if denom > 0.0 else 0.0
-    return float(b0), float(alpha), float(b2)
+    b1_min = min_hg2 - math.sqrt(max(b0 - min_hg2, 0.0) * max(b2 - min_hg2, 0.0))
+    delta1 = max(b1 - b1_min, 0.0)
+    return float(b0), float(delta1), float(b2)
 
 
 def _bernstein_to_uvw(
     b0: float,
-    alpha: float,
+    delta1: float,
     b2: float,
     t0: float,
     t1: float,
@@ -831,19 +940,68 @@ def _bernstein_to_uvw(
     p_deg2: float = 0.0,
     min_hg2: float = _MIN_HG2_DEFAULT,
 ) -> tuple[float, float, float]:
-    """Map Bernstein coordinates (b0, alpha, b2) back to Caglioti (U, V, W)."""
+    """Map exact-excess Bernstein coordinates (b0, delta1, b2) back to Caglioti (U, V, W)."""
     if not t0 < t1:
         raise ValueError("Bernstein interval requires t0 < t1")
     d0 = b0 - min_hg2
     d2 = b2 - min_hg2
-    if d0 < 0.0 or d2 < 0.0 or alpha < -1.0:
-        raise ValueError("Bernstein coordinates must satisfy b0, b2 >= min_hg2 and alpha >= -1")
-    b1 = min_hg2 + alpha * math.sqrt(d0 * d2)
+    if d0 < 0.0 or d2 < 0.0 or delta1 < 0.0:
+        raise ValueError("Bernstein coordinates must satisfy b0, b2 >= min_hg2 and delta1 >= 0")
+    b1_min = min_hg2 - math.sqrt(d0 * d2)
+    b1 = b1_min + delta1
     span = t1 - t0
     a_coef = (b0 - 2.0 * b1 + b2) / (span * span)
     b_coef = 2.0 * (b1 - b0) / span - 2.0 * a_coef * t0
     c_coef = b0 - b_coef * t0 - a_coef * t0 * t0
     return float(a_coef - p_deg2), float(b_coef), float(c_coef - p_deg2)
+
+
+def _validate_contributing_profile(
+    x: np.ndarray,
+    instrument: InstrumentParams,
+    line_tth_arrays: Sequence[np.ndarray] = (),
+    *,
+    extra_shift_margin: float = 0.0,
+    min_hg2: float = _MIN_HG2_DEFAULT,
+) -> tuple[float, float]:
+    """Validate H_G^2 >= min_hg2 and H_L >= 0 over shifted window AND every contributing reflection."""
+    win_lo, win_hi = _search_angle_limits(x, instrument)
+    win_lo = max(1e-3, win_lo - extra_shift_margin)
+    win_hi = min(179.999, win_hi + extra_shift_margin)
+    non_empty = [np.asarray(arr, dtype=float) for arr in line_tth_arrays if len(arr) > 0]
+    if non_empty:
+        all_tth = np.concatenate(non_empty)
+        bragg_lo = max(1e-3, min(win_lo, float(np.min(all_tth))))
+        bragg_hi = min(179.999, max(win_hi, float(np.max(all_tth))))
+    else:
+        all_tth = np.empty(0, dtype=float)
+        bragg_lo, bragg_hi = win_lo, win_hi
+
+    _validate_profile_positivity(
+        instrument.u_deg2,
+        instrument.v_deg2,
+        instrument.w_deg2,
+        instrument.x_deg,
+        instrument.y_deg,
+        bragg_lo,
+        bragg_hi,
+        p_deg2=instrument.p_deg2,
+        min_hg2=min_hg2,
+    )
+    if len(all_tth) > 0:
+        theta = np.deg2rad(all_tth * 0.5)
+        tan_t = np.tan(theta)
+        hg2_raw = (
+            (instrument.u_deg2 + instrument.p_deg2) * tan_t * tan_t
+            + instrument.v_deg2 * tan_t
+            + (instrument.w_deg2 + instrument.p_deg2)
+        )
+        _, _, clipped = _tch_fwhm_eta(all_tth, instrument)
+        if bool(np.any(clipped)) or bool(np.any(hg2_raw < min_hg2 * (1.0 - 1e-9))):
+            raise ValueError(
+                "Negative or clipped Gaussian width squared at contributing reflection"
+            )
+    return bragg_lo, bragg_hi
 
 
 def _tch_fwhm_eta(
@@ -877,23 +1035,28 @@ def _tch_fwhm_eta(
 def _fcj_geometry(
     tth_deg: np.ndarray, asym: float
 ) -> tuple[float, np.ndarray, np.ndarray, np.ndarray]:
-    psi_slit = min(math.atan(asym), 0.5 * math.pi - _FCJ_CONE_EPS)
+    psi_slit = math.atan(asym)
     tth_rad = np.deg2rad(tth_deg)
     cos_2t = np.cos(tth_rad)
     low = cos_2t > 1e-12
     high = cos_2t < -1e-12
     active = low | high
-    cone_lim = np.where(
-        low,
-        tth_rad - _FCJ_CONE_EPS,
-        np.where(high, math.pi - tth_rad - _FCJ_CONE_EPS, 0.0),
-    )
-    psi_max = np.where(
-        active,
-        np.clip(np.minimum(psi_slit, cone_lim), 0.0, 0.5 * math.pi - _FCJ_CONE_EPS),
-        0.0,
-    )
+    cone_lim = np.where(low, tth_rad, np.where(high, math.pi - tth_rad, 0.0))
+    psi_max = np.where(active, np.maximum(np.minimum(psi_slit, cone_lim), 0.0), 0.0)
     return psi_slit, cos_2t, active, psi_max
+
+
+def _fcj_cone_delta_max(tth_deg: np.ndarray, asym: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return (low_mask, high_mask, max_shift_deg) under exact FCJ geometry."""
+    if asym <= 0.0 or len(tth_deg) == 0:
+        zeros = np.zeros(len(tth_deg), dtype=bool)
+        return zeros, zeros, np.zeros(len(tth_deg), dtype=float)
+    _, cos_2t, active, psi_max = _fcj_geometry(tth_deg, asym)
+    low = cos_2t > 1e-12
+    high = cos_2t < -1e-12
+    ratio = np.clip(np.where(active, cos_2t / np.cos(psi_max), 0.0), -1.0, 1.0)
+    delta_max = np.where(active, np.abs(np.rad2deg(np.arccos(ratio)) - tth_deg), 0.0)
+    return low, high, delta_max
 
 
 def _select_fcj_quad_orders(
@@ -902,15 +1065,90 @@ def _select_fcj_quad_orders(
     """Choose bucketed Gauss-Legendre quadrature order per reflection from shift/FWHM."""
     if asym <= 0.0 or len(tth_deg) == 0:
         return np.ones(len(tth_deg), dtype=int)
-    _, cos_2t, active, psi_max = _fcj_geometry(tth_deg, asym)
-    ratio = np.clip(np.where(active, cos_2t / np.cos(psi_max), 0.0), -1.0, 1.0)
-    delta_max = np.where(active, np.abs(np.rad2deg(np.arccos(ratio)) - tth_deg), 0.0)
+    low, high, delta_max = _fcj_cone_delta_max(tth_deg, asym)
+    active = low | high
     max_ratio = delta_max / np.maximum(h_deg, _H_MIN_DEG)
-    need = np.maximum(7, np.minimum(129, np.ceil(4.5 * max_ratio).astype(int) * 2 + 1))
-    out = np.where(active, 129, 1)
+    need = np.maximum(7, np.ceil(5.5 * max_ratio).astype(int))
+    max_bucket = _FCJ_BUCKETS[-1]
+    out = np.where(active, max_bucket, 1)
     for bucket in reversed(_FCJ_BUCKETS):
         out = np.where(active & (need <= bucket), bucket, out)
     return out
+
+
+def _eval_fcj_chunk(
+    dx: np.ndarray,
+    h: float | np.ndarray,
+    eta: float | np.ndarray,
+    shifts: np.ndarray,
+    weights: np.ndarray,
+    block: int = 64,
+) -> np.ndarray:
+    n_q = shifts.shape[-1]
+    prof = np.zeros_like(dx)
+    if shifts.ndim == 1:
+        for start in range(0, n_q, block):
+            end = min(start + block, n_q)
+            prof += np.sum(
+                weights[None, start:end]
+                * _eval_pv_component(dx[:, None] - shifts[None, start:end], h, eta),
+                axis=1,
+            )
+    else:
+        for start in range(0, n_q, block):
+            end = min(start + block, n_q)
+            prof += np.sum(
+                weights[:, start:end]
+                * _eval_pv_component(
+                    dx[:, None] - shifts[:, start:end], h[:, None], eta[:, None]
+                ),
+                axis=1,
+            )
+    return prof
+
+
+def _eval_fcj_single_converged(
+    dx: np.ndarray,
+    h: float,
+    eta: float,
+    tth: float,
+    asym: float,
+    n_q_init: int,
+    *,
+    rtol: float = 1e-3,
+) -> np.ndarray:
+    """Evaluate a high-order FCJ line with bucket-doubling L2 convergence control."""
+    tth_arr = np.array([tth], dtype=float)
+    idx = _FCJ_BUCKETS.index(n_q_init)
+    if idx == len(_FCJ_BUCKETS) - 1:
+        s_prev, w_prev = _fcj_shifts_and_weights(tth_arr, asym, _FCJ_BUCKETS[idx - 1])
+        p_prev = _eval_fcj_chunk(dx, h, eta, s_prev[0], w_prev[0])
+        s_cur, w_cur = _fcj_shifts_and_weights(tth_arr, asym, _FCJ_BUCKETS[idx])
+        p_cur = _eval_fcj_chunk(dx, h, eta, s_cur[0], w_cur[0])
+        denom = float(np.linalg.norm(p_cur))
+        rel = 0.0 if denom == 0.0 else float(np.linalg.norm(p_cur - p_prev)) / denom
+        if rel < rtol:
+            return p_cur
+        raise ValueError(
+            f"FCJ axial-divergence quadrature failed to converge for 2theta={tth:.3f} deg "
+            f"(order={_FCJ_BUCKETS[idx]}, rel_diff={rel:.2e})"
+        )
+
+    s_lo, w_lo = _fcj_shifts_and_weights(tth_arr, asym, _FCJ_BUCKETS[idx])
+    p_lo = _eval_fcj_chunk(dx, h, eta, s_lo[0], w_lo[0])
+    rel = float("inf")
+    for j in range(idx + 1, len(_FCJ_BUCKETS)):
+        s_hi, w_hi = _fcj_shifts_and_weights(tth_arr, asym, _FCJ_BUCKETS[j])
+        p_hi = _eval_fcj_chunk(dx, h, eta, s_hi[0], w_hi[0])
+        denom = float(np.linalg.norm(p_hi))
+        rel = 0.0 if denom == 0.0 else float(np.linalg.norm(p_hi - p_lo)) / denom
+        if rel < rtol:
+            return p_hi
+        p_lo = p_hi
+    raise ValueError(
+        f"FCJ axial-divergence quadrature failed to converge for 2theta={tth:.3f} deg "
+        f"(max_order={_FCJ_BUCKETS[-1]}, rel_diff={rel:.2e})"
+    )
 
 
 def _fcj_shifts_and_weights(
@@ -939,8 +1177,8 @@ def _fcj_shifts_and_weights(
 
 def _eval_pv_component(
     dx: np.ndarray,
-    h: np.ndarray,
-    eta: np.ndarray,
+    h: np.ndarray | float,
+    eta: np.ndarray | float,
 ) -> np.ndarray:
     sig = h / _FWHM_PER_SIGMA
     gam = 0.5 * h
@@ -960,8 +1198,11 @@ def _accumulate_profile_chunks(
         return y
     h_all, eta_all, _ = _tch_fwhm_eta(line_tth_deg, instrument)
     quad_orders = _select_fcj_quad_orders(line_tth_deg, h_all, instrument.asym)
+    low_all, high_all, dmax_all = _fcj_cone_delta_max(line_tth_deg, instrument.asym)
     centers_all = line_tth_deg + instrument.zero_deg
     rad_all = _TAIL_H_MULT * h_all
+    left_all = rad_all + np.where(low_all, dmax_all, 0.0)
+    right_all = rad_all + np.where(high_all, dmax_all, 0.0)
     n_x = len(x)
 
     for n_q in (1, *_FCJ_BUCKETS):
@@ -973,23 +1214,34 @@ def _accumulate_profile_chunks(
         h_s = h_all[sel]
         eta_s = eta_all[sel]
         centers_s = centers_all[sel]
-        rad_s = rad_all[sel]
-        if n_q > 1:
-            shifts_s, weights_s = _fcj_shifts_and_weights(tth_s, instrument.asym, n_q)
-            left_pad = rad_s - np.minimum(np.min(shifts_s, axis=1), 0.0)
-            right_pad = rad_s + np.maximum(np.max(shifts_s, axis=1), 0.0)
-        else:
-            shifts_s = None
-            weights_s = None
-            left_pad = rad_s
-            right_pad = rad_s
-
-        lo_all = x.searchsorted(centers_s - left_pad)
-        hi_all = x.searchsorted(centers_s + right_pad)
+        lo_all = x.searchsorted(centers_s - left_all[sel])
+        hi_all = x.searchsorted(centers_s + right_all[sel])
         sizes = hi_all - lo_all
         keep = np.flatnonzero(sizes > 0)
         if len(keep) == 0:
             continue
+
+        if n_q >= 129:
+            for idx_k in keep:
+                lo_i = int(lo_all[idx_k])
+                hi_i = int(hi_all[idx_k])
+                dx_r = x[lo_i:hi_i] - centers_s[idx_k]
+                prof_r = _eval_fcj_single_converged(
+                    dx_r,
+                    float(h_s[idx_k]),
+                    float(eta_s[idx_k]),
+                    float(tth_s[idx_k]),
+                    instrument.asym,
+                    n_q,
+                )
+                y[lo_i:hi_i] += areas_s[idx_k] * prof_r
+            continue
+
+        if n_q > 1:
+            shifts_s, weights_s = _fcj_shifts_and_weights(tth_s, instrument.asym, n_q)
+        else:
+            shifts_s = None
+            weights_s = None
 
         pos = 0
         while pos < len(keep):
@@ -1012,11 +1264,7 @@ def _accumulate_profile_chunks(
             ek = eta_s[ik]
             ak = areas_s[ik]
             if shifts_s is not None and weights_s is not None:
-                sk = shifts_s[ik]
-                wk = weights_s[ik]
-                prof = np.zeros_like(dx)
-                for m in range(n_q):
-                    prof += wk[:, m] * _eval_pv_component(dx - sk[:, m], hk, ek)
+                prof = _eval_fcj_chunk(dx, hk, ek, shifts_s[ik], weights_s[ik])
             else:
                 prof = _eval_pv_component(dx, hk, ek)
             y += np.bincount(grid, weights=ak * prof, minlength=n_x)
@@ -1062,12 +1310,7 @@ def _lp_factor(
     return pol / (sin2 * cos_t)
 
 
-def _search_g_limits(
-    x: np.ndarray, instrument: InstrumentParams
-) -> tuple[float, float, tuple[tuple[float, float], ...]]:
-    components = _wavelength_components(instrument)
-    wavs = [w for w, _ in components]
-    w_min, w_max = min(wavs), max(wavs)
+def _search_angle_limits(x: np.ndarray, instrument: InstrumentParams) -> tuple[float, float]:
     h_est, _, _ = _tch_fwhm_eta(np.array([x[0], x[-1]], dtype=float), instrument)
     base_pad = max(2.0, _TAIL_H_MULT * float(np.max(h_est)))
     # FCJ axial divergence shifts peaks toward lower 2theta below 90 deg and higher above 90 deg.
@@ -1076,6 +1319,16 @@ def _search_g_limits(
     hi_pad = base_pad + (asym_pad if float(x[-1]) < 90.0 else 0.0)
     lo_deg = max(1e-3, float(x[0] - instrument.zero_deg - lo_pad))
     hi_deg = min(179.999, float(x[-1] - instrument.zero_deg + hi_pad))
+    return lo_deg, hi_deg
+
+
+def _search_g_limits(
+    x: np.ndarray, instrument: InstrumentParams
+) -> tuple[float, float, tuple[tuple[float, float], ...]]:
+    components = _wavelength_components(instrument)
+    wavs = [w for w, _ in components]
+    w_min, w_max = min(wavs), max(wavs)
+    lo_deg, hi_deg = _search_angle_limits(x, instrument)
     g_min = 2.0 * math.sin(math.radians(lo_deg * 0.5)) / w_max
     g_max = 2.0 * math.sin(math.radians(hi_deg * 0.5)) / w_min
     if g_max >= 4.0:
@@ -1411,8 +1664,11 @@ def _build_lebail_support(
         gid_v = group_ids[valid]
         h_all, eta_all, _ = _tch_fwhm_eta(tth, instrument)
         quad_orders = _select_fcj_quad_orders(tth, h_all, instrument.asym)
+        low_all, high_all, dmax_all = _fcj_cone_delta_max(tth, instrument.asym)
         centers_all = tth + instrument.zero_deg
         rad_all = _TAIL_H_MULT * h_all
+        left_all = rad_all + np.where(low_all, dmax_all, 0.0)
+        right_all = rad_all + np.where(high_all, dmax_all, 0.0)
 
         for n_q in (1, *_FCJ_BUCKETS):
             sel = np.flatnonzero(quad_orders == n_q)
@@ -1424,22 +1680,34 @@ def _build_lebail_support(
             h_s = h_all[sel]
             eta_s = eta_all[sel]
             centers_s = centers_all[sel]
-            rad_s = rad_all[sel]
-            if n_q > 1:
-                shifts_s, weights_s = _fcj_shifts_and_weights(tth_s, instrument.asym, n_q)
-                left_pad = rad_s - np.minimum(np.min(shifts_s, axis=1), 0.0)
-                right_pad = rad_s + np.maximum(np.max(shifts_s, axis=1), 0.0)
-            else:
-                shifts_s = None
-                weights_s = None
-                left_pad = rad_s
-                right_pad = rad_s
-            lo_all = x.searchsorted(centers_s - left_pad)
-            hi_all = x.searchsorted(centers_s + right_pad)
+            lo_all = x.searchsorted(centers_s - left_all[sel])
+            hi_all = x.searchsorted(centers_s + right_all[sel])
             sizes = hi_all - lo_all
             keep = np.flatnonzero(sizes > 0)
             if len(keep) == 0:
                 continue
+            if n_q >= 129:
+                for idx_k in keep:
+                    lo_i = int(lo_all[idx_k])
+                    hi_i = int(hi_all[idx_k])
+                    dx_r = x[lo_i:hi_i] - centers_s[idx_k]
+                    prof_r = _eval_fcj_single_converged(
+                        dx_r,
+                        float(h_s[idx_k]),
+                        float(eta_s[idx_k]),
+                        float(tth_s[idx_k]),
+                        instrument.asym,
+                        n_q,
+                    )
+                    grids.append(np.arange(lo_i, hi_i, dtype=int))
+                    gids.append(np.full(hi_i - lo_i, int(gid_s[idx_k]), dtype=int))
+                    weights.append(lw_s[idx_k] * prof_r)
+                continue
+            if n_q > 1:
+                shifts_s, weights_s = _fcj_shifts_and_weights(tth_s, instrument.asym, n_q)
+            else:
+                shifts_s = None
+                weights_s = None
             sz = sizes[keep]
             total = int(sz.sum())
             k = np.repeat(np.arange(len(keep)), sz)
@@ -1450,11 +1718,7 @@ def _build_lebail_support(
             hk = h_s[idx_k]
             ek = eta_s[idx_k]
             if shifts_s is not None and weights_s is not None:
-                sk = shifts_s[idx_k]
-                wk = weights_s[idx_k]
-                prof = np.zeros_like(dx)
-                for m in range(n_q):
-                    prof += wk[:, m] * _eval_pv_component(dx - sk[:, m], hk, ek)
+                prof = _eval_fcj_chunk(dx, hk, ek, shifts_s[idx_k], weights_s[idx_k])
             else:
                 prof = _eval_pv_component(dx, hk, ek)
             grids.append(grid)
@@ -1610,9 +1874,24 @@ def run_le_bail(
     denom_w0 = float(np.sum((y_obs / sigma) ** 2))
     if not np.all(np.isfinite(y_obs)) or np.all(y_obs <= 0.0) or not math.isfinite(denom_w0) or denom_w0 <= 0.0:
         raise ValueError("Undefined Rwp: zero or nonfinite observed intensity norm")
+    if background_terms > 0 and float(np.ptp(y_obs)) <= 0.0:
+        raise ValueError("Observed pattern is constant with no Bragg peaks above background")
 
     cur_crys = crystal
     cur_inst = inst
+    if not refine_profile:
+        init_hkls, _, _ = _lebail_reflection_groups(cur_crys, x, cur_inst)
+        init_comps = _wavelength_components(cur_inst)
+        init_lat = cur_crys.expand_to_powder_structure().lattice
+        init_tths: list[np.ndarray] = []
+        if len(init_hkls) > 0:
+            init_lens = np.linalg.norm(init_hkls @ np.linalg.inv(init_lat).T, axis=1)
+            for wav, _ in init_comps:
+                st = init_lens * (0.5 * wav)
+                v_m = (st > 0.0) & (st < 1.0 - 1e-12)
+                if np.any(v_m):
+                    init_tths.append(np.rad2deg(2.0 * np.arcsin(st[v_m])))
+        _validate_contributing_profile(x, cur_inst, init_tths, min_hg2=_MIN_HG2_DEFAULT)
     if prescale_cell and max_prescale_dilation > 0.0:
         cur_crys = _prescale_cell_isotropic(
             cur_crys, x, y_obs, cur_inst, max_dilation=max_prescale_dilation
@@ -1644,11 +1923,6 @@ def run_le_bail(
             cell_lb[i] = 30.0
             cell_ub[i] = 150.0
 
-    tth_lo = float(x[0])
-    tth_hi = float(x[-1])
-    t0_prof = math.tan(math.radians(0.5 * tth_lo))
-    t1_prof = math.tan(math.radians(0.5 * tth_hi))
-
     def _fit_params(
         hkls: np.ndarray,
         group_ids: np.ndarray,
@@ -1665,28 +1939,35 @@ def run_le_bail(
             p0_list.append(cur_inst.zero_deg)
             lb_list.append(inst.zero_deg - 2.0)
             ub_list.append(inst.zero_deg + 2.0)
+        b_lo_prof, b_hi_prof = _search_angle_limits(x, cur_inst)
+        if refine_shift:
+            b_lo_prof = max(1e-3, b_lo_prof - 2.0)
+            b_hi_prof = min(179.999, b_hi_prof + 2.0)
+        t0_stage = math.tan(math.radians(0.5 * b_lo_prof))
+        t1_stage = math.tan(math.radians(0.5 * b_hi_prof))
         if include_profile:
-            b0, alpha, b2 = _uvw_to_bernstein(
+            b0, delta1, b2 = _uvw_to_bernstein(
                 cur_inst.u_deg2,
                 cur_inst.v_deg2,
                 cur_inst.w_deg2,
-                t0_prof,
-                t1_prof,
+                t0_stage,
+                t1_stage,
                 p_deg2=cur_inst.p_deg2,
                 min_hg2=_MIN_HG2_DEFAULT,
             )
             b_hi = max(100.0, 2.0 * b0, 2.0 * b2)
+            delta1_hi = max(10.0, 20.0 * abs(delta1) + 1.0)
             p0_list.extend(
                 [
                     float(np.clip(b0, _MIN_HG2_DEFAULT, b_hi)),
-                    float(np.clip(alpha, -0.98, 200.0)),
+                    float(np.clip(delta1, 0.0, delta1_hi)),
                     float(np.clip(b2, _MIN_HG2_DEFAULT, b_hi)),
                     float(np.clip(cur_inst.x_deg, 0.0, 2.0)),
                     float(np.clip(cur_inst.y_deg, 0.0, 2.0)),
                 ]
             )
-            lb_list.extend([_MIN_HG2_DEFAULT, -0.98, _MIN_HG2_DEFAULT, 0.0, 0.0])
-            ub_list.extend([b_hi, 200.0, b_hi, 2.0, 2.0])
+            lb_list.extend([_MIN_HG2_DEFAULT, 0.0, _MIN_HG2_DEFAULT, 0.0, 0.0])
+            ub_list.extend([b_hi, delta1_hi, b_hi, 2.0, 2.0])
         p0 = np.asarray(p0_list, dtype=float)
         lb = np.asarray(lb_list, dtype=float)
         ub = np.asarray(ub_list, dtype=float)
@@ -1699,13 +1980,13 @@ def run_le_bail(
             if refine_shift:
                 idx += 1
             if include_profile:
-                b0_v, alpha_v, b2_v, x_val, y_val = (float(v) for v in p[idx : idx + 5])
+                b0_v, delta1_v, b2_v, x_val, y_val = (float(v) for v in p[idx : idx + 5])
                 u_val, v_val, w_val = _bernstein_to_uvw(
                     b0_v,
-                    alpha_v,
+                    delta1_v,
                     b2_v,
-                    t0_prof,
-                    t1_prof,
+                    t0_stage,
+                    t1_stage,
                     p_deg2=cur_inst.p_deg2,
                     min_hg2=_MIN_HG2_DEFAULT,
                 )
@@ -1771,9 +2052,12 @@ def run_le_bail(
     converged_all = True
     outer_converged = False
     profile_seeded = False
+    profile_was_refined = False
 
     for outer in range(n_outer):
         include_prof = refine_profile and outer > 0
+        if include_prof:
+            profile_was_refined = True
         if include_prof and not profile_seeded:
             profile_seeded = True
             if cur_inst.x_deg < 0.01 or cur_inst.y_deg < 0.005:
@@ -1860,17 +2144,45 @@ def run_le_bail(
             break
         prev_rwp = rwp
 
-    _validate_profile_positivity(
-        cur_inst.u_deg2,
-        cur_inst.v_deg2,
-        cur_inst.w_deg2,
-        cur_inst.x_deg,
-        cur_inst.y_deg,
-        tth_lo,
-        tth_hi,
-        p_deg2=cur_inst.p_deg2,
-        min_hg2=_MIN_HG2_DEFAULT,
+    # Re-group reflections on the final refined cell so reported groups/HKLs/intensities
+    # reflect the exact final degeneracies rather than stale starting-cell groups.
+    final_hkls_arr, final_group_ids, final_group_mults = _lebail_reflection_groups(
+        cur_crys, x, cur_inst
     )
+    if len(final_hkls_arr) == 0:
+        raise ValueError("No allowed reflections fall inside the scan window")
+    final_lat = cur_crys.expand_to_powder_structure().lattice
+    if (
+        not np.array_equal(final_hkls_arr, hkls)
+        or not np.array_equal(final_group_ids, group_ids)
+    ):
+        hkls = final_hkls_arr
+        group_ids = final_group_ids
+        group_mults = final_group_mults
+        intensities, bg, y_bragg = _em_update_intensities(
+            x,
+            y_obs,
+            sigma,
+            bg_basis,
+            hkls,
+            group_ids,
+            group_mults,
+            final_lat,
+            cur_inst,
+            None,
+            bg,
+            max(8, n_em_inner),
+            update_bg_after=2,
+        )
+
+    final_lengths = np.linalg.norm(hkls @ np.linalg.inv(final_lat).T, axis=1)
+    contrib_tths: list[np.ndarray] = []
+    for wav, _ in components:
+        st_c = final_lengths * (0.5 * wav)
+        v_c = (st_c > 0.0) & (st_c < 1.0 - 1e-12)
+        if np.any(v_c):
+            contrib_tths.append(np.rad2deg(2.0 * np.arcsin(st_c[v_c])))
+    _validate_contributing_profile(x, cur_inst, contrib_tths, min_hg2=_MIN_HG2_DEFAULT)
 
     if not outer_converged:
         warnings.append("max_iter_reached")
@@ -1882,11 +2194,16 @@ def run_le_bail(
 
     y_calc = y_bragg + bg
     resid = y_obs - y_calc
-    n_extracted_groups = int(len(intensities)) if intensities is not None else 0
+    final_intensities = intensities if intensities is not None else np.empty(0, dtype=float)
+    if background_terms > 0:
+        max_bragg_snr = float(np.max(y_bragg / sigma))
+        if max_bragg_snr < 3.0 or bool(np.all(final_intensities <= 1e-12)):
+            warnings.append("no_bragg_signal")
+    n_extracted_groups = int(len(final_intensities))
     n_params = (
         n_cell
         + int(refine_shift)
-        + (5 if refine_profile else 0)
+        + (5 if profile_was_refined else 0)
         + background_terms
         + n_extracted_groups
     )
@@ -1894,15 +2211,12 @@ def run_le_bail(
     if rwp > 10.0:
         warnings.append("high_rwp")
 
-    final_intensities = intensities if intensities is not None else np.empty(0, dtype=float)
     n_groups = len(group_mults)
     grouped_hkls: list[list[tuple[int, int, int]]] = [[] for _ in range(n_groups)]
     for hkl_row, gid in zip(hkls.tolist(), group_ids.tolist()):
         grouped_hkls[gid].append((int(hkl_row[0]), int(hkl_row[1]), int(hkl_row[2])))
     final_hkls = tuple(tuple(g) for g in grouped_hkls)
     if n_groups > 0:
-        final_lat = cur_crys.expand_to_powder_structure().lattice
-        final_lengths = np.linalg.norm(hkls @ np.linalg.inv(final_lat).T, axis=1)
         mean_g = np.bincount(group_ids, weights=final_lengths, minlength=n_groups) / group_mults
         sin_t = np.clip(mean_g * (0.5 * components[0][0]), 0.0, 1.0)
         final_tth = np.rad2deg(2.0 * np.arcsin(sin_t))
@@ -1923,7 +2237,7 @@ def run_le_bail(
         data_category="unverified_prediction",
         reflection_hkls=final_hkls,
         reflection_two_theta=final_tth,
-        intensity_convention="integrated_area_per_d_group",
+        intensity_convention="unnormalized_lp_removed_group_intensity_primary_plus_secondary",
     )
 
 
@@ -2088,7 +2402,7 @@ def _build_phase_cache(
         g_lo, g_hi = g_min_data, g_max_data
         for idx_env, (lo_mult, hi_mult) in enumerate(envelopes):
             cand_lo = max(1e-4, g_min_data * lo_mult)
-            cand_hi = min(3.99, g_max_data * hi_mult)
+            cand_hi = (g_max_data * hi_mult) if vary_cell else min(g_max_data, 4.0 - 1e-9)
             try:
                 hkls, lengths = _friedel_pairs(lattice, cand_lo, cand_hi)
                 g_lo, g_hi = cand_lo, cand_hi
@@ -2261,12 +2575,12 @@ def _ensure_phase_cache(
         need_lo = g_req_min
         need_hi = g_req_max
     need_rebuild = (need_lo < cache.g_lo_cached and cache.g_lo_cached > 1e-4) or (
-        need_hi > cache.g_hi_cached and cache.g_hi_cached < 3.99
+        need_hi > cache.g_hi_cached
     )
     if not need_rebuild:
-        return cache, (g_req_min, g_req_max)
+        return cache, (g_req_min, min(g_req_max, 4.0 - 1e-9))
     new_lo = max(1e-4, min(cache.g_lo_cached, need_lo * 0.96))
-    new_hi = min(3.99, max(cache.g_hi_cached, need_hi * 1.04))
+    new_hi = max(cache.g_hi_cached, need_hi * 1.04)
     rebuilt = _build_phase_cache(
         phase,
         crystal,
@@ -2326,13 +2640,13 @@ def _eval_phase_unit_profile(
         lattice = _cell_row_lattice(cell)
         lengths = np.linalg.norm(cache.hkls @ np.linalg.inv(lattice).T, axis=1)
         if g_window is not None:
-            in_win = (lengths >= g_window[0]) & (lengths <= g_window[1])
-            if not np.any(in_win):
-                return np.zeros_like(x)
-            hkls_use = cache.hkls[in_win]
-            lengths = lengths[in_win]
+            in_win = (lengths >= g_window[0]) & (lengths <= min(g_window[1], 4.0 - 1e-9))
         else:
-            hkls_use = cache.hkls
+            in_win = lengths < 4.0 - 1e-9
+        if not np.any(in_win):
+            return np.zeros_like(x)
+        hkls_use = cache.hkls[in_win]
+        lengths = lengths[in_win]
 
     if cache.fixed_f2 is not None and dx_free is None and u_isos is None and occupancies is None:
         f2 = cache.fixed_f2
@@ -2649,6 +2963,7 @@ def _compute_cov_from_jac(
         s2 = float(np.sum(r_w * r_w)) / dof
     if not math.isfinite(s2) or s2 < 0.0:
         raise ValueError("Nonfinite residual variance")
+    s2_eff = 1.0 if s2 <= 1e-30 else s2
     col_norm = np.linalg.norm(jac_phys, axis=0)
     safe_norm = np.where(col_norm > 1e-30, col_norm, 1.0)
     jac_norm = jac_phys / safe_norm[None, :]
@@ -2658,7 +2973,7 @@ def _compute_cov_from_jac(
     active = sv > tol
     singular_count = int(np.count_nonzero(~active))
     inv_sv2 = np.where(active, 1.0 / np.where(active, sv * sv, 1.0), 0.0)
-    cov_norm = s2 * ((vt.T * inv_sv2[None, :]) @ vt)
+    cov_norm = s2_eff * ((vt.T * inv_sv2[None, :]) @ vt)
     cov_phys = cov_norm / np.outer(safe_norm, safe_norm)
     cov_phys = 0.5 * (cov_phys + cov_phys.T)
     if not np.all(np.isfinite(cov_phys)):
@@ -2865,6 +3180,45 @@ def _write_fit_and_cifs(
     return written
 
 
+def _background_only_chi2(
+    y_obs: np.ndarray, bg_basis: np.ndarray, sigma: np.ndarray
+) -> float:
+    bg0, _ = _solve_linear_background(bg_basis, y_obs, np.zeros_like(y_obs), sigma)
+    r0 = (y_obs - bg0) / sigma
+    return float(np.sum(r0 * r0))
+
+
+def _eval_fresh_per_phase(
+    phase_names: list[str],
+    crystals: Mapping[str, AsymmetricCrystal],
+    scales: np.ndarray,
+    bg_coeffs: np.ndarray,
+    bg_basis: np.ndarray,
+    x: np.ndarray,
+    instrument: InstrumentParams,
+    po_axes: Mapping[str, tuple[int, int, int]],
+    march_r: Mapping[str, float],
+) -> tuple[np.ndarray, np.ndarray, list[np.ndarray], list[np.ndarray]]:
+    """Independent cache-free per-phase Bragg profiles and contributing reflection angles."""
+    y_bg = bg_basis @ bg_coeffs if bg_basis.shape[1] > 0 else np.zeros_like(x)
+    y_bragg_phases: list[np.ndarray] = []
+    line_tths: list[np.ndarray] = []
+    y_total = y_bg.copy()
+    for i, p in enumerate(phase_names):
+        tth_p, areas_p = _phase_reflection_lines(
+            crystals[p],
+            x,
+            instrument,
+            preferred_orientation=po_axes.get(p),
+            march_r=float(march_r.get(p, 1.0)),
+        )
+        line_tths.append(tth_p)
+        yb = float(scales[i]) * _accumulate_profile_chunks(x, tth_p, areas_p, instrument)
+        y_bragg_phases.append(yb)
+        y_total += yb
+    return y_total, y_bg, y_bragg_phases, line_tths
+
+
 def _eval_fresh_uncached(
     phase_names: list[str],
     crystals: Mapping[str, AsymmetricCrystal],
@@ -2877,16 +3231,10 @@ def _eval_fresh_uncached(
     march_r: Mapping[str, float],
 ) -> tuple[np.ndarray, np.ndarray]:
     """Independent cache-free forward evaluation using simulate_rietveld_pattern."""
-    y_bg = bg_basis @ bg_coeffs if bg_basis.shape[1] > 0 else np.zeros_like(x)
-    sim = simulate_rietveld_pattern(
-        {p: crystals[p] for p in phase_names},
-        x,
-        instrument,
-        scale={p: float(scales[i]) for i, p in enumerate(phase_names)},
-        preferred_orientation={p: po_axes[p] for p in phase_names if p in po_axes},
-        march_r={p: float(march_r.get(p, 1.0)) for p in phase_names},
+    y_total, y_bg, _, _ = _eval_fresh_per_phase(
+        phase_names, crystals, scales, bg_coeffs, bg_basis, x, instrument, po_axes, march_r
     )
-    return sim.intensity + y_bg, y_bg
+    return y_total, y_bg
 
 
 def _eval_model_components(
@@ -3294,8 +3642,6 @@ def refine_rietveld_native(
             )
         tth_lo = float(x[0])
         tth_hi = float(x[-1])
-        t0_prof = math.tan(math.radians(0.5 * tth_lo))
-        t1_prof = math.tan(math.radians(0.5 * tth_hi))
         report["limits_deg"] = [tth_lo, tth_hi]
         report["points"] = int(len(x))
 
@@ -3315,6 +3661,7 @@ def refine_rietveld_native(
         occ_targets = _normalize_occupancy_sites(occupancy_site, phase_names, initial_crystals)
         n_bg = background_degree + 1
         bg_basis = _chebyshev_basis(x, n_bg)
+        chi2_bg = _background_only_chi2(y_obs, bg_basis, sigma)
 
         # Build stage sequence
         sequence = ["initial", "scale_background", "cell", "profile"]
@@ -3354,7 +3701,7 @@ def refine_rietveld_native(
             report["stages"].append(stage)
             try:
                 if name == "initial":
-                    y_calc, y_bg = _eval_fresh_uncached(
+                    y_calc, y_bg, _, init_line_tths = _eval_fresh_per_phase(
                         phase_names,
                         cur_crystals,
                         cur_scales,
@@ -3364,6 +3711,9 @@ def refine_rietveld_native(
                         cur_inst,
                         po_axes,
                         cur_march_r,
+                    )
+                    _validate_contributing_profile(
+                        x, cur_inst, init_line_tths, min_hg2=_MIN_HG2_DEFAULT
                     )
                     rwp, rp, gof = _fit_metrics(y_obs, y_calc, sigma, 0)
                     snaps = {p: cur_crystals[p].snapshot_dict() for p in phase_names}
@@ -3498,7 +3848,7 @@ def refine_rietveld_native(
                     trial_dx = {p: arr.copy() for p, arr in cur_dx_free.items()}
                     cell_var_indices: dict[str, list[int]] = {}
                     converged = True
-                    y_calc_fresh, y_bg_fresh = _eval_fresh_uncached(
+                    y_calc_fresh, y_bg_fresh, y_bragg_phases, stage_line_tths = _eval_fresh_per_phase(
                         phase_names,
                         trial_crystals,
                         trial_scales,
@@ -3583,6 +3933,12 @@ def refine_rietveld_native(
                     # 4. Shift & strictly-positive Bernstein TCH profile
                     shift_idx: int | None = None
                     prof_idx: int | None = None
+                    stage_lo_prof, stage_hi_prof = _search_angle_limits(x, stage_inst)
+                    if vary_shift:
+                        stage_lo_prof = max(1e-3, stage_lo_prof - 2.0)
+                        stage_hi_prof = min(179.999, stage_hi_prof + 2.0)
+                    t0_stage = math.tan(math.radians(0.5 * stage_lo_prof))
+                    t1_stage = math.tan(math.radians(0.5 * stage_hi_prof))
                     if vary_shift:
                         shift_idx = len(p0_list)
                         var_names.append("Inst::Zero")
@@ -3593,20 +3949,20 @@ def refine_rietveld_native(
                         scale_factors.append(1.0)
                     if vary_profile:
                         prof_idx = len(p0_list)
-                        b0, alpha, b2 = _uvw_to_bernstein(
+                        b0, delta1, b2 = _uvw_to_bernstein(
                             stage_inst.u_deg2,
                             stage_inst.v_deg2,
                             stage_inst.w_deg2,
-                            t0_prof,
-                            t1_prof,
+                            t0_stage,
+                            t1_stage,
                             p_deg2=stage_inst.p_deg2,
                             min_hg2=_MIN_HG2_DEFAULT,
                         )
                         b_hi = max(100.0, 2.0 * b0, 2.0 * b2)
-                        alpha_hi = max(200.0, 2.0 * alpha)
+                        delta1_hi = max(10.0, 20.0 * abs(delta1) + 1.0)
                         for pname, val, lo_b, hi_b in (
                             ("Inst::b0_hg2", b0, _MIN_HG2_DEFAULT, b_hi),
-                            ("Inst::alpha_hg2", alpha, -0.98, alpha_hi),
+                            ("Inst::delta1_hg2", delta1, 0.0, delta1_hi),
                             ("Inst::b2_hg2", b2, _MIN_HG2_DEFAULT, b_hi),
                             ("Inst::X", stage_inst.x_deg, 0.0, 2.0),
                             ("Inst::Y", stage_inst.y_deg, 0.0, 2.0),
@@ -3713,15 +4069,15 @@ def refine_rietveld_native(
                             )
                         z_val = float(phys[shift_idx]) if shift_idx is not None else stage_inst.zero_deg
                         if prof_idx is not None:
-                            b0_v, alpha_v, b2_v, x_v, y_v = (
+                            b0_v, delta1_v, b2_v, x_v, y_v = (
                                 float(val) for val in phys[prof_idx : prof_idx + 5]
                             )
                             u_v, v_v, w_v = _bernstein_to_uvw(
                                 b0_v,
-                                alpha_v,
+                                delta1_v,
                                 b2_v,
-                                t0_prof,
-                                t1_prof,
+                                t0_stage,
+                                t1_stage,
                                 p_deg2=stage_inst.p_deg2,
                                 min_hg2=_MIN_HG2_DEFAULT,
                             )
@@ -3865,6 +4221,8 @@ def refine_rietveld_native(
                     y_bg = np.zeros_like(y_obs)
                     y_calc_fresh = np.zeros_like(y_obs)
                     y_bg_fresh = np.zeros_like(y_obs)
+                    y_bragg_phases = []
+                    stage_line_tths = []
                     trial_crystals = {}
                     trial_inst = stage_inst
                     trial_scales = lin_scales
@@ -3901,7 +4259,7 @@ def refine_rietveld_native(
                         trial_crystals = _build_trial_crystals(
                             opt.x, trial_dx, trial_u, trial_occ
                         )
-                        y_calc_fresh, y_bg_fresh = _eval_fresh_uncached(
+                        y_calc_fresh, y_bg_fresh, y_bragg_phases, stage_line_tths = _eval_fresh_per_phase(
                             phase_names,
                             trial_crystals,
                             trial_scales,
@@ -3926,7 +4284,7 @@ def refine_rietveld_native(
                             for p in phase_names:
                                 cur_c = caches[p]
                                 exp_lo = max(1e-4, min(cur_c.g_lo_cached, g_t_min * 0.80))
-                                exp_hi = min(3.99, max(cur_c.g_hi_cached, g_t_max * 1.25))
+                                exp_hi = max(cur_c.g_hi_cached, g_t_max * 1.25)
                                 caches[p] = _build_phase_cache(
                                     p,
                                     trial_crystals[p],
@@ -3975,20 +4333,45 @@ def refine_rietveld_native(
                 )
                 for p in phase_names:
                     _check_structure(snaps[p], initial_snaps[p])
-                _validate_profile_positivity(
-                    trial_inst.u_deg2,
-                    trial_inst.v_deg2,
-                    trial_inst.w_deg2,
-                    trial_inst.x_deg,
-                    trial_inst.y_deg,
-                    tth_lo,
-                    tth_hi,
-                    p_deg2=trial_inst.p_deg2,
-                    min_hg2=_MIN_HG2_DEFAULT,
+                _validate_contributing_profile(
+                    x, trial_inst, stage_line_tths, min_hg2=_MIN_HG2_DEFAULT
                 )
-                max_bragg = float(np.max(y_calc - y_bg))
-                if max_bragg <= 1e-9 * max(float(np.max(np.abs(y_obs))), 1.0):
-                    raise ValueError("No meaningful Bragg signal fitted above background")
+                if name == "scale_background":
+                    if chi2_bg <= 1e-12 * max(denom_w0, 1.0):
+                        raise ValueError(
+                            "No statistically significant Bragg signal above background "
+                            "(background-only model explains observations)"
+                        )
+                else:
+                    chi2_fit = float(np.sum(((y_obs - y_calc) * inv_sig) ** 2))
+                    delta_chi2 = chi2_bg - chi2_fit
+                    n_bragg_params = max(n_vars - n_bg, 0)
+                    max_bragg_snr = float(np.max((y_calc - y_bg) * inv_sig))
+                    phase_snrs = [float(np.max(yb * inv_sig)) for yb in y_bragg_phases]
+                    s2_stage = chi2_fit / max(len(x) - n_vars, 1)
+                    low_scale_sig = False
+                    if s2_stage > 1e-12:
+                        for j, p in enumerate(phase_names):
+                            sc_sd = math.sqrt(
+                                max(
+                                    float(cov_phys[scale_var_indices[p], scale_var_indices[p]]),
+                                    0.0,
+                                )
+                            )
+                            if sc_sd > 0.0 and float(trial_scales[j]) / sc_sd < 3.0:
+                                low_scale_sig = True
+                                break
+                    if (
+                        max_bragg_snr < 5.0
+                        or delta_chi2 < max(25.0, 5.0 * n_bragg_params)
+                        or any(psnr < 3.0 for psnr in phase_snrs)
+                        or low_scale_sig
+                    ):
+                        raise ValueError(
+                            "No statistically significant Bragg signal above background "
+                            f"(max_snr={max_bragg_snr:.2f}, delta_chi2={delta_chi2:.2f}, "
+                            f"min_phase_snr={min(phase_snrs, default=0.0):.2f})"
+                        )
 
                 if not math.isfinite(rwp) or rwp < 0.0 or not math.isfinite(gof):
                     raise ValueError("Invalid residual or goodness of fit")

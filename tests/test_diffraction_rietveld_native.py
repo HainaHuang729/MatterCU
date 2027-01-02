@@ -138,8 +138,8 @@ def test_read_instrument_params_gsas1_prm_doublet_and_synchrotron(tmp_path: Path
                 "INS   BANK      1",
                 "INS   HTYPE   PXCR",
                 "INS  1 IRAD   1",
-                "INS  1 ICONS  1.540590  1.544390     -1.25      0.00      0.70         0      0.50",
-                "INS  1PRCF 1  3  15  0.001",
+                "INS  1 ICONS  1.540590  1.544390     -1.25      0.00      0.70    0      0.50",
+                "INS  1PRCF1   3  15  0.001",
                 "INS  1PRCF11  2.000D+00 -2.000D+00  5.000D+00  1.000E-01",
                 "INS  1PRCF12  0.000E+00  0.000E+00  1.500E-02  1.500E-02",
             ]
@@ -168,8 +168,8 @@ def test_read_instrument_params_gsas1_prm_doublet_and_synchrotron(tmp_path: Path
         "\n".join(
             [
                 "INS   HTYPE   PXCR",
-                "INS  1 ICONS  1.540590  0.000000      0.00      0.00      0.50         0      0.00",
-                "INS  1PRCF 1  3  15  0.001",
+                "INS  1 ICONS  1.540590  0.000000      0.00      0.00      0.50    0      0.00",
+                "INS  1PRCF1   3  15  0.001",
                 "INS  1PRCF11  10.0  0.0  10.0  0.0",
                 "INS  1PRCF12  2.5  1.25  0.0  0.0",
             ]
@@ -191,8 +191,8 @@ def test_read_instrument_params_gsas1_prm_doublet_and_synchrotron(tmp_path: Path
             [
                 "INS   BANK      1",
                 "INS   HTYPE   PXCR",
-                "INS  1 ICONS  1.540590  0.000000      0.50      0.00      0.70         1      0.00",
-                "INS  1PRCF 1  2  15  0.001",
+                "INS  1 ICONS  1.540590  0.000000      0.50      0.00      0.70    1      0.00",
+                "INS  1PRCF1   2  15  0.001",
                 "INS  1PRCF11  1.500E+00 -2.000E-01  8.000E-01  6.000E-01",
                 "INS  1PRCF12  3.000E-01",
             ]
@@ -222,7 +222,7 @@ def test_read_instrument_params_gsas1_prm_doublet_and_synchrotron(tmp_path: Path
             [
                 "INS   BANK      1",
                 "INS   HTYPE   PXCR",
-                "INS  1 ICONS  0.408000  0.000000      0.50      0.00      0.99         0      0.00",
+                "INS  1 ICONS  0.408000  0.000000      0.50      0.00      0.99    0      0.00",
                 "INS  1 DETAZM   90.0",
                 "INS  1PRCF11  1.500E+00 -2.000E-01  8.000E-01  6.000E-01",
                 "INS  1PRCF12  3.000E-01",
@@ -328,7 +328,7 @@ def test_read_instrument_params_validation(tmp_path: Path) -> None:
 
     bad_mono = tmp_path / "bad_mono.prm"
     bad_mono.write_text(
-        "INS  1 ICONS  1.540590  0.000000      0.00      0.00     -0.20         1      0.00\n",
+        "INS  1 ICONS  1.540590  0.000000      0.00      0.00     -0.20    1      0.00\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="POLA"):
@@ -336,8 +336,8 @@ def test_read_instrument_params_validation(tmp_path: Path) -> None:
 
     bad_ptype = tmp_path / "bad_ptype.prm"
     bad_ptype.write_text(
-        "INS  1 ICONS  1.540590  0.000000      0.00      0.00      0.50         0      0.00\n"
-        "INS  1PRCF 1  4  15  0.001\n",
+        "INS  1 ICONS  1.540590  0.000000      0.00      0.00      0.50    0      0.00\n"
+        "INS  1PRCF1   4  15  0.001\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="profile"):
@@ -345,8 +345,8 @@ def test_read_instrument_params_validation(tmp_path: Path) -> None:
 
     bad_fcj = tmp_path / "bad_fcj.prm"
     bad_fcj.write_text(
-        "INS  1 ICONS  1.540590  0.000000      0.00      0.00      0.50         0      0.00\n"
-        "INS  1PRCF 1  3  15  0.001\n"
+        "INS  1 ICONS  1.540590  0.000000      0.00      0.00      0.50    0      0.00\n"
+        "INS  1PRCF1   3  15  0.001\n"
         "INS  1PRCF11  2.0 -2.0 5.0 0.0\n"
         "INS  1PRCF12  0.0  0.0 -0.01 0.01\n",
         encoding="utf-8",
@@ -364,11 +364,11 @@ def test_read_instrument_params_hardening_and_radiation_guards(tmp_path: Path) -
             [
                 "INS   BANK      2",
                 "INS   HTYPE   PXCR",
-                "INS  1 ICONS  1.540590  1.544390      0.00                0.75                0.50",
-                "INS  1PRCF 1  3  15  0.001",
+                "INS  1 ICONS  1.540590  1.544390      0.00                0.75           0.50",
+                "INS  1PRCF1   3  15  0.001",
                 "INS  1PRCF11  2.0 -2.0 5.0 0.2",
                 "INS  1PRCF12  1.0  0.5  0.01  0.02",
-                "INS  2 ICONS  0.710730  0.000000      5.00      0.00      0.10         0      0.00",
+                "INS  2 ICONS  0.710730  0.000000      5.00      0.00      0.10    0      0.00",
                 "INS  2PRCF11  99.0  0.0  99.0  0.0",
             ]
         )
@@ -390,7 +390,7 @@ def test_read_instrument_params_hardening_and_radiation_guards(tmp_path: Path) -
     for label, text in (
         ("pncr", "INS   HTYPE   PNCR\nINS  1 ICONS  1.540590\n"),
         ("pxt", "INS   HTYPE   PXT \nINS  1 ICONS  1.540590\n"),
-        ("irad0", "INS   HTYPE   PXCR\nINS  1 IRAD   0\nINS  1 ICONS  1.540590\n"),
+        ("irad0_no_htype", "INS  1 IRAD   0\nINS  1 ICONS  1.540590\n"),
     ):
         p = tmp_path / f"bad_{label}.prm"
         p.write_text(text, encoding="utf-8")
@@ -823,8 +823,8 @@ def test_profile_positivity_and_bernstein_roundtrip() -> None:
     t0 = math.tan(math.radians(5.0))
     t1 = math.tan(math.radians(45.0))
     for u, v, w, p in ((0.015, -0.005, 0.010, 0.0), (0.02, -0.008, 0.006, 0.003)):
-        b0, alpha, b2 = _uvw_to_bernstein(u, v, w, t0, t1, p_deg2=p)
-        u2, v2, w2 = _bernstein_to_uvw(b0, alpha, b2, t0, t1, p_deg2=p)
+        b0, delta1, b2 = _uvw_to_bernstein(u, v, w, t0, t1, p_deg2=p)
+        u2, v2, w2 = _bernstein_to_uvw(b0, delta1, b2, t0, t1, p_deg2=p)
         assert u2 == pytest.approx(u, rel=1e-10, abs=1e-12)
         assert v2 == pytest.approx(v, rel=1e-10, abs=1e-12)
         assert w2 == pytest.approx(w, rel=1e-10, abs=1e-12)
@@ -833,8 +833,8 @@ def test_profile_positivity_and_bernstein_roundtrip() -> None:
     min_hg2 = 1e-6
     for b0 in (min_hg2, 0.01, 1.0):
         for b2 in (min_hg2, 0.01, 1.0):
-            for alpha in (-0.98, 0.0, 1.0, 200.0):
-                u, v, w = _bernstein_to_uvw(b0, alpha, b2, t0, t1, p_deg2=0.001, min_hg2=min_hg2)
+            for delta1 in (0.0, 0.001, 1.0, 20.0):
+                u, v, w = _bernstein_to_uvw(b0, delta1, b2, t0, t1, p_deg2=0.001, min_hg2=min_hg2)
                 _validate_profile_positivity(u, v, w, 0.0, 0.0, 10.0, 90.0, p_deg2=0.001, min_hg2=min_hg2)
 
 
@@ -2183,7 +2183,7 @@ def test_run_le_bail_audit_fixes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     np.testing.assert_array_equal(res_nobg.background, np.zeros_like(x))
 
     # SF-5: reflection_hkls, reflection_two_theta, intensity_convention populated
-    assert res_nobg.intensity_convention == "integrated_area_per_d_group"
+    assert res_nobg.intensity_convention == "unnormalized_lp_removed_group_intensity_primary_plus_secondary"
     assert res_nobg.reflection_two_theta is not None
     assert len(res_nobg.reflection_two_theta) == len(res_nobg.reflection_intensities)
     assert len(res_nobg.reflection_hkls) == len(res_nobg.reflection_intensities)
@@ -2581,7 +2581,7 @@ def test_batch_c_c4_c5_h2_h3_regressions(tmp_path: Path) -> None:
     )
     prof_stage = next(s for s in rep_c4["stages"] if s["name"] == "profile")
     assert "Inst::b0_hg2" in prof_stage["variables"]
-    assert "Inst::alpha_hg2" in prof_stage["variables"]
+    assert "Inst::delta1_hg2" in prof_stage["variables"]
     assert "Inst::b2_hg2" in prof_stage["variables"]
 
     # Invalid negative-H_G^2 starting instrument must fail instead of silently clamping
@@ -3001,8 +3001,8 @@ Si1 Si 0.0 0.0 0.0 1.0 0.006
         "\n".join(
             [
                 "INS   HTYPE   PXCR",
-                "INS  1 ICONS  0.710730  0.000000      0.00      0.00      0.50         0      0.00",
-                "INS  1PRCF 1  3  15  0.001",
+                "INS  1 ICONS  0.710730  0.000000      0.00      0.00      0.50    0      0.00",
+                "INS  1PRCF1   3  15  0.001",
                 "INS  1PRCF11  2.0  0.0  5.0  0.0",
                 "INS  1PRCF12  0.0  0.0  0.0  0.0",
             ]
@@ -3035,3 +3035,411 @@ Si1 Si 0.0 0.0 0.0 1.0 0.006
         out_lb_pub / "refined_cu_pub.cif"
     ).read_text(encoding="utf-8")
 
+
+def test_gpt_reaudit_closure_regressions(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import json
+
+    from mattercu.cli import main
+    from mattercu.diffraction.rietveld_native import (
+        _accumulate_profile_chunks,
+        _bernstein_to_uvw,
+        _build_phase_cache,
+        _compute_cov_from_jac,
+        _ensure_phase_cache,
+        _eval_phase_unit_profile,
+        _eval_pv_component,
+        _parse_gsas_std_values,
+        _tch_fwhm_eta,
+        _uvw_to_bernstein,
+        _wavelength_components,
+    )
+
+    cu_cif = _cu_cif(tmp_path, a=3.615, name="cu_reaudit.cif")
+    cu_crys = AsymmetricCrystal.from_cif(cu_cif)
+
+    # --- C5: exact linear background, pure Poisson noise, and constant Le Bail scan ---
+    x_lin = np.linspace(35.0, 95.0, 1201)
+    lin_pat = PowderPattern(
+        x_lin, 100.0 + x_lin, sigma=np.full_like(x_lin, 10.0), data_category="synthetic"
+    )
+    inst_lin = InstrumentParams(wavelength=1.5406, x_deg=0.2, y_deg=0.1)
+    rep_lin = refine_rietveld_native(cu_cif, lin_pat, inst_lin, out_dir=tmp_path / "out_c5_lin")
+    assert rep_lin["status"] in {"failed", "incomplete"}
+    assert rep_lin["cell_estimates"] == {}
+    assert "bragg" in rep_lin.get("error", "").lower()
+
+    rng = np.random.default_rng(16)
+    y_pois = rng.poisson(100, 1201).astype(float)
+    pois_pat = PowderPattern(
+        x_lin, y_pois, sigma=np.full_like(x_lin, 10.0), data_category="synthetic"
+    )
+    rep_pois = refine_rietveld_native(
+        cu_cif, pois_pat, InstrumentParams(wavelength=1.5406), out_dir=tmp_path / "out_c5_pois"
+    )
+    assert rep_pois["status"] in {"failed", "incomplete"}
+    assert rep_pois["cell_estimates"] == {}
+    assert "bragg" in rep_pois.get("error", "").lower()
+
+    const_pat = PowderPattern(
+        x_lin, np.full_like(x_lin, 100.0), sigma=np.full_like(x_lin, 10.0), data_category="synthetic"
+    )
+    with pytest.raises(ValueError, match="constant"):
+        run_le_bail(cu_crys, const_pat, InstrumentParams(wavelength=1.5406))
+    # SF-3 preserved: background_terms=0 still works on constant 100-count scan
+    res_const_nobg = run_le_bail(
+        cu_crys, const_pat, InstrumentParams(wavelength=1.5406), background_terms=0, max_iter=2
+    )
+    np.testing.assert_array_equal(res_const_nobg.background, np.zeros_like(x_lin))
+
+    # --- C4: shifted Cu (111) negative H_G^2 rejected before 00_initial & in fixed-profile Le Bail ---
+    x_shift = np.linspace(43.5, 100.0, 2261)
+    inst_shift = InstrumentParams(
+        wavelength=1.5406,
+        zero_deg=0.5,
+        u_deg2=0.0,
+        v_deg2=0.02,
+        w_deg2=-0.02 * math.tan(math.radians(43.45 / 2.0)),
+        x_deg=0.04,
+    )
+    clean_shift = simulate_rietveld_pattern(cu_crys, x_shift, inst_shift, scale=0.05, background_coeffs=[20.0])
+    obs_shift = PowderPattern(
+        x_shift,
+        clean_shift.intensity,
+        sigma=np.sqrt(np.maximum(clean_shift.intensity, 1.0)),
+        data_category="synthetic",
+    )
+    out_shift = tmp_path / "out_c4_shift"
+    rep_shift = refine_rietveld_native(cu_cif, obs_shift, inst_shift, out_dir=out_shift, background_degree=1)
+    assert rep_shift["status"] == "failed"
+    assert not any(s.get("accepted") for s in rep_shift["stages"])
+    assert not list(out_shift.glob("refined_*.cif"))
+    assert not (out_shift / "fit.tsv").exists()
+    with pytest.raises(ValueError, match="Gaussian"):
+        run_le_bail(cu_crys, obs_shift, inst_shift, refine_profile=False, max_iter=2)
+
+    # Bernstein endpoint counterexample (b0 == min_hg2)
+    b0, delta1, b2 = _uvw_to_bernstein(0.01, -0.0025, 1e-6, 0.25, 1.0, min_hg2=1e-6)
+    u_rt, v_rt, w_rt = _bernstein_to_uvw(b0, delta1, b2, 0.25, 1.0, min_hg2=1e-6)
+    assert u_rt == pytest.approx(0.01, rel=0.0, abs=1e-14)
+    assert v_rt == pytest.approx(-0.0025, rel=0.0, abs=1e-14)
+    assert w_rt == pytest.approx(1e-6, rel=0.0, abs=1e-14)
+
+    # --- H1: convergence-controlled FCJ quadrature & exact geometric cutoff ---
+    def _ref_fcj(x_arr: np.ndarray, tth_val: float, inst_val: InstrumentParams, n_ref: int) -> np.ndarray:
+        psi_slit = math.atan(inst_val.asym)
+        tth_r = math.radians(tth_val)
+        psi_max = min(psi_slit, tth_r if math.cos(tth_r) > 0.0 else math.pi - tth_r)
+        gx, gw = np.polynomial.legendre.leggauss(n_ref)
+        u = 0.5 * (gx + 1.0)
+        w = 0.5 * gw
+        psi = psi_max * u
+        ratio = np.clip(math.cos(tth_r) / np.cos(psi), -1.0, 1.0)
+        shifts = np.rad2deg(np.arccos(ratio)) - tth_val
+        raw_w = w * np.maximum(1.0 - psi / psi_slit, 0.0)
+        weights = raw_w / np.sum(raw_w)
+        h_a, e_a, _ = _tch_fwhm_eta(np.array([tth_val]), inst_val)
+        out_y = np.zeros_like(x_arr)
+        for s_m, w_m in zip(shifts, weights):
+            out_y += w_m * _eval_pv_component(x_arr - tth_val - s_m, h_a[0], e_a[0])
+        return out_y
+
+    for tth_val, fwhm_val, asym_val, x_grid, n_ref, tol_l2 in (
+        (2.0, 0.01, 0.03, np.linspace(0.7, 2.15, 2901), 2048, 1e-3),
+        (1.72, 0.003, 0.03, np.linspace(0.05, 1.80, 3501), 4096, 1e-3),
+        (0.5, 0.04, 0.03, np.linspace(0.001, 0.9, 1800), 1024, 1e-3),
+    ):
+        inst_h1 = InstrumentParams(
+            wavelength=0.408, u_deg2=0.0, v_deg2=0.0, w_deg2=fwhm_val**2, asym=asym_val
+        )
+        y_got = _accumulate_profile_chunks(x_grid, np.array([tth_val]), np.array([1.0]), inst_h1)
+        y_ref = _ref_fcj(x_grid, tth_val, inst_h1, n_ref)
+        rel_l2 = float(np.linalg.norm(y_got - y_ref) / np.linalg.norm(y_ref))
+        assert rel_l2 < tol_l2, f"tth={tth_val}, fwhm={fwhm_val}: rel_l2={rel_l2:.3e}"
+        dy = np.diff(y_got)
+        maxima = np.flatnonzero(
+            (dy[:-1] > 0.0) & (dy[1:] <= 0.0) & (y_got[1:-1] > 0.01 * float(np.max(y_got)))
+        )
+        assert len(maxima) == 1, f"tth={tth_val}, fwhm={fwhm_val}: {len(maxima)} maxima"
+
+    # --- H2: unclipped reference enumeration ceiling at 0.408 A (87-100 deg) ---
+    ni_start_cif = _write_cif(
+        tmp_path,
+        "ni_h2_start.cif",
+        """
+# data_category: synthetic
+data_NiH2Start
+_cell_length_a 5.000000
+_cell_length_b 6.000000
+_cell_length_c 7.000000
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'P m m m'
+_space_group_IT_number 47
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+Ni1 Ni 0.0 0.0 0.0 1.0 0.005
+""",
+    )
+    ni_true_cif = _write_cif(
+        tmp_path,
+        "ni_h2_true.cif",
+        ni_start_cif.read_text(encoding="utf-8")
+        .replace("5.000000", "5.700000")
+        .replace("6.000000", "5.300000"),
+    )
+    ni_start = AsymmetricCrystal.from_cif(ni_start_cif)
+    ni_true = AsymmetricCrystal.from_cif(ni_true_cif)
+    inst_h2 = InstrumentParams(wavelength=0.408, u_deg2=0.0, v_deg2=0.0, w_deg2=0.02)
+    x_h2 = np.linspace(87.0, 100.0, 1301)
+    comps_h2 = _wavelength_components(inst_h2)
+    cache_h2 = _build_phase_cache(
+        "ni",
+        ni_start,
+        ni_start,
+        x_h2,
+        inst_h2,
+        comps_h2,
+        po_axis=None,
+        march_r=1.0,
+        vary_cell=True,
+        vary_positions=False,
+        vary_u=False,
+        vary_occ=False,
+        vary_po=False,
+    )
+    assert any(np.array_equal(h, [20, 0, 0]) for h in cache_h2.hkls)
+    from mattercu.diffraction.forward import _friedel_pairs
+    from mattercu.diffraction.rietveld_native import _cell_row_lattice, _search_g_limits
+
+    g_lo_h2, g_hi_h2, _ = _search_g_limits(x_h2, inst_h2)
+    lat_h2_t = _cell_row_lattice(ni_true.cell)
+    lens_h2 = np.linalg.norm(cache_h2.hkls @ np.linalg.inv(lat_h2_t).T, axis=1)
+    in_h2 = (lens_h2 >= g_lo_h2) & (lens_h2 <= g_hi_h2)
+    hkls_fresh_h2, _ = _friedel_pairs(lat_h2_t, g_lo_h2, g_hi_h2)
+    assert len(hkls_fresh_h2) == 8399
+    assert set(map(tuple, cache_h2.hkls[in_h2].tolist())) == set(
+        map(tuple, hkls_fresh_h2.tolist())
+    )
+    y_h2_cached = _eval_phase_unit_profile(
+        cache_h2,
+        x_h2,
+        ni_true.cell,
+        inst_h2,
+        comps_h2,
+        march_r=1.0,
+        dx_free=None,
+        u_isos=None,
+        occupancies=None,
+        recompute_po=False,
+    )
+    y_h2_fresh = simulate_rietveld_pattern(ni_true, x_h2, inst_h2, scale=1.0).intensity
+    rel_h2 = float(np.linalg.norm(y_h2_cached - y_h2_fresh) / np.linalg.norm(y_h2_fresh))
+    # Unmerged cache vs d-merged simulate_rietveld_pattern matches to ~2e-7
+    assert rel_h2 < 1e-6
+    # Forced smaller cache (g_hi_cached=3.99) must still rebuild past 3.99
+    small_h2 = _build_phase_cache(
+        "ni",
+        ni_start,
+        ni_start,
+        x_h2,
+        inst_h2,
+        comps_h2,
+        po_axis=None,
+        march_r=1.0,
+        vary_cell=True,
+        vary_positions=False,
+        vary_u=False,
+        vary_occ=False,
+        vary_po=False,
+        g_bounds=(3.0, 3.99),
+    )
+    caches_h2 = {"ni": small_h2}
+    rebuilt_h2, g_win_h2 = _ensure_phase_cache(
+        caches_h2,
+        "ni",
+        ni_start,
+        ni_start,
+        x_h2,
+        ni_true.cell,
+        inst_h2,
+        comps_h2,
+        po_axis=None,
+        march_r=1.0,
+        vary_cell=True,
+        vary_positions=False,
+        vary_u=False,
+        vary_occ=False,
+        vary_po=False,
+    )
+    assert rebuilt_h2.g_hi_cached > 4.0
+    assert any(np.array_equal(h, [20, 0, 0]) for h in rebuilt_h2.hkls)
+    y_h2_rebuilt = _eval_phase_unit_profile(
+        rebuilt_h2,
+        x_h2,
+        ni_true.cell,
+        inst_h2,
+        comps_h2,
+        march_r=1.0,
+        dx_free=None,
+        u_isos=None,
+        occupancies=None,
+        recompute_po=False,
+        g_window=g_win_h2,
+    )
+    assert float(np.linalg.norm(y_h2_rebuilt - y_h2_fresh) / np.linalg.norm(y_h2_fresh)) < 1e-6
+
+    # --- C2: alternate PRCF / PRCF 1 / PRCF 2 matches numbered PRCF1 / PRCF11 / PRCF12 ---
+    prm_num = tmp_path / "prcf_num.prm"
+    prm_num.write_text(
+        "\n".join(
+            [
+                "INS   HTYPE   PXCR",
+                "INS  1 IRAD     3",
+                "INS  1 ICONS  1.540500  1.544300       0.0         0       0.7    0       0.5   ",
+                "INS  1PRCF1     3    8      0.01",
+                "INS  1PRCF11   2.000000E+00  -2.000000E+00   5.000000E+00   0.100000E+00",
+                "INS  1PRCF12   1.000000E+00   5.000000E-01   0.150000E-01   0.150000E-01",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    prm_alt = tmp_path / "prcf_alt.prm"
+    prm_alt.write_text(
+        prm_num.read_text(encoding="utf-8")
+        .replace("INS  1PRCF1 ", "INS  1PRCF  ")
+        .replace("INS  1PRCF11", "INS  1PRCF 1")
+        .replace("INS  1PRCF12", "INS  1PRCF 2"),
+        encoding="utf-8",
+    )
+    assert read_instrument_params(prm_alt) == read_instrument_params(prm_num)
+
+    # Incomplete and mixed PRCF families rejected
+    prm_mix = tmp_path / "prcf_mix.prm"
+    prm_mix.write_text(
+        prm_num.read_text(encoding="utf-8").replace("INS  1PRCF1 ", "INS  1PRCF  "),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Ambiguous|PRCF"):
+        read_instrument_params(prm_mix)
+    prm_inc = tmp_path / "prcf_inc.prm"
+    prm_inc.write_text(
+        "\n".join(
+            [
+                "INS   HTYPE   PXCR",
+                "INS  1 ICONS  1.540500  1.544300       0.0         0       0.7    0       0.5   ",
+                "INS  1PRCF      3    8      0.01",
+                "INS  1PRCF 1   2.0  -2.0  5.0  0.1",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Incomplete|PRCF"):
+        read_instrument_params(prm_inc)
+
+    # --- SF-1: ICONS blank reserved field + POLA=0.7 + IPOLA=0 + 1.000000 / 0.512345 ---
+    for ratio_str, ratio_val in (("  1.000000", 1.0), ("  0.512345", 0.512345)):
+        p_ic = tmp_path / f"icons_{ratio_val}.prm"
+        p_ic.write_text(
+            f"INS   HTYPE   PXCR\nINS  1 ICONS  1.540500  1.544300       0.0                 0.7    0{ratio_str}\n",
+            encoding="utf-8",
+        )
+        inst_ic = read_instrument_params(p_ic)
+        assert inst_ic.polarization == pytest.approx(0.7)
+        assert inst_ic.secondary_ratio == pytest.approx(ratio_val)
+
+    # --- SF-2: PXCR + IRAD=0 accepted ---
+    p_pxcr0 = tmp_path / "pxcr_irad0.prm"
+    p_pxcr0.write_text(
+        "INS   HTYPE   PXCR\nINS  1 IRAD     0\nINS  1 ICONS  1.540500  0.000000       0.0         0       0.5    0       0.0\n",
+        encoding="utf-8",
+    )
+    assert read_instrument_params(p_pxcr0).wavelength == pytest.approx(1.5405)
+
+    # --- C3: fractional STD intensity variance I / N_ctr ---
+    vals_frac, sig_frac = _parse_gsas_std_values([" 2  0.50"], 1)
+    assert vals_frac[0] == pytest.approx(0.5)
+    assert sig_frac[0] ** 2 == pytest.approx(0.25)
+
+    # --- SF-4: max_iter=1 gives identical gof for refine_profile=True/False ---
+    inst_sf = InstrumentParams(wavelength=1.54059, u_deg2=0.01, v_deg2=-0.002, w_deg2=0.01)
+    x_sf = np.linspace(35.0, 95.0, 601)
+    clean_sf = simulate_rietveld_pattern(cu_crys, x_sf, inst_sf, scale=0.05, background_coeffs=[20.0])
+    obs_sf = PowderPattern(
+        x_sf, clean_sf.intensity, sigma=np.sqrt(np.maximum(clean_sf.intensity, 1.0)), data_category="synthetic"
+    )
+    lb_p0 = run_le_bail(cu_crys, obs_sf, inst_sf, max_iter=1, refine_profile=False, prescale_cell=False)
+    lb_p1 = run_le_bail(cu_crys, obs_sf, inst_sf, max_iter=1, refine_profile=True, prescale_cell=False)
+    assert lb_p1.gof == pytest.approx(lb_p0.gof, rel=1e-12, abs=1e-12)
+
+    # --- SF-5: final Le Bail groups refreshed after degeneracy splitting (38 -> 63) ---
+    ortho_start_cif = _write_cif(
+        tmp_path,
+        "ni_sf5_start.cif",
+        ni_start_cif.read_text(encoding="utf-8").replace("6.000000", "5.000000"),
+    )
+    ortho_true_cif = _write_cif(
+        tmp_path,
+        "ni_sf5_true.cif",
+        ni_start_cif.read_text(encoding="utf-8")
+        .replace("5.000000", "5.010000")
+        .replace("6.000000", "4.990000"),
+    )
+    ortho_start = AsymmetricCrystal.from_cif(ortho_start_cif)
+    ortho_true = AsymmetricCrystal.from_cif(ortho_true_cif)
+    inst_sf5 = InstrumentParams(wavelength=1.54059, u_deg2=0.0, v_deg2=0.0, w_deg2=0.01)
+    x_sf5 = np.linspace(15.0, 70.0, 1101)
+    clean_sf5 = simulate_rietveld_pattern(ortho_true, x_sf5, inst_sf5, scale=0.05, background_coeffs=[10.0])
+    obs_sf5 = PowderPattern(
+        x_sf5, clean_sf5.intensity, sigma=np.sqrt(np.maximum(clean_sf5.intensity, 1.0)), data_category="synthetic"
+    )
+    res_sf5 = run_le_bail(
+        ortho_start, obs_sf5, inst_sf5, max_iter=1, refine_profile=False, prescale_cell=False
+    )
+    assert len(res_sf5.reflection_hkls) == 63
+    assert len(res_sf5.reflection_intensities) == 63
+    assert res_sf5.intensity_convention == "unnormalized_lp_removed_group_intensity_primary_plus_secondary"
+    g_030 = [i for i, grp in enumerate(res_sf5.reflection_hkls) if (0, 3, 0) in grp]
+    g_300 = [i for i, grp in enumerate(res_sf5.reflection_hkls) if (3, 0, 0) in grp]
+    assert g_030 and g_300 and g_030 != g_300
+
+    # --- CLI p_deg2 preserved in summary.json ---
+    inst_prm = read_instrument_params(prm_num)
+    clean_cli = simulate_rietveld_pattern(cu_crys, x_sf, inst_prm, scale=0.05, background_coeffs=[20.0])
+    xye_cli = _write_xye(
+        tmp_path / "cu_pdeg2.xye",
+        PowderPattern(x_sf, clean_cli.intensity, sigma=np.sqrt(np.maximum(clean_cli.intensity, 1.0))),
+        np.sqrt(np.maximum(clean_cli.intensity, 1.0)),
+    )
+    out_cli = tmp_path / "out_cli_pdeg2"
+    rc = main(
+        [
+            "xrd",
+            "lebail",
+            str(cu_cif),
+            str(xye_cli),
+            "--instrument",
+            str(prm_num),
+            "--out-dir",
+            str(out_cli),
+        ]
+    )
+    assert rc == 0
+    cli_sum = json.loads(capsys.readouterr().out)
+    assert cli_sum["instrument"]["p_deg2"] == pytest.approx(inst_prm.p_deg2)
+
+    # --- Noiseless s2 == 0 covariance stays nonzero PSD ---
+    jac_nl = np.array([[1.0, 0.0], [0.0, 2.0], [1.0, 1.0]], dtype=float)
+    cov_nl, sing_nl, _, _ = _compute_cov_from_jac(jac_nl, np.zeros(3), 3, 2, ["a", "b"])
+    assert sing_nl == 0
+    assert np.all(np.diag(cov_nl) > 0.0)

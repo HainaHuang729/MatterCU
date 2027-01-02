@@ -587,4 +587,3 @@ def test_guards_module_exports(tmp_path):
     assert engine._check_structure is _check_structure
     assert engine._min_distances_from_expanded is _min_distances_from_expanded
     assert engine._element_symbol is _element_symbol
-

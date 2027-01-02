@@ -18,6 +18,7 @@ from .refinement import fit_profile
 from .rietveld import refine_rietveld
 from .rietveld_native import (
     InstrumentParams,
+    _instrument_dict,
     read_instrument_params,
     read_powder_data,
     run_le_bail,
@@ -596,7 +597,6 @@ def _run_lebail(args):
         result.crystal.to_cif_string(data_category="unverified_prediction"),
         encoding="utf-8",
     )
-    ri = result.instrument
     summary = {
         "engine": "mattercu_native",
         "method": "le_bail",
@@ -610,20 +610,7 @@ def _run_lebail(args):
         "cell": [float(v) for v in result.crystal.cell],
         "free_cell_names": list(result.crystal.free_cell_names()),
         "free_cell_values": [float(v) for v in result.crystal.free_cell_values()],
-        "instrument": {
-            "wavelength": ri.wavelength,
-            "secondary_wavelength": ri.secondary_wavelength,
-            "secondary_ratio": ri.secondary_ratio,
-            "polarization": ri.polarization,
-            "azimuth_deg": ri.azimuth_deg,
-            "zero_deg": ri.zero_deg,
-            "u_deg2": ri.u_deg2,
-            "v_deg2": ri.v_deg2,
-            "w_deg2": ri.w_deg2,
-            "x_deg": ri.x_deg,
-            "y_deg": ri.y_deg,
-            "asym": ri.asym,
-        },
+        "instrument": _instrument_dict(result.instrument),
         "rwp_percent": result.rwp_percent,
         "rp_percent": result.rp_percent,
         "gof": result.gof,

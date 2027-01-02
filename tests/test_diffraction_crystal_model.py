@@ -945,4 +945,3 @@ def test_rhombohedral_alpha_119_5_lifecycle(tmp_path: Path) -> None:
         PowderStructure.from_cif(ambig_path)
     with pytest.raises(ValueError, match="Ambiguous symmetry expansion"):
         AsymmetricCrystal.from_cif(ambig_path)
-
