@@ -487,3 +487,104 @@ def test_prescale_skips_gracefully_outside_bragg_brentano_domain(tmp_path):
         engine._prescale_cif_if_needed(
             cif, struct, _StubHist(x_syn, y_syn), {"Lam": 0.0}, 0.03, tmp_path, "published_experiment"
         )
+
+
+def test_guards_module_exports(tmp_path):
+    """Verify shared periodic physical guards are exported cleanly from _guards."""
+    pytest.importorskip("gemmi")
+    from mattercu.diffraction._guards import (
+        _cell_orth_matrix,
+        _check_structure,
+        _diagnostics,
+        _element_symbol,
+        _lll_reduce_3d,
+        _min_distances_from_expanded,
+        _model_geometry_fingerprint,
+        _strong_correlations,
+        _write_summary,
+    )
+
+    assert _element_symbol("Fe3+") == "Fe"
+    orth = _cell_orth_matrix(
+        {"a": 10.0, "b": 10.0, "c": 10.0, "alpha": 90.0, "beta": 90.0, "gamma": 90.0}
+    )
+    b_red, _ = _lll_reduce_3d(orth)
+    assert b_red.shape == (3, 3)
+
+    base = {
+        "space_group": "P 1",
+        "cell": {
+            "a": 10.0,
+            "b": 10.0,
+            "c": 10.0,
+            "alpha": 90.0,
+            "beta": 90.0,
+            "gamma": 90.0,
+            "volume": 1000.0,
+        },
+        "max_site_occupancy": 1.0,
+        "sites": [
+            {
+                "element": "Fe",
+                "label": "Fe1",
+                "multiplicity": 1,
+                "symmetry": "1",
+                "xyz": [0.10, 0.10, 0.10],
+                "occupancy": 0.5,
+                "u_iso": 0.01,
+            },
+            {
+                "element": "Ni",
+                "label": "Ni1",
+                "multiplicity": 1,
+                "symmetry": "1",
+                "xyz": [0.10, 0.10, 0.10],
+                "occupancy": 0.5,
+                "u_iso": 0.01,
+            },
+        ],
+    }
+
+    # Shared substitutional disorder (occ1 + occ2 <= 1.0 at distance 0) must pass.
+    _check_structure(deepcopy(base), base)
+    assert len(_model_geometry_fingerprint(base)) == 64
+    d_non_h, _, _, _ = _min_distances_from_expanded(
+        [
+            ("Fe", "Fe1", np.array([0.10, 0.10, 0.10]), 0.5),
+            ("Ni", "Ni1", np.array([0.10, 0.10, 0.10]), 0.5),
+        ],
+        base["cell"],
+    )
+    assert d_non_h == pytest.approx(10.0)
+
+    # Coincident sites with occ1 + occ2 > 1.05 must be rejected.
+    over_occ = deepcopy(base)
+    over_occ["sites"][0]["occupancy"] = 0.6
+    over_occ["sites"][1]["occupancy"] = 0.5
+    with pytest.raises(ValueError, match="interatomic distance"):
+        _check_structure(over_occ, base)
+
+    # Collapsed bond < 1.10 A must be rejected even for small fractional coordinate shifts.
+    bonded = deepcopy(base)
+    bonded["sites"][1]["xyz"] = [0.220, 0.10, 0.10]  # 1.20 A from Fe1
+    _check_structure(bonded, bonded)
+    collapsed = deepcopy(bonded)
+    collapsed["sites"][1]["xyz"] = [0.205, 0.10, 0.10]  # 1.05 A from Fe1
+    with pytest.raises(ValueError, match="interatomic distance"):
+        _check_structure(collapsed, bonded)
+
+    # Diagnostics, correlation check, and summary writer work directly from _guards.
+    table = np.column_stack(
+        [np.linspace(10.0, 20.0, 10), np.ones(10), np.ones(10), np.zeros(10), np.zeros(10), np.ones(10)]
+    )
+    assert _diagnostics(table)["warnings"] == []
+    cov = {"covMatrix": [[1.0, -1.98], [-1.98, 4.0]], "varyList": ["a", "b"]}
+    assert _strong_correlations(cov) == [["a", "b", -0.99]]
+    _write_summary(tmp_path, {"status": "ok"})
+    assert json.loads((tmp_path / "summary.json").read_text(encoding="utf-8")) == {"status": "ok"}
+
+    # Re-exports on rietveld module remain identical.
+    assert engine._check_structure is _check_structure
+    assert engine._min_distances_from_expanded is _min_distances_from_expanded
+    assert engine._element_symbol is _element_symbol
+
