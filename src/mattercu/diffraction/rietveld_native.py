@@ -1921,7 +1921,10 @@ def _compute_cov_from_jac(
 ) -> tuple[np.ndarray, int, list[list[Any]], list[str]]:
     """Compute column-normalized SVD covariance matrix in physical parameter units."""
     dof = max(n_obs - n_vars, 1)
-    s2 = float(np.sum(r_w * r_w)) / dof
+    with np.errstate(over="ignore", invalid="ignore"):
+        s2 = float(np.sum(r_w * r_w)) / dof
+    if not math.isfinite(s2) or s2 < 0.0:
+        raise ValueError("Nonfinite residual variance")
     col_norm = np.linalg.norm(jac_phys, axis=0)
     safe_norm = np.where(col_norm > 1e-30, col_norm, 1.0)
     jac_norm = jac_phys / safe_norm[None, :]
@@ -1934,13 +1937,15 @@ def _compute_cov_from_jac(
     cov_norm = s2 * ((vt.T * inv_sv2[None, :]) @ vt)
     cov_phys = cov_norm / np.outer(safe_norm, safe_norm)
     cov_phys = 0.5 * (cov_phys + cov_phys.T)
+    if not np.all(np.isfinite(cov_phys)):
+        raise ValueError("Nonfinite parameter covariance")
 
     warnings: list[str] = []
     diag = np.diag(cov_phys)
-    if np.all(np.isfinite(cov_phys)) and np.all(diag > 0.0):
+    if np.all(diag > 0.0):
         strong = _strong_correlations({"covMatrix": cov_phys, "varyList": var_names})
     else:
-        pos = np.flatnonzero(np.isfinite(diag) & (diag > 0.0))
+        pos = np.flatnonzero(diag > 0.0)
         if len(pos) > 1:
             sub = cov_phys[np.ix_(pos, pos)]
             sub_names = [var_names[int(i)] for i in pos]
@@ -2001,14 +2006,18 @@ def _hill_howard_qpa(
     weight_fractions = {p: float(w_vec[i]) for i, p in enumerate(phase_names)}
     if len(phase_names) == 1 or cov_scales is None:
         return weight_fractions, {p: 0.0 for p in phase_names}
+    cov_arr = np.asarray(cov_scales, dtype=float)
+    if cov_arr.shape != (len(phase_names), len(phase_names)) or not np.all(
+        np.isfinite(cov_arr)
+    ):
+        raise ValueError("Nonfinite or malformed scale covariance matrix")
     sds: dict[str, float] = {}
     for i, p in enumerate(phase_names):
         grad = (mvs / total_q) * ((np.arange(len(phase_names)) == i).astype(float) - w_vec[i])
-        var = float(grad @ cov_scales @ grad)
-        if not math.isfinite(var):
-            sds[p] = 0.0
-        else:
-            sds[p] = math.sqrt(max(var, 0.0))
+        var = float(grad @ cov_arr @ grad)
+        if not math.isfinite(var) or var < -1e-18:
+            raise ValueError(f"Invalid weight-fraction variance for phase {p!r}: {var}")
+        sds[p] = math.sqrt(max(var, 0.0))
     return weight_fractions, sds
 
 
@@ -2133,6 +2142,7 @@ def _prealign_before_cell(
     march_r: Mapping[str, float],
     *,
     max_dilation: float,
+    use_prescale: bool = True,
     use_le_bail: bool,
     refine_shift: bool,
     data_category: str,
@@ -2171,21 +2181,21 @@ def _prealign_before_cell(
     _, _, base_calc = _solve_scales_and_bg(base_units, bg_basis, y_obs, sigma)
     base_rwp, _, _ = _fit_metrics(y_obs, base_calc, sigma, len(phase_names) + bg_basis.shape[1])
 
-    cand_crystals: dict[str, AsymmetricCrystal] = {}
+    cand_crystals: dict[str, AsymmetricCrystal] = dict(crystals)
     cand_inst = instrument
-    per_phase: dict[str, dict[str, Any]] = {}
+    iso_dilations: dict[str, float] = {}
+    prescale_warnings: list[str] = []
+    prescale_reasons: list[str] = []
     le_bail_rwp: float | None = None
 
-    for p in phase_names:
-        c0 = crystals[p]
-        scaled = _prescale_cell_isotropic(
-            c0, x, y_obs, instrument, max_dilation=max_dilation
-        )
-        a0 = float(c0.cell[0])
-        a1 = float(scaled.cell[0])
-        dil = (a1 / a0) - 1.0
-        cand_crystals[p] = scaled
-        per_phase[p] = {"dilation": float(dil), "scale_factor": float(a1 / a0)}
+    if use_prescale:
+        for p in phase_names:
+            c0 = crystals[p]
+            scaled = _prescale_cell_isotropic(
+                c0, x, y_obs, instrument, max_dilation=max_dilation
+            )
+            cand_crystals[p] = scaled
+            iso_dilations[p] = float(scaled.cell[0] / c0.cell[0] - 1.0)
 
     if use_le_bail and len(phase_names) == 1:
         p = phase_names[0]
@@ -2205,14 +2215,17 @@ def _prealign_before_cell(
             cand_crystals[p] = lb_res.crystal
             cand_inst = lb_res.instrument
             le_bail_rwp = float(lb_res.rwp_percent)
-        except (ValueError, RuntimeError):
-            pass
+        except (ValueError, RuntimeError) as exc:
+            prescale_warnings.append("le_bail_prealign_failed")
+            prescale_reasons.append(f"le_bail_prealign_failed: {type(exc).__name__}: {exc}")
 
     for p in phase_names:
         try:
             _check_structure(cand_crystals[p].snapshot_dict(), initial_snaps[p])
-        except ValueError:
+        except ValueError as exc:
             cand_crystals[p] = crystals[p]
+            prescale_warnings.append("prescale_guard_rejected")
+            prescale_reasons.append(f"prescale_guard_rejected[{p}]: {exc}")
 
     cand_comps = _wavelength_components(cand_inst)
     cand_units = [
@@ -2252,13 +2265,37 @@ def _prealign_before_cell(
         cand_crystals = dict(crystals)
         cand_inst = instrument
 
+    per_phase: dict[str, dict[str, Any]] = {}
+    for p in phase_names:
+        c0 = crystals[p]
+        c_final = cand_crystals[p]
+        scale_factor = float(c_final.cell[0] / c0.cell[0])
+        entry: dict[str, Any] = {
+            "dilation": float(scale_factor - 1.0),
+            "scale_factor": scale_factor,
+            "cell_ratios": {
+                fn: float(cv / v0)
+                for fn, cv, v0 in zip(
+                    c0.free_cell_names(), c_final.free_cell_values(), c0.free_cell_values()
+                )
+            },
+        }
+        if use_prescale:
+            entry["isotropic_dilation"] = iso_dilations[p]
+        per_phase[p] = entry
+
     info: dict[str, Any] = {
         "applied": bool(applied),
+        "isotropic_prescale": bool(use_prescale),
         "le_bail_prealign": bool(use_le_bail and len(phase_names) == 1),
         "baseline_rwp_percent": float(base_rwp),
         "candidate_rwp_percent": float(cand_rwp),
         "phases": per_phase,
+        "warnings": list(dict.fromkeys(prescale_warnings)),
+        "reasons": prescale_reasons,
     }
+    if prescale_reasons:
+        info["reason"] = "; ".join(prescale_reasons)
     if le_bail_rwp is not None:
         info["le_bail_rwp_percent"] = le_bail_rwp
     if len(phase_names) == 1:
@@ -2470,6 +2507,8 @@ def refine_rietveld_native(
         cur_warnings: list[str] = []
         last_rwp: float | None = None
         any_rolled_back = False
+        positions_rejected = False
+        po_rejected = False
 
         max_nfev = max(80, 35 * cycles)
         total_free_coords = sum(initial_crystals[p].free_coord_count() for p in phase_names)
@@ -2534,6 +2573,7 @@ def refine_rietveld_native(
                         po_axes,
                         cur_march_r,
                         max_dilation=max_prescale_dilation,
+                        use_prescale=bool(prescale_cell),
                         use_le_bail=do_le_bail,
                         refine_shift=bool(refine_shift),
                         data_category=obs.data_category,
@@ -2543,8 +2583,16 @@ def refine_rietveld_native(
                 vary_cell = i >= 2
                 vary_profile = i >= 3
                 vary_shift = vary_profile and bool(refine_shift)
-                vary_po = bool(po_axes) and i >= sequence.index("preferred_orientation")
-                vary_positions = (i >= sequence.index("positions")) and total_free_coords > 0
+                vary_po = (
+                    bool(po_axes)
+                    and i >= sequence.index("preferred_orientation")
+                    and not po_rejected
+                )
+                vary_positions = (
+                    (i >= sequence.index("positions"))
+                    and total_free_coords > 0
+                    and not positions_rejected
+                )
                 vary_u = name == "displacements"
                 vary_occ = name == "occupancy"
 
@@ -3031,6 +3079,10 @@ def refine_rietveld_native(
                     report = json.loads(json.dumps(report), parse_constant=lambda _: None)
                     _write_summary(out, report)
                     return report
+                if name == "positions":
+                    positions_rejected = True
+                elif name == "preferred_orientation":
+                    po_rejected = True
                 any_rolled_back = True
                 _write_summary(out, report)
 

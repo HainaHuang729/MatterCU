@@ -1293,6 +1293,14 @@ O2 O 0.73 0.5 0.5 1.0 0.010
     rejected_rb = [s for s in rep_rb["stages"] if not s["accepted"]]
     assert any(s["name"] == "positions" and "distance" in s["reason"].lower() for s in rejected_rb)
     assert "stage_rolled_back" in rep_rb["warnings"]
+    prof_rb = next(s for s in rep_rb["stages"] if s["name"] == "profile")
+    disp_rb = next(s for s in rep_rb["stages"] if s["name"] == "displacements")
+    assert not any("::xyz_" in v for v in disp_rb["variables"])
+    prof_xyz = [s["xyz"] for s in prof_rb["structure"]["dimer_start"]["sites"]]
+    disp_xyz = [s["xyz"] for s in disp_rb["structure"]["dimer_start"]["sites"]]
+    np.testing.assert_allclose(disp_xyz, prof_xyz, atol=1e-12)
+    final_crys = AsymmetricCrystal.from_cif(out_rb / "refined_dimer_start.cif")
+    np.testing.assert_allclose([s.fract_xyz for s in final_crys.sites], prof_xyz, atol=1e-8)
     CellEstimate.from_rietveld(rep_rb, "dimer_start", reviewed=True)
 
 
@@ -1368,3 +1376,123 @@ O1 O 0.5 0.5 0.5 0.78 0.006
     )
     assert bad_site_rep["status"] == "failed"
     assert bad_site_rep["cell_estimates"] == {}
+
+
+def test_refine_rietveld_native_prealign_flags_dilation_and_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import mattercu.diffraction.rietveld_native as rn
+
+    true_a = 5.431
+    start_a = true_a * 1.0025
+    true_cif = _cubic_cif(tmp_path, a=true_a, name="si_pa_true.cif")
+    start_cif = _cubic_cif(tmp_path, a=start_a, name="si_pa_start.cif")
+    inst = InstrumentParams(wavelength=1.54059, polarization=0.5, u_deg2=0.01, w_deg2=0.01)
+    x = np.linspace(25.0, 80.0, 2201)
+    clean = simulate_rietveld_pattern(
+        AsymmetricCrystal.from_cif(true_cif), x, inst, scale=0.01, background_coeffs=[50.0]
+    )
+    sigma = np.sqrt(np.maximum(clean.intensity, 1.0))
+    obs = PowderPattern(x, clean.intensity, sigma=sigma, data_category="synthetic")
+
+    def _forbid_iso(*args, **kwargs):
+        raise AssertionError("_prescale_cell_isotropic must not run when prescale_cell=False")
+
+    monkeypatch.setattr(rn, "_prescale_cell_isotropic", _forbid_iso)
+
+    # 1. prescale_cell=False, le_bail_prealign=True skips isotropic scan and logs post-Le-Bail shift
+    orig_run_le_bail = rn.run_le_bail
+    seen_lb: dict[str, float] = {}
+
+    def _spy_le_bail(*args, **kwargs):
+        res = orig_run_le_bail(*args, **kwargs)
+        seen_lb["a"] = float(res.crystal.cell[0])
+        return res
+
+    monkeypatch.setattr(rn, "run_le_bail", _spy_le_bail)
+    rep = refine_rietveld_native(
+        start_cif,
+        obs,
+        inst,
+        out_dir=tmp_path / "out_lb_only",
+        prescale_cell=False,
+        le_bail_prealign=True,
+        background_degree=1,
+    )
+    assert rep["status"] == "completed"
+    ps = rep["prescale"]
+    assert ps["isotropic_prescale"] is False
+    assert ps["le_bail_prealign"] is True
+    assert ps["applied"] is True
+    assert ps["warnings"] == []
+    assert ps["reasons"] == []
+    assert "isotropic_dilation" not in ps["phases"]["si_pa_start"]
+    cif_start_a = float(AsymmetricCrystal.from_cif(start_cif).cell[0])
+    expected_dil = seen_lb["a"] / cif_start_a - 1.0
+    assert ps["dilation"] == pytest.approx(expected_dil, rel=1e-10, abs=1e-12)
+    assert ps["phases"]["si_pa_start"]["dilation"] == pytest.approx(
+        expected_dil, rel=1e-10, abs=1e-12
+    )
+    assert abs(ps["dilation"]) > 1e-4
+
+    # 2. Le Bail exception is recorded in prescale warnings/reason (not silently swallowed)
+    def _boom_le_bail(*args, **kwargs):
+        raise RuntimeError("synthetic_lebail_boom")
+
+    monkeypatch.setattr(rn, "run_le_bail", _boom_le_bail)
+    rep_fail = refine_rietveld_native(
+        start_cif,
+        obs,
+        inst,
+        out_dir=tmp_path / "out_lb_fail",
+        prescale_cell=False,
+        le_bail_prealign=True,
+        background_degree=1,
+    )
+    assert rep_fail["status"] == "completed"
+    ps_fail = rep_fail["prescale"]
+    assert ps_fail["applied"] is False
+    assert "le_bail_prealign_failed" in ps_fail["warnings"]
+    assert "synthetic_lebail_boom" in ps_fail["reason"]
+    assert ps_fail["dilation"] == pytest.approx(0.0)
+
+    # 3. Guard failure inside prealignment (e.g. >10% volume shift) is logged explicitly
+    def _wild_le_bail(crystal, *args, **kwargs):
+        bad_crys = crystal.with_cell_params([float(crystal.cell[0]) * 1.15])
+        zeros = np.zeros(3, dtype=float)
+        return LeBailResult(bad_crys, inst, 1.0, 1.0, 1.0, zeros, zeros, zeros, zeros)
+
+    monkeypatch.setattr(rn, "run_le_bail", _wild_le_bail)
+    rep_guard = refine_rietveld_native(
+        start_cif,
+        obs,
+        inst,
+        out_dir=tmp_path / "out_lb_guard",
+        prescale_cell=False,
+        le_bail_prealign=True,
+        background_degree=1,
+    )
+    assert rep_guard["prescale"]["applied"] is False
+    assert "le_bail_prealign_failed" in rep_guard["prescale"]["warnings"]
+    assert "volume" in rep_guard["prescale"]["reason"].lower()
+
+
+def test_nonfinite_covariance_and_qpa_variance_rejected(tmp_path: Path) -> None:
+    from mattercu.diffraction.rietveld_native import _compute_cov_from_jac, _hill_howard_qpa
+
+    jac = np.array([[1.0, 0.2], [0.0, 1.5], [0.5, -0.3]], dtype=float)
+    with pytest.raises(ValueError, match="[Nn]onfinite"):
+        _compute_cov_from_jac(jac, np.array([1.0, float("nan"), 0.5]), 3, 2, ["a", "b"])
+    with pytest.raises(ValueError, match="[Nn]onfinite"):
+        _compute_cov_from_jac(jac, np.array([1e200, 0.0, 0.0]), 3, 2, ["a", "b"])
+
+    cu = AsymmetricCrystal.from_cif(_cu_cif(tmp_path))
+    mgo = AsymmetricCrystal.from_cif(_mgo_cif(tmp_path))
+    scales = np.array([1.0, 0.5], dtype=float)
+    for bad_cov in (
+        np.array([[float("nan"), 0.0], [0.0, 1.0]]),
+        np.array([[float("inf"), 0.0], [0.0, 1.0]]),
+        np.array([[-1.0, 0.0], [0.0, -1.0]]),
+    ):
+        with pytest.raises(ValueError, match="covariance|variance"):
+            _hill_howard_qpa(["cu", "mgo"], {"cu": cu, "mgo": mgo}, scales, bad_cov)
