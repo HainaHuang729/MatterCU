@@ -1496,3 +1496,359 @@ def test_nonfinite_covariance_and_qpa_variance_rejected(tmp_path: Path) -> None:
     ):
         with pytest.raises(ValueError, match="covariance|variance"):
             _hill_howard_qpa(["cu", "mgo"], {"cu": cu, "mgo": mgo}, scales, bad_cov)
+
+
+def test_refine_rietveld_backend_dispatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import importlib.util
+
+    import mattercu.diffraction as diff
+    from mattercu.diffraction import refine_rietveld
+
+    # Public API exports
+    for symbol in (
+        "AsymmetricCrystal",
+        "AsymmetricSite",
+        "InstrumentParams",
+        "LeBailResult",
+        "read_instrument_params",
+        "read_powder_data",
+        "refine_rietveld_native",
+        "run_le_bail",
+        "simulate_rietveld_pattern",
+    ):
+        assert hasattr(diff, symbol), f"Missing export mattercu.diffraction.{symbol}"
+        assert symbol in diff.__all__, f"Missing {symbol} in mattercu.diffraction.__all__"
+    assert diff.__all__ == sorted(diff.__all__)
+
+    # Prepare clean synthetic Cu scan
+    cu_true = AsymmetricCrystal.from_cif(_cu_cif(tmp_path, a=3.615, name="cu_disp_true.cif"))
+    cu_start = _cu_cif(tmp_path, a=3.615 * 1.003, name="cu_disp_start.cif")
+    inst = InstrumentParams(
+        wavelength=1.54059,
+        secondary_wavelength=1.54439,
+        secondary_ratio=0.5,
+        polarization=0.5,
+        u_deg2=0.015,
+        v_deg2=-0.005,
+        w_deg2=0.012,
+        x_deg=0.02,
+        y_deg=0.01,
+    )
+    x = np.linspace(30.0, 95.0, 1626)
+    clean = simulate_rietveld_pattern(cu_true, x, inst, scale=0.05, background_coeffs=[40.0])
+    sigma = np.sqrt(np.maximum(clean.intensity, 1.0))
+    xye_path = _write_xye(tmp_path / "cu_disp.xye", clean, sigma)
+
+    # Direct native dispatch (no GSAS-II required)
+    rep_native = refine_rietveld(
+        cu_start,
+        xye_path,
+        inst,
+        out_dir=tmp_path / "out_native",
+        backend="native",
+        background_degree=2,
+        data_category="synthetic",
+    )
+    assert rep_native["engine"] == "mattercu_native"
+    assert rep_native["status"] == "completed"
+    assert rep_native["rwp_percent"] < 2.0
+    est = CellEstimate.from_rietveld(rep_native, "cu_disp_start", reviewed=True)
+    assert abs(float(est.values[0]) - 3.615) / 3.615 < 5e-4
+
+    # Invalid backend raises ValueError
+    with pytest.raises(ValueError, match="backend"):
+        refine_rietveld(
+            cu_start,
+            xye_path,
+            inst,
+            out_dir=tmp_path / "out_bad_backend",
+            backend="invalid",  # type: ignore[arg-type]
+        )
+
+    # Explicit gsas2 backend rejects native-only options instead of ignoring them
+    mgo_cif = _mgo_cif(tmp_path, a=4.212, name="mgo_disp.cif")
+    for label, kwargs in (
+        ("no_inst", {"instrument": None}),
+        ("po", {"instrument": "dummy.prm", "preferred_orientation": (0, 0, 1)}),
+        ("multiphase", {"cif": [cu_start, mgo_cif], "instrument": "dummy.prm"}),
+        ("bg_deg", {"instrument": "dummy.prm", "background_degree": 4}),
+        ("rollback", {"instrument": "dummy.prm", "rollback_on_reject": True}),
+    ):
+        call_cif = kwargs.pop("cif", cu_start)
+        call_inst = kwargs.pop("instrument")
+        with pytest.raises(ValueError):
+            refine_rietveld(
+                call_cif,
+                xye_path,
+                call_inst,
+                out_dir=tmp_path / f"out_gsas2_rej_{label}",
+                backend="gsas2",
+                **kwargs,
+            )
+
+    # backend="auto" chooses native when GSAS-II is absent
+    orig_find_spec = importlib.util.find_spec
+
+    def _no_gsas(name: str, package: str | None = None):
+        if name == "GSASII":
+            return None
+        return orig_find_spec(name, package)
+
+    monkeypatch.setattr(importlib.util, "find_spec", _no_gsas)
+    rep_auto_native = refine_rietveld(
+        cu_start,
+        xye_path,
+        inst,
+        out_dir=tmp_path / "out_auto_native",
+        backend="auto",
+        background_degree=2,
+        data_category="synthetic",
+    )
+    assert rep_auto_native["engine"] == "mattercu_native"
+    assert rep_auto_native["status"] == "completed"
+
+    # backend="auto" chooses native when GSAS-II IS present but options are native-only
+    def _has_gsas(name: str, package: str | None = None):
+        if name == "GSASII":
+            return object()
+        return orig_find_spec(name, package)
+
+    monkeypatch.setattr(importlib.util, "find_spec", _has_gsas)
+    rep_auto_multiphase = refine_rietveld(
+        cu_start,
+        xye_path,
+        inst,
+        out_dir=tmp_path / "out_auto_compat_fallback",
+        backend="auto",
+        background_degree=2,
+        data_category="synthetic",
+    )
+    assert rep_auto_multiphase["engine"] == "mattercu_native"
+    assert rep_auto_multiphase["status"] == "completed"
+
+    # backend="auto" routes to gsas2 when GSAS-II is present and options are compatible
+    import mattercu.diffraction.rietveld as rv_mod
+
+    called: dict[str, bool] = {}
+
+    def _stub_gsas_run(inputs, out, report):
+        called["gsas2"] = True
+        report["status"] = "completed"
+
+    monkeypatch.setattr(rv_mod, "_run", _stub_gsas_run)
+    dummy_prm = tmp_path / "dummy.prm"
+    dummy_prm.write_text("stub\n", encoding="utf-8")
+    rep_auto_gsas = refine_rietveld(
+        cu_start,
+        xye_path,
+        dummy_prm,
+        out_dir=tmp_path / "out_auto_gsas",
+        backend="auto",
+        data_category="synthetic",
+    )
+    assert called.get("gsas2") is True
+    assert rep_auto_gsas["status"] == "completed"
+
+
+def test_cli_rietveld_native_and_lebail(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import json
+
+    from mattercu.cli import main
+
+    cu_true = AsymmetricCrystal.from_cif(_cu_cif(tmp_path, a=3.615, name="cu_cli_true.cif"))
+    cu_start = _cu_cif(tmp_path, a=3.615 * 1.005, name="cu_cli_start.cif")
+    inst = InstrumentParams(
+        wavelength=1.54059,
+        polarization=0.5,
+        zero_deg=0.03,
+        u_deg2=0.015,
+        v_deg2=-0.005,
+        w_deg2=0.012,
+        x_deg=0.02,
+        y_deg=0.01,
+    )
+    x = np.linspace(35.0, 95.0, 1501)
+    clean = simulate_rietveld_pattern(cu_true, x, inst, scale=0.05, background_coeffs=[40.0])
+    sigma = np.sqrt(np.maximum(clean.intensity, 1.0))
+    xye_path = _write_xye(tmp_path / "cu_cli.xye", clean, sigma)
+
+    # 1. mattercu xrd rietveld --backend native (without --instrument, passing --wavelength)
+    out_rv = tmp_path / "cli_rietveld_native"
+    rc = main(
+        [
+            "xrd",
+            "rietveld",
+            str(cu_start),
+            str(xye_path),
+            "--backend",
+            "native",
+            "--wavelength",
+            "1.54059",
+            "--prescale-cell",
+            "--refine-shift",
+            "--data-category",
+            "synthetic",
+            "--out-dir",
+            str(out_rv),
+        ]
+    )
+    assert rc == 0
+    rv_payload = json.loads(capsys.readouterr().out)
+    assert rv_payload["engine"] == "mattercu_native"
+    assert rv_payload["status"] == "completed"
+    assert rv_payload["rwp_percent"] < 2.0
+    assert (out_rv / "summary.json").is_file()
+    assert (out_rv / "fit.tsv").is_file()
+    assert (out_rv / "refined_cu_cli_start.cif").is_file()
+
+    # 2. mattercu xrd rietveld --backend gsas2 requires --instrument
+    with pytest.raises(SystemExit, match="2"):
+        main(
+            [
+                "xrd",
+                "rietveld",
+                str(cu_start),
+                str(xye_path),
+                "--backend",
+                "gsas2",
+                "--out-dir",
+                str(tmp_path / "cli_gsas2_no_inst"),
+            ]
+        )
+    capsys.readouterr()
+
+    # 3. mattercu xrd lebail
+    out_lb = tmp_path / "cli_lebail"
+    rc_lb = main(
+        [
+            "xrd",
+            "lebail",
+            str(cu_start),
+            str(xye_path),
+            "--wavelength",
+            "1.54059",
+            "--two-theta",
+            "35",
+            "95",
+            "--prescale-cell",
+            "--refine-shift",
+            "--data-category",
+            "synthetic",
+            "--out-dir",
+            str(out_lb),
+        ]
+    )
+    assert rc_lb == 0
+    lb_payload = json.loads(capsys.readouterr().out)
+    assert lb_payload["rwp_percent"] < 2.0
+    assert abs(float(lb_payload["cell"][0]) - 3.615) / 3.615 < 5e-4
+    assert (out_lb / "summary.json").is_file()
+    assert (out_lb / "fit.tsv").is_file()
+    refined_lb_cif = out_lb / f"refined_{cu_start.stem}.cif"
+    assert refined_lb_cif.is_file()
+    lb_crys = AsymmetricCrystal.from_cif(refined_lb_cif)
+    assert abs(float(lb_crys.cell[0]) - 3.615) / 3.615 < 5e-4
+
+
+def test_native_vs_gsasii_pbso4_cross_validation(tmp_path: Path) -> None:
+    import importlib.util
+    import os
+    import time
+
+    if "MATTERCU_GSASII_TESTDATA" not in os.environ:
+        pytest.skip("needs MATTERCU_GSASII_TESTDATA pointing to GSAS-II tests/testinp")
+    if importlib.util.find_spec("GSASII") is None:
+        pytest.skip("needs GSASII installed")
+
+    import gemmi
+
+    from mattercu.diffraction import refine_rietveld
+    from mattercu.diffraction._guards import _check_structure
+
+    root = Path(os.environ["MATTERCU_GSASII_TESTDATA"])
+    cif = root / "PbSO4-Wyckoff.cif"
+    xra = root / "PBSO4.XRA"
+    prm = root / "INST_XRY.PRM"
+    common = {
+        "data_category": "published_experiment",
+        "two_theta_range": (16, 110),
+        "refine_shift": True,
+    }
+
+    t0 = time.perf_counter()
+    gsas_rep = refine_rietveld(
+        cif, xra, prm, out_dir=tmp_path / "gsas2_pbso4", backend="gsas2", **common
+    )
+    t_gsas = time.perf_counter() - t0
+    assert gsas_rep["status"] == "completed", gsas_rep.get("error")
+    gsas_cell = CellEstimate.from_rietveld(gsas_rep, "PbSO4-Wyckoff", reviewed=True)
+
+    t1 = time.perf_counter()
+    nat_rep = refine_rietveld(
+        cif, xra, prm, out_dir=tmp_path / "native_pbso4", backend="native", **common
+    )
+    t_nat = time.perf_counter() - t1
+    assert nat_rep["status"] == "completed", nat_rep.get("error")
+    assert nat_rep["engine"] == "mattercu_native"
+    assert nat_rep["rwp_percent"] < 15.0
+    nat_cell = CellEstimate.from_rietveld(nat_rep, "PbSO4-Wyckoff", reviewed=True)
+    init_nat_snap = nat_rep["stages"][0]["structure"]["PbSO4-Wyckoff"]
+    final_nat_snap = nat_rep["stages"][-1]["structure"]["PbSO4-Wyckoff"]
+    _check_structure(final_nat_snap, init_nat_snap)
+
+    for idx, axis in enumerate(("a", "b", "c")):
+        rel = abs(float(nat_cell.values[idx]) - float(gsas_cell.values[idx])) / float(
+            gsas_cell.values[idx]
+        )
+        assert rel <= 5e-4, f"Native {axis}={nat_cell.values[idx]:.6f} vs GSAS-II {gsas_cell.values[idx]:.6f} ({rel:.4%})"
+
+    # +1.8% perturbed starting CIF with prescale_cell=True
+    doc = gemmi.cif.read_string(cif.read_text(encoding="utf-8-sig"))
+    block = doc.sole_block()
+    for tag in ("_cell_length_a", "_cell_length_b", "_cell_length_c"):
+        val = block.find_value(tag)
+        if val is not None:
+            block.set_pair(tag, f"{gemmi.cif.as_number(val) * 1.018:.6f}")
+    vtag = block.find_value("_cell_volume")
+    if vtag is not None:
+        block.set_pair("_cell_volume", f"{gemmi.cif.as_number(vtag) * (1.018**3):.6f}")
+    perturbed_cif = tmp_path / "PbSO4_perturbed.cif"
+    perturbed_cif.write_text(doc.as_string(), encoding="utf-8")
+
+    t2 = time.perf_counter()
+    pert_rep = refine_rietveld(
+        perturbed_cif,
+        xra,
+        prm,
+        out_dir=tmp_path / "native_pbso4_perturbed",
+        backend="native",
+        prescale_cell=True,
+        **common,
+    )
+    t_pert = time.perf_counter() - t2
+    assert pert_rep["status"] == "completed", pert_rep.get("error")
+    assert pert_rep["engine"] == "mattercu_native"
+    assert pert_rep["rwp_percent"] < 15.0
+    pert_cell = CellEstimate.from_rietveld(pert_rep, "PbSO4_perturbed", reviewed=True)
+    init_pert_snap = pert_rep["stages"][0]["structure"]["PbSO4_perturbed"]
+    final_pert_snap = pert_rep["stages"][-1]["structure"]["PbSO4_perturbed"]
+    _check_structure(final_pert_snap, init_pert_snap)
+
+    for idx, axis in enumerate(("a", "b", "c")):
+        rel = abs(float(pert_cell.values[idx]) - float(gsas_cell.values[idx])) / float(
+            gsas_cell.values[idx]
+        )
+        assert rel <= 5e-4, f"Perturbed Native {axis}={pert_cell.values[idx]:.6f} vs GSAS-II {gsas_cell.values[idx]:.6f} ({rel:.4%})"
+
+    print(
+        f"PBSO4_XVAL | gsas2=({gsas_cell.values[0]:.5f}, {gsas_cell.values[1]:.5f}, {gsas_cell.values[2]:.5f}) "
+        f"rwp={gsas_rep['rwp_percent']:.3f}% gof={gsas_rep['stages'][-1].get('gof')} t={t_gsas:.2f}s | "
+        f"native=({nat_cell.values[0]:.5f}, {nat_cell.values[1]:.5f}, {nat_cell.values[2]:.5f}) "
+        f"rwp={nat_rep['rwp_percent']:.3f}% gof={nat_rep.get('gof')} t={t_nat:.2f}s | "
+        f"native_pert=({pert_cell.values[0]:.5f}, {pert_cell.values[1]:.5f}, {pert_cell.values[2]:.5f}) "
+        f"rwp={pert_rep['rwp_percent']:.3f}% gof={pert_rep.get('gof')} t={t_pert:.2f}s"
+    )

@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import math
 import shutil
 import traceback
 from collections import Counter
+from collections.abc import Mapping, Sequence
 from contextlib import redirect_stderr, redirect_stdout
 from hashlib import sha256
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 
@@ -33,6 +36,7 @@ from ._guards import (
 )
 from .bragg_brentano import fit_bragg_brentano
 from .profile import PowderPattern
+from .rietveld_native import InstrumentParams, refine_rietveld_native
 from .structure import PowderStructure
 from .uncertainty import CellEstimate
 
@@ -473,25 +477,120 @@ def _run(inputs, out, report):
 def refine_rietveld(
     cif,
     pattern,
-    instrument,
+    instrument: str | Path | InstrumentParams | None = None,
     *,
     out_dir,
+    backend: Literal["gsas2", "native", "auto"] = "gsas2",
     data_category=None,
     two_theta_range=None,
     refine_shift=False,
+    preferred_orientation=None,
     occupancy_site=None,
     cycles=8,
     prescale_cell=False,
     max_prescale_dilation=0.03,
+    background_degree=6,
+    rollback_on_reject=False,
+    wavelength=None,
+    secondary_wavelength=None,
+    secondary_ratio=0.5,
+    polarization=None,
+    azimuth_deg=None,
+    le_bail_prealign=None,
 ) -> dict:
-    """Record a staged GSAS-II refinement in a new directory. Stop at first rejection.
+    """Record a staged X-ray Rietveld refinement in a new directory.
+
+    The default `backend="gsas2"` keeps backward compatibility with the external
+    GSAS-II adapter (single-phase CW X-ray, stop at first rejection, one process
+    per run). Set `backend="native"` to use MatterCU's clean-room multi-phase
+    engine (`refine_rietveld_native`), or `backend="auto"` to select `"gsas2"`
+    when GSAS-II is installed and all arguments are GSAS-II-compatible, falling
+    back to `"native"` otherwise.
 
     The returned status is completed, incomplete or failed. Only completed runs
     export cell_estimates. Check residuals and chemistry before using any cell.
-    Use one process per run because GSAS-II uses process-global state.
-    When `prescale_cell=True`, runs wide-dilation Bragg-Brentano matching first
-    to bring starting CIFs with >0.2% lattice offset into GSAS-II's convergence basin.
+    When `prescale_cell=True`, wide-dilation matching (and Le Bail pre-alignment
+    for `backend="native"`) brings shifted starting cells into convergence range.
     """
+    if backend not in {"gsas2", "native", "auto"}:
+        raise ValueError(
+            f"Unsupported backend {backend!r}; expected 'gsas2', 'native', or 'auto'"
+        )
+    is_multi_phase = isinstance(cif, Mapping) or (
+        isinstance(cif, Sequence) and not isinstance(cif, (str, bytes))
+    )
+    native_only_reasons: list[str] = []
+    if instrument is None:
+        native_only_reasons.append("instrument is required for backend='gsas2'")
+    elif isinstance(instrument, InstrumentParams):
+        native_only_reasons.append("InstrumentParams object requires backend='native'")
+    if is_multi_phase:
+        native_only_reasons.append("multi-phase cif input requires backend='native'")
+    if isinstance(pattern, PowderPattern):
+        native_only_reasons.append("in-memory PowderPattern input requires backend='native'")
+    if preferred_orientation is not None:
+        native_only_reasons.append("preferred_orientation requires backend='native'")
+    if background_degree != 6:
+        native_only_reasons.append("background_degree != 6 requires backend='native'")
+    if rollback_on_reject:
+        native_only_reasons.append("rollback_on_reject=True requires backend='native'")
+    if isinstance(occupancy_site, Mapping):
+        native_only_reasons.append(
+            "per-phase occupancy_site mapping requires backend='native'"
+        )
+    if (
+        wavelength is not None
+        or secondary_wavelength is not None
+        or polarization is not None
+        or azimuth_deg is not None
+        or le_bail_prealign is not None
+    ):
+        native_only_reasons.append(
+            "explicit wavelength/polarization/azimuth_deg/le_bail_prealign options require backend='native'"
+        )
+
+    if backend == "auto":
+        resolved = (
+            "gsas2"
+            if (
+                importlib.util.find_spec("GSASII") is not None
+                and not native_only_reasons
+            )
+            else "native"
+        )
+    else:
+        resolved = backend
+
+    if resolved == "native":
+        return refine_rietveld_native(
+            cif,
+            pattern,
+            instrument,
+            out_dir=out_dir,
+            data_category=data_category,
+            two_theta_range=two_theta_range,
+            refine_shift=refine_shift,
+            preferred_orientation=preferred_orientation,
+            occupancy_site=occupancy_site,
+            cycles=cycles,
+            prescale_cell=prescale_cell,
+            max_prescale_dilation=max_prescale_dilation,
+            le_bail_prealign=le_bail_prealign,
+            background_degree=background_degree,
+            wavelength=wavelength,
+            secondary_wavelength=secondary_wavelength,
+            secondary_ratio=secondary_ratio,
+            polarization=polarization,
+            azimuth_deg=azimuth_deg,
+            rollback_on_reject=rollback_on_reject,
+        )
+
+    if native_only_reasons:
+        raise ValueError(
+            "Incompatible options for backend='gsas2': "
+            + "; ".join(native_only_reasons)
+        )
+
     if data_category is not None:
         validate_data_category(data_category)
     if isinstance(cycles, bool) or not isinstance(cycles, int) or cycles < 1:

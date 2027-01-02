@@ -9,12 +9,19 @@ import numpy as np
 
 from .bragg_brentano import fit_bragg_brentano
 from .calibration import CubicScaleCalibration, PhaseResponseCalibration
+from .crystal_model import AsymmetricCrystal
 from .cubic import group_wavelength_peaks, refine_cubic
 from .indexing import compare_cells, detect_peaks, index_peaks
 from .phase_analysis import fit_phase_mixture
 from .profile import PowderPattern, _gaussian_sum, _profile_lines
 from .refinement import fit_profile
 from .rietveld import refine_rietveld
+from .rietveld_native import (
+    InstrumentParams,
+    read_instrument_params,
+    read_powder_data,
+    run_le_bail,
+)
 from .structure import PowderStructure, _require_gemmi
 
 
@@ -442,13 +449,67 @@ def add_xrd_parser(sub):
         action.add_argument("--standards", type=Path, help="JSON manifest of independent standard scans.")
         action.add_argument("--instrument-id", help="Acquisition ID, checked against --standards.")
         action.add_argument("--sample-id", help="Target ID, excluded from calibration.")
-    refine = actions.add_parser("rietveld", help="Stage one CW X-ray refinement with external GSAS-II.")
+    refine = actions.add_parser(
+        "rietveld",
+        help="Stage a CW X-ray Rietveld refinement with GSAS-II or the native MatterCU engine.",
+    )
     refine.add_argument("cif", type=Path)
-    refine.add_argument("--instrument", type=Path, required=True, help="GSAS-II instrument parameters.")
+    refine.add_argument(
+        "--backend",
+        choices=("gsas2", "native", "auto"),
+        default="gsas2",
+        help="Refinement backend (default: gsas2 for backward compatibility).",
+    )
+    refine.add_argument(
+        "--instrument",
+        type=Path,
+        default=None,
+        help="GSAS-I .prm or GSAS-II .instprm instrument parameters (required for --backend gsas2).",
+    )
+    refine.add_argument(
+        "--wavelength",
+        type=float,
+        default=None,
+        help="Primary X-ray wavelength in angstroms (optional for native backend when --instrument is omitted).",
+    )
+    refine.add_argument(
+        "--prescale-cell",
+        action="store_true",
+        help="Pre-align shifted starting cells before Rietveld cell refinement.",
+    )
     refine.add_argument("--two-theta", nargs=2, type=float, metavar=("MIN", "MAX"))
-    refine.add_argument("--refine-shift", action="store_true", help="Fit Bragg-Brentano specimen shift.")
+    refine.add_argument("--refine-shift", action="store_true", help="Fit zero/specimen shift.")
     refine.add_argument("--occupancy-site", help="Optionally refine a single CIF site label with U fixed.")
-    for action in (index, quantify, refine, cubic):
+
+    lebail = actions.add_parser(
+        "lebail",
+        help="Run native model-free Le Bail extraction and cell/profile refinement.",
+    )
+    lebail.add_argument("cif", type=Path, help="Input crystal structure CIF.")
+    lebail.add_argument(
+        "--instrument",
+        type=Path,
+        default=None,
+        help="Optional GSAS-I .prm or GSAS-II .instprm instrument parameters.",
+    )
+    lebail.add_argument(
+        "--wavelength",
+        type=float,
+        default=1.5406,
+        help="Primary X-ray wavelength in angstroms (used when --instrument is omitted).",
+    )
+    lebail.add_argument("--two-theta", nargs=2, type=float, metavar=("MIN", "MAX"))
+    lebail.add_argument(
+        "--prescale-cell",
+        action="store_true",
+        help="Run coarse isotropic cell pre-scan before Le Bail iterations.",
+    )
+    lebail.add_argument(
+        "--refine-shift",
+        action="store_true",
+        help="Refine constant 2-theta zero shift during Le Bail.",
+    )
+    for action in (index, quantify, refine, lebail, cubic):
         action.add_argument("pattern", type=Path)
         action.add_argument("--out-dir", type=Path, required=True)
         action.add_argument("--data-category", choices=VALID_DATA_CATEGORIES)
@@ -463,16 +524,106 @@ def add_xrd_parser(sub):
             action.add_argument("--wavelength", type=float, default=1.5406, help="Wavelength in angstroms.")
 
 
+def _run_lebail(args):
+    crystal = AsymmetricCrystal.from_cif(args.cif)
+    pattern = read_powder_data(args.pattern, data_category=args.data_category)
+    inst = (
+        read_instrument_params(args.instrument)
+        if args.instrument is not None
+        else InstrumentParams(wavelength=args.wavelength, x_deg=0.01, y_deg=0.005)
+    )
+    limits = tuple(map(float, args.two_theta)) if args.two_theta is not None else None
+    result = run_le_bail(
+        crystal,
+        pattern,
+        inst,
+        two_theta_range=limits,
+        prescale_cell=args.prescale_cell,
+        refine_shift=args.refine_shift,
+    )
+    if limits is not None:
+        mask = (pattern.two_theta >= limits[0]) & (pattern.two_theta <= limits[1])
+        x = pattern.two_theta[mask]
+        y_obs = pattern.intensity[mask]
+        sigma = (
+            pattern.sigma[mask]
+            if pattern.sigma is not None
+            else np.sqrt(np.maximum(y_obs, 1.0))
+        )
+    else:
+        x = pattern.two_theta
+        y_obs = pattern.intensity
+        sigma = (
+            pattern.sigma
+            if pattern.sigma is not None
+            else np.sqrt(np.maximum(y_obs, 1.0))
+        )
+    weights = 1.0 / (sigma * sigma)
+    table = np.column_stack(
+        (x, y_obs, result.calculated, result.residual, result.background, weights)
+    )
+    out = args.out_dir
+    out.mkdir(parents=True, exist_ok=False)
+    np.savetxt(
+        out / "fit.tsv",
+        table,
+        delimiter="\t",
+        header="two_theta_deg\tobserved\tcalculated\tobserved_minus_calculated\tbackground\tweight",
+    )
+    refined_cif = out / f"refined_{args.cif.stem}.cif"
+    refined_cif.write_text(result.crystal.to_cif_string(), encoding="utf-8")
+    ri = result.instrument
+    summary = {
+        "engine": "mattercu_native",
+        "method": "le_bail",
+        "data_category": result.data_category,
+        "structure": _source(args.cif, crystal.data_category),
+        "observation": _source(args.pattern, pattern.data_category),
+        "weights": "inverse_variance" if pattern.sigma is not None else "inverse_counts",
+        "limits_deg": [float(x[0]), float(x[-1])],
+        "points": int(len(x)),
+        "space_group": result.crystal.space_group_hm,
+        "cell": [float(v) for v in result.crystal.cell],
+        "free_cell_names": list(result.crystal.free_cell_names()),
+        "free_cell_values": [float(v) for v in result.crystal.free_cell_values()],
+        "instrument": {
+            "wavelength": ri.wavelength,
+            "secondary_wavelength": ri.secondary_wavelength,
+            "secondary_ratio": ri.secondary_ratio,
+            "polarization": ri.polarization,
+            "azimuth_deg": ri.azimuth_deg,
+            "zero_deg": ri.zero_deg,
+            "u_deg2": ri.u_deg2,
+            "v_deg2": ri.v_deg2,
+            "w_deg2": ri.w_deg2,
+            "x_deg": ri.x_deg,
+            "y_deg": ri.y_deg,
+            "asym": ri.asym,
+        },
+        "rwp_percent": result.rwp_percent,
+        "rp_percent": result.rp_percent,
+        "gof": result.gof,
+        "refined_cif": refined_cif.name,
+        "warnings": list(result.warnings),
+    }
+    return summary
+
+
 def run_xrd(args):
     if args.xrd_action == "rietveld":
+        if args.backend == "gsas2" and args.instrument is None:
+            raise ValueError("--instrument is required when --backend gsas2")
         report = refine_rietveld(
             args.cif,
             args.pattern,
             args.instrument,
             out_dir=args.out_dir,
+            backend=args.backend,
             two_theta_range=args.two_theta,
             refine_shift=args.refine_shift,
             occupancy_site=args.occupancy_site,
+            prescale_cell=args.prescale_cell,
+            wavelength=args.wavelength,
             data_category=args.data_category,
         )
         if report["status"] != "completed":
@@ -480,6 +631,12 @@ def run_xrd(args):
                 f"{report['error']} (see {args.out_dir / 'summary.json'})"
             )
         print(json.dumps(report, indent=2, allow_nan=False))
+        return
+    if args.xrd_action == "lebail":
+        summary = _run_lebail(args)
+        payload = json.dumps(summary, indent=2, allow_nan=False)
+        (args.out_dir / "summary.json").write_text(payload + "\n", encoding="utf-8")
+        print(payload)
         return
     summary = (
         _analyze(args)

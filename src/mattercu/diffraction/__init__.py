@@ -7,6 +7,7 @@ from .calibration import (
     CubicScaleCalibration,
     PhaseResponseCalibration,
 )
+from .crystal_model import AsymmetricCrystal, AsymmetricSite
 from .cubic import (
     CubicFit,
     CubicLine,
@@ -50,10 +51,21 @@ from .phase_analysis import PhaseEstimate, PhaseMixtureFit, fit_phase_mixture
 from .profile import PowderPattern, simulate_pattern
 from .refinement import FitStage, ProfileFit, fit_profile
 from .rietveld import refine_rietveld
+from .rietveld_native import (
+    InstrumentParams,
+    LeBailResult,
+    read_instrument_params,
+    read_powder_data,
+    refine_rietveld_native,
+    run_le_bail,
+    simulate_rietveld_pattern,
+)
 from .structure import PowderStructure
 from .uncertainty import CellEstimate, compare_xrd_constraints
 
 __all__ = [
+    "AsymmetricCrystal",
+    "AsymmetricSite",
     "BroadeningPeak",
     "BroadeningResult",
     "CalibratedCell",
@@ -68,6 +80,8 @@ __all__ = [
     "FilmReflection",
     "FitStage",
     "FittedPeak",
+    "InstrumentParams",
+    "LeBailResult",
     "MetricLine",
     "PeakDeconvolutionResult",
     "PeakMatch",
@@ -101,7 +115,12 @@ __all__ = [
     "match_peaks",
     "powder_reflections",
     "prescreen_phase_candidates",
+    "read_instrument_params",
+    "read_powder_data",
     "refine_cubic",
     "refine_rietveld",
+    "refine_rietveld_native",
+    "run_le_bail",
     "simulate_pattern",
+    "simulate_rietveld_pattern",
 ]

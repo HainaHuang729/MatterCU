@@ -1,8 +1,63 @@
-# Staged Rietveld refinement with GSAS-II
+# Staged Rietveld and Le Bail refinement (native & GSAS-II backends)
 
-Use this adapter for one constant-wavelength X-ray histogram, one starting CIF with isotropic sites, and a compatible instrument file. It builds a fresh project using [GSASIIscriptable](https://gsas-ii.readthedocs.io/en/latest/GSASIIscriptable.html). MatterCU's native Gaussian profile fit and phase-mixture fit remain available without this external engine.
+`mattercu.diffraction.refine_rietveld` supports two interchangeable constant-wavelength powder X-ray backends under a unified `summary.json` / `fit.tsv` / `CellEstimate.from_rietveld` contract:
 
-## Run the measured example
+- **`backend="gsas2"` (default):** preserves full backward compatibility with the optional external [GSAS-II](https://github.com/AdvancedPhotonSource/GSAS-II) adapter for one constant-wavelength X-ray histogram and one starting CIF with isotropic sites. Passing native-only options (`preferred_orientation`, multi-phase `cif`, `instrument=None`, `background_degree != 6`, `rollback_on_reject=True`) with `backend="gsas2"` raises `ValueError` rather than ignoring them.
+- **`backend="native"`:** clean-room BSD-3-Clause pure Python / NumPy / SciPy / Gemmi engine (`refine_rietveld_native` + `run_le_bail` + `AsymmetricCrystal`). Zero external binaries or compiled Fortran dependencies; supports arbitrary X-ray wavelengths (laboratory Kα₁/Kα₂ doublets and hard-X-ray synchrotron `< 0.5 Å` with exact polarization), multi-phase Hill–Howard (`ZMV`) quantitative phase analysis with propagated uncertainties, TCH pseudo-Voigt profiles (`U, V, W, X, Y`) with Finger–Cox–Jephcoat low-angle axial asymmetry, March–Dollase preferred orientation, exact Wyckoff stabilizer projection across all 230 space groups, Chebyshev background, and iterative Le Bail pre-alignment.
+- **`backend="auto"`:** selects `"gsas2"` when `GSASII` is importable and all options are single-phase GSAS-II-compatible; otherwise routes cleanly to `"native"`.
+
+MatterCU's native Gaussian profile fit and phase-mixture fit also remain available independently.
+
+## Native vs GSAS-II parity boundaries
+
+| Capability | `backend="native"` (`mattercu_native`) | `backend="gsas2"` |
+|---|---|---|
+| License / runtime | BSD-3 pure Python + NumPy/SciPy/Gemmi | Optional external GSAS-II + compiled binaries (process-global state) |
+| Multi-phase X-ray Rietveld + `ZMV` QPA | Yes (with `weight_fraction_sd` & densities) | No (single phase per call) |
+| Synchrotron `< 0.5 Å` + Le Bail pre-alignment | Yes | Prescaling skips `< 0.5 Å` |
+| Lab Cu/Mo/Co/Ag Kα₁/Kα₂ & `.prm`/`.instprm`/`.xra`/`.fxye`/`.xy`/`.xye` | Yes | Yes (via GSAS-II importers; rejects nonpositive XY/XYE) |
+| March–Dollase preferred orientation | Yes (`preferred_orientation`) | Not exposed in adapter |
+| Configurable Chebyshev degree & stage rollback | Yes (`background_degree`, `rollback_on_reject`) | Fixed 6 background terms, stop-on-reject |
+| Shared periodic LLL interatomic distance & physical guards | Yes (`_guards._check_structure`) | Yes (`_guards._check_structure`) |
+| `CellEstimate.from_rietveld` 6×6 direct-cell covariance | Yes | Yes |
+| Neutron CW/TOF, anisotropic `U_ani`, magnetic structures, `.gpx` output | Out of scope (Phase 2 / use GSAS-II) | Available externally in GSAS-II |
+
+## Run with the native backend (no GSAS-II required)
+
+```bash
+mattercu xrd lebail "$data/PbSO4-Wyckoff.cif" "$data/PBSO4.XRA" \
+    --instrument "$data/INST_XRY.PRM" --two-theta 16 110 --prescale-cell --refine-shift \
+    --data-category published_experiment --out-dir pb-lebail
+
+mattercu xrd rietveld "$data/PbSO4-Wyckoff.cif" "$data/PBSO4.XRA" \
+    --backend native --instrument "$data/INST_XRY.PRM" --two-theta 16 110 \
+    --prescale-cell --refine-shift --data-category published_experiment --out-dir pb-native
+```
+
+When `--instrument` is omitted with `--backend native` or `xrd lebail`, pass `--wavelength` (in Å; default `1.5406` for `lebail`). Both commands write `summary.json`, `fit.tsv`, and `refined_<cif_stem>.cif` into a fresh output directory.
+
+```python
+from mattercu.diffraction import (
+    AsymmetricCrystal,
+    InstrumentParams,
+    refine_rietveld,
+    run_le_bail,
+)
+
+report = refine_rietveld(
+    "pb-input/PbSO4-Wyckoff.cif",
+    "pb-input/PBSO4.XRA",
+    "pb-input/INST_XRY.PRM",
+    out_dir="pb-native-py",
+    backend="native",  # or "auto" / "gsas2"
+    two_theta_range=(16, 110),
+    refine_shift=True,
+    prescale_cell=True,
+    data_category="published_experiment",
+)
+```
+
+## Run the measured example with GSAS-II
 
 Install [GSAS-II](https://github.com/AdvancedPhotonSource/GSAS-II) with the compiled libraries for your Python, NumPy and OS. Install MatterCU into that same environment. The tested combination was Python 3.11, NumPy 1.26.4, Gemmi 0.7.3, GSAS-II 5.12.0 at [dba7ffb](https://github.com/AdvancedPhotonSource/GSAS-II/tree/dba7ffb13acc41c1d2d8d054c3c0351710fb7b93) and [buildtools v1.0.1](https://github.com/AdvancedPhotonSource/GSAS-II-buildtools/releases/tag/v1.0.1) macOS arm64 binaries. GSAS-II and its binaries are external dependencies. Run in a separate process for each job because the engine uses global state.
 
